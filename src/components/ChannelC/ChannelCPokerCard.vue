@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { getPokerKind } from '@/features/channelC/model'
 import { getOccupiedSeats, getRoomBuyIn, getRoomTimeText } from '@/features/channelC/pokerCard'
+import { isRoomParticipated } from '@/utils/roomListSort'
 import { getRoomPlayerCount, formatUC } from '@/utils/roomVisibility'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
 import nlh from '@/assets/images/table_bg_nlh.png'
@@ -70,9 +71,12 @@ function fallbackDesktopIcon(event: Event) {
   >
     <div class="c-table-art">
       <img class="c-table-bg" :src="background" alt="" />
-      <span class="c-playing">
-        <span>{{ t('UIChannelC_Playing', playerCount, seatCount) }}</span>
-      </span>
+      <div class="c-table-status">
+        <span class="c-playing">{{ t('UIChannelC_Playing', playerCount, seatCount) }}</span>
+        <span v-if="isRoomParticipated(room)" class="c-participation">
+          {{ t('UIFriendsTable_Text3') }}
+        </span>
+      </div>
       <div class="c-table-label">
         <div v-if="specialModes.length" class="c-special-modes">
           <span v-for="mode in specialModes" :key="mode.label">
@@ -152,22 +156,34 @@ function fallbackDesktopIcon(event: Event) {
   object-fit: cover;
 }
 
-.c-playing {
+.c-table-status {
   position: absolute;
   z-index: 2;
   top: 0.07rem;
   left: 0.12rem;
+  right: 0.12rem;
   display: flex;
-  align-items: center;
-  gap: 0.06rem;
+  justify-content: space-between;
+  gap: 0.08rem;
+}
+
+.c-playing,
+.c-participation {
   border: 1px solid #ffffff33;
   padding: 0.025rem 0.08rem;
   border-radius: 0.15rem;
-  background: #000c;
   color: #f3f4f6;
   font-size: 0.225rem;
   line-height: 1.3;
   white-space: nowrap;
+}
+
+.c-playing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.06rem;
+  background: #000c;
 }
 
 .c-playing::before {
@@ -177,6 +193,12 @@ function fallbackDesktopIcon(event: Event) {
   height: 0.1748rem;
   border-radius: 50%;
   background: #00f0a0;
+}
+
+.c-participation {
+  overflow: hidden;
+  background: #075e56;
+  text-overflow: ellipsis;
 }
 
 .c-table-label {

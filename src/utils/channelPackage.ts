@@ -31,9 +31,8 @@ interface ClubInviteSource {
   safari_base_url?: string
 }
 
-// 历史官方入口兼容：该域名未包含在测试环境 plat_domain_main_info 中，
-// 但仍是有效官方包入口，必须避免按俱乐部自定义 CNAME 查询。
-const BUILT_IN_OFFICIAL_DOMAINS = ['test2-game.awanptest.com']
+// 测试服的固定官方入口始终可用，避免在平台域名配置加载前触发俱乐部 CNAME 查询。
+const BUILT_IN_OFFICIAL_DOMAINS = ['test2-game.awanptest.com', 'invite.awanptest.com']
 
 let platformMainDomains: string[] = [...BUILT_IN_OFFICIAL_DOMAINS]
 let platformQrCodeDomains: string[] = []

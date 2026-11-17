@@ -18,10 +18,7 @@ import { sanitizeRichHtml } from '@/utils/safeHtml'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
-import {
-  isExternalLinkIframeModeEnabled,
-  openExternalLinkFrame,
-} from '@/utils/externalLinkFrame'
+import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
 
 const props = defineProps<{
   panelProps?: Record<string, unknown>
@@ -238,7 +235,7 @@ async function copyUrl(url: string): Promise<void> {
     showSuccessToast(t('UIDev_DoneCopy'))
     props.emitPanelEvent('copyUrl', url)
   } catch {
-    showFailToast(t('UIReplicationFailed') + "，" + t('UIClub_Copy2'))
+    showFailToast(t('UIReplicationFailed') + '，' + t('UIClub_Copy2'))
   }
 }
 
@@ -253,7 +250,7 @@ async function copyAllUrls(): Promise<void> {
     showSuccessToast(t('UIBridgePanel_DoneCopy'))
     props.emitPanelEvent('copyAllUrls', links)
   } catch {
-    showFailToast(t('UIReplicationFailed') + "，" + t('UIClub_Copy2'))
+    showFailToast(t('UIReplicationFailed') + '，' + t('UIClub_Copy2'))
   }
 }
 
@@ -287,7 +284,7 @@ async function onSecondaryAction(): Promise<void> {
   // iOS 原生 Safari：下发 mobileconfig 描述文件，一键添加到桌面（安装时需信任未签名描述文件）
   if (isIosNativeSafari()) {
     try {
-      showToast({ message: t('UILanding_Text18') + "…", duration: 1500 })
+      showToast({ message: t('UILanding_Text18') + '…', duration: 1500 })
       // 部署可能位于站点子路径，用 BASE_URL 解析成绝对地址，
       // 避免固定 '/' 打到站点根导致图标 404（manifest 用的也是同款相对路径）。
       const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
@@ -307,13 +304,24 @@ async function onSecondaryAction(): Promise<void> {
       // 不需要再 toast；以下是兜底（极少数情况跳转未生效）
       setTimeout(() => {
         showToast({
-          message: t('UILanding_Done') + "，" + t('UILanding_Text19') + " " + t('UIMine_btn_setting') + " → " + t('UILanding_Text20') + " → VPN " + t('UILanding_Text21') + " " + t('UILanding_Text22'),
+          message:
+            t('UILanding_Done') +
+            '，' +
+            t('UILanding_Text19') +
+            ' ' +
+            t('UIMine_btn_setting') +
+            ' → ' +
+            t('UILanding_Text20') +
+            ' → VPN ' +
+            t('UILanding_Text21') +
+            ' ' +
+            t('UILanding_Text22'),
           duration: 5000,
         })
       }, 1500)
     } catch (err) {
       console.error('[web-clip] install failed:', err)
-      showFailToast(t('UILanding_Fail') + "，" + t('UILanding_Text23'))
+      showFailToast(t('UILanding_Fail') + '，' + t('UILanding_Text23'))
     }
     return
   }
@@ -321,7 +329,14 @@ async function onSecondaryAction(): Promise<void> {
   // iOS Chrome / Firefox / Edge：完全无法触发 mobileconfig 流程，必须引导到 Safari
   if (isIosThirdPartyBrowser()) {
     showToast({
-      message: "iOS " + t('UILanding_Text24') + " Safari " + t('UILanding_Again') + "\"" + t('UILanding_Table') + "\"",
+      message:
+        'iOS ' +
+        t('UILanding_Text24') +
+        ' Safari ' +
+        t('UILanding_Again') +
+        '"' +
+        t('UILanding_Table') +
+        '"',
       duration: 4000,
     })
     return
@@ -330,7 +345,14 @@ async function onSecondaryAction(): Promise<void> {
   // iOS 内嵌 WebView（微信/抖音/TG 等）
   if (isIos()) {
     showToast({
-      message: t('UILanding_Text25') + "\"" + t('UILanding_Text26') + "\"，" + t('adaptation10200') + " Safari " + t('UILanding_Text27'),
+      message:
+        t('UILanding_Text25') +
+        '"' +
+        t('UILanding_Text26') +
+        '"，' +
+        t('adaptation10200') +
+        ' Safari ' +
+        t('UILanding_Text27'),
       duration: 4000,
     })
     return
@@ -338,7 +360,9 @@ async function onSecondaryAction(): Promise<void> {
 
   // 兜底：Android 上 PWA 资产未就绪 / 已 dismiss / 用户参与度未达标
   showToast(
-    isIosSafari() ? t('UILanding_Text28') + "，" + t('UILanding_Text29') + "\"" + t('UILanding_Text30') + "\"" : t('UILanding_Text31') + "\"" + t('UILanding_Text30') + "\"",
+    isIosSafari()
+      ? t('UILanding_Text28') + '，' + t('UILanding_Text29') + '"' + t('UILanding_Text30') + '"'
+      : t('UILanding_Text31') + '"' + t('UILanding_Text30') + '"',
   )
 }
 </script>
@@ -374,14 +398,14 @@ async function onSecondaryAction(): Promise<void> {
             <img src="@/assets/icons/icon_layer.svg" alt="" />
             <span>{{ t('UILanding_Table') }}</span>
           </button>
-          <button
+          <!-- <button
             class="notification-panel__btn notification-panel__btn--primary"
             type="button"
             @click="onDownload"
           >
             <img src="@/assets/icons/icon_download.svg" alt="" />
             <span>{{ t('UIGuildDownloadFightData_Tip17') }}APP</span>
-          </button>
+          </button> -->
         </div>
       </div>
     </div>
@@ -479,7 +503,11 @@ async function onSecondaryAction(): Promise<void> {
         </div>
         <div class="notification-panel__url-tip2">
           <img src="@/assets/icons/icon_tag.svg" alt="" />
-          <span>{{ t('UIBridgePanel_Text6') }} {{ t('UIBridgePanel_SaveOr') }},{{ t('UIBridgePanel_Text7') }}</span>
+          <span>
+            {{ t('UIBridgePanel_Text6') }} {{ t('UIBridgePanel_SaveOr') }},{{
+              t('UIBridgePanel_Text7')
+            }}
+          </span>
         </div>
         <div class="notification-panel__url-list">
           <div
@@ -629,11 +657,13 @@ async function onSecondaryAction(): Promise<void> {
 .notification-panel__actions {
   display: flex;
   gap: 0.2rem;
+  justify-content: center;
 }
 
 .notification-panel__btn {
-  flex: 1;
+  // flex: 1;
   height: 1.43rem;
+  width: 5rem;
   border: none;
   border-radius: 1.05rem;
   font-size: 0.34rem;

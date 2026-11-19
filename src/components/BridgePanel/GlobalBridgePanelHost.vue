@@ -72,7 +72,11 @@ function onDialogClose(): void {
   </van-popup>
 
   <GameDialog
-    :class="{ 'game-panel-dialog': !showH5Bg, 'notification-dialog': !noNotificationDialog }"
+    :class="{
+      'game-panel-dialog': !showH5Bg,
+      'game-dialog--table-glass': !showH5Bg && renderedPanel?.panelType === 'safetyGuard',
+      'notification-dialog': !noNotificationDialog,
+    }"
     :show="visible && !isMttRecord"
     :title="title"
     :show-footer="false"

@@ -77,6 +77,7 @@ interface GlobalChatContext {
   tribeId: number
   supportUserId: number
   orderMessage: MatchSupportOrderMessagePayload | null
+  fromTable: boolean
   returnToCocosOnClose: boolean
 }
 
@@ -86,6 +87,7 @@ const chatContext = ref<GlobalChatContext>({
   tribeId: 0,
   supportUserId: 0,
   orderMessage: null,
+  fromTable: false,
   returnToCocosOnClose: false,
 })
 
@@ -312,6 +314,7 @@ function applyContext(payload: OpenGlobalCustomerServiceChatPayload): void {
     tribeId: toSafeInt(payload.tribeId),
     supportUserId: toSafeInt(payload.supportUserId),
     orderMessage: payload.orderMessage ? { ...payload.orderMessage } : null,
+    fromTable: payload.fromTable === true,
     returnToCocosOnClose: payload.returnToCocosOnClose === true,
   }
 }
@@ -731,6 +734,7 @@ function openPanelByFloat(): void {
   chatContext.value.tribeId = 0
   chatContext.value.supportUserId = 0
   chatContext.value.orderMessage = null
+  chatContext.value.fromTable = false
   chatContext.value.returnToCocosOnClose = false
   requestedClubMissing.value = false
   activeChannel.value = null
@@ -1612,9 +1616,18 @@ watch(
   </div>
 
   <Teleport to="body">
-    <div v-if="visible" class="chat-overlay" @click="closePanel">
+    <div
+      v-if="visible"
+      class="chat-overlay"
+      :class="{ 'chat-overlay--table': chatContext.fromTable }"
+      @click="closePanel"
+    >
       <div class="chat-mask"></div>
-      <div class="chat-sheet" @click.stop>
+      <div
+        class="chat-sheet"
+        :class="{ 'chat-sheet--table': chatContext.fromTable }"
+        @click.stop
+      >
         <div class="chat-sheet-frost"></div>
 
         <div class="chat-sheet-inner">
@@ -2079,6 +2092,11 @@ watch(
   }
 }
 
+.chat-overlay.chat-overlay--table .chat-mask {
+  // 与牌桌信息弹窗使用相同的背景遮罩，亮色主题也保留压暗效果。
+  background: rgba(0, 0, 0, 0.502);
+}
+
 .chat-sheet {
   position: absolute;
   left: 0;
@@ -2109,6 +2127,17 @@ watch(
 
   @include theme-light {
     background: rgba(23, 23, 23, 0.84);
+  }
+}
+
+.chat-sheet.chat-sheet--table {
+  @include table-dialog-glass;
+  opacity: 1;
+
+  .chat-sheet-frost {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 

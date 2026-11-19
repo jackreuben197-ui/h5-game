@@ -7,6 +7,7 @@ export interface OpenGlobalCustomerServiceChatPayload {
   tribeId?: number
   supportUserId?: number
   orderMessage?: MatchSupportOrderMessagePayload
+  fromTable?: boolean
   returnToCocosOnClose?: boolean
 }
 
@@ -59,6 +60,7 @@ function preprocessOpenPayload(
     tribeId: toSafeInt(payload.tribeId),
     supportUserId: toSafeInt(payload.supportUserId),
     orderMessage: payload.orderMessage ? { ...payload.orderMessage } : undefined,
+    fromTable: payload.fromTable === true,
     returnToCocosOnClose: payload.returnToCocosOnClose === true,
   }
 

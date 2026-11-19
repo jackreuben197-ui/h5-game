@@ -332,9 +332,18 @@ const bodyStyles = computed<StyleValue>(() => [
   max-height: none;
 }
 
-.game-panel-dialog .game-dialog__card {
+.game-panel-dialog:not(.game-dialog--table-glass) .game-dialog__card {
   background-image: none !important;
   background-color: transparent;
+}
+
+.game-dialog.game-dialog--table-glass .game-dialog__card {
+  @include table-dialog-glass;
+
+  &::before,
+  &::after {
+    content: none;
+  }
 }
 
 .game-dialog__message {

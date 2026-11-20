@@ -39,6 +39,7 @@ import { setupViewportZoomGuard } from './utils/viewportZoomGuard'
 import {
   cacheAgentInviteCodeIfPresent,
   isChannelPackageHost,
+  preserveTemporaryInviteParams,
   restoreStorageFromUrl,
 } from '@/utils/channelPackage'
 
@@ -164,6 +165,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
   stopNativeDragGuard = setupNativeDragGuard()
 
   try {
+    preserveTemporaryInviteParams()
     app = createApp(App)
     app.use(pinia)
     app.use(textI18nPlugin)

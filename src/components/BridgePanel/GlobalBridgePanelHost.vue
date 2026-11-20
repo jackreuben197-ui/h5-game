@@ -17,7 +17,6 @@ const title = computed(() => renderedPanel.value?.title ?? '')
 const showH5Bg = computed(() => renderedPanel.value?.showH5Bg === true)
 const noNotificationDialog = computed(() => renderedPanel.value?.panelType !== 'notification')
 const closeOnClickOverlay = computed(() => renderedPanel.value?.closeOnClickOverlay === true)
-const isMttRecord = computed(() => renderedPanel.value?.panelType === 'mttRecord')
 const currentPanelComponent = computed(() =>
   renderedPanel.value ? (bridgePanelRegistry[renderedPanel.value.panelType] ?? null) : null,
 )
@@ -52,32 +51,13 @@ function onDialogClose(): void {
 </script>
 
 <template>
-  <van-popup
-    :show="visible && isMttRecord"
-    position="left"
-    teleport="body"
-    :close-on-click-overlay="closeOnClickOverlay"
-    class="bridge-panel-left-popup"
-    :duration="0.2"
-    @update:show="onShowChange"
-    @closed="onDialogClose"
-  >
-    <component
-      :is="currentPanelComponent"
-      v-if="renderedPanel && currentPanelComponent && isMttRecord"
-      :panel-props="panelProps"
-      :emit-panel-event="emitActiveBridgePanelEvent"
-      :close-panel="closeActiveBridgePanel"
-    />
-  </van-popup>
-
   <GameDialog
     :class="{
       'game-panel-dialog': !showH5Bg,
       'game-dialog--table-glass': !showH5Bg && renderedPanel?.panelType === 'safetyGuard',
       'notification-dialog': !noNotificationDialog,
     }"
-    :show="visible && !isMttRecord"
+    :show="visible"
     :title="title"
     :show-footer="false"
     :show-confirm-button="false"
@@ -144,15 +124,6 @@ function onDialogClose(): void {
 </style>
 
 <style lang="scss">
-.bridge-panel-left-popup {
-  width: 90vw;
-  height: 100dvh;
-  max-height: 100dvh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  background: transparent;
-}
 .notification-dialog {
   .game-dialog__card {
     padding: 0.5rem 0.3rem;

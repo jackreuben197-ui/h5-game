@@ -33,6 +33,8 @@ interface ClubInviteSource {
 
 // 测试服的固定官方入口始终可用，避免在平台域名配置加载前触发俱乐部 CNAME 查询。
 const BUILT_IN_OFFICIAL_DOMAINS = ['test2-game.awanptest.com', 'invite.awanptest.com']
+// 临时新版入口：仅这个主机使用参数区分官方包与渠道包，其他域名沿用平台配置。
+const TEMPORARY_INVITE_HOST = 'invite.awanptest.com'
 
 let platformMainDomains: string[] = [...BUILT_IN_OFFICIAL_DOMAINS]
 let platformQrCodeDomains: string[] = []
@@ -133,7 +135,14 @@ function readParam(
   return readString(hashParams.get(key))
 }
 
+export function isTemporaryInviteHost(hostname: string = window.location.hostname): boolean {
+  return readString(hostname).toLowerCase().replace(/\.$/, '') === TEMPORARY_INVITE_HOST
+}
+
 export function isChannelPackageHost(hostname: string = window.location.hostname): boolean {
+  if (isTemporaryInviteHost(hostname)) {
+    return isTemporaryInviteHost() && Boolean(parseInviteParamsFromLocation().inviteCode)
+  }
   // 本地带邀请码联调时仍走真实渠道接口，不注入演示俱乐部或牌桌。
   const localHost = hostname === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(hostname)
   if (import.meta.env?.DEV && localHost && parseInviteParamsFromLocation().inviteCode) return true
@@ -409,6 +418,8 @@ export function isChannelDiamondFreeMode(hostname: string = window.location.host
  * 通过主域名的 URL 参数传递数据，主域名页面读取后写入自己的 storage。
  */
 export function copyStorageToMainDomain(): void {
+  // 临时入口的官方包与渠道包同源，不迁移登录数据或跳回旧主域名。
+  if (isTemporaryInviteHost()) return
   const mainDomain = getPrimaryPlatformMainDomain()
   if (!mainDomain) {
     console.warn('[channelPackage] platform main domain is unavailable; skip redirect')
@@ -527,6 +538,25 @@ export function parseInviteParamsFromLocation(
   }
 }
 
+/** 临时入口把邀请参数留在 hash 路由之外，切页和刷新后仍保持同一个渠道及注册来源。 */
+export function preserveTemporaryInviteParams(): void {
+  if (!isTemporaryInviteHost()) return
+  const url = new URL(window.location.href)
+  if (!parseInviteParamsFromLocation(url).inviteCode) return
+  const hashParams = getHashQueryParams(url.hash)
+  for (const key of ['invite_code', 'i', 'trace_hash', 'random_id', 'inviter_random_id', 'mode']) {
+    const value = readParam(url.searchParams, hashParams, key)
+    if (value) url.searchParams.set(key, value)
+    hashParams.delete(key)
+  }
+  const path = url.hash.split('?')[0] || '#/'
+  const query = hashParams.toString()
+  url.hash = query ? `${path}?${query}` : path
+  if (url.href !== window.location.href) {
+    window.history.replaceState(window.history.state, '', url.href)
+  }
+}
+
 export function resolveInviteCode(hostname: string = window.location.hostname): string {
   return extractInviteCodeFromSubdomain(hostname) || parseInviteParamsFromLocation().inviteCode
 }
@@ -537,6 +567,8 @@ export function resolveTraceHash(): string {
 
 export function resolveAgentInviteCode(): string {
   const parsed = parseInviteParamsFromLocation()
+  // 临时入口的参数已经跨路由保留；不能把同源下另一俱乐部的代理缓存带入本次邀请。
+  if (isTemporaryInviteHost()) return parsed.agentInviteCode
   if (parsed.agentInviteCode) {
     return parsed.agentInviteCode
   }
@@ -593,6 +625,23 @@ export function clearAgentInviteCodeCache(): void {
   } catch {
     // localStorage 不可用时忽略
   }
+  // 临时入口登录后只保留俱乐部上下文，避免下次登录重复沿用已消费的代理和邀新归因。
+  if (typeof window !== 'undefined' && isTemporaryInviteHost()) {
+    const url = new URL(window.location.href)
+    const hashParams = getHashQueryParams(url.hash)
+    for (const key of ['i', 'trace_hash', 'random_id', 'inviter_random_id']) {
+      url.searchParams.delete(key)
+      hashParams.delete(key)
+    }
+    if (url.searchParams.get('mode') === 'register') url.searchParams.delete('mode')
+    if (hashParams.get('mode') === 'register') hashParams.delete('mode')
+    const path = url.hash.split('?')[0] || '#/'
+    const query = hashParams.toString()
+    url.hash = query ? `${path}?${query}` : path
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', url.href)
+    }
+  }
 }
 
 export function resolveInviterRandomId(inviteCode: string): number | undefined {
@@ -602,6 +651,7 @@ export function resolveInviterRandomId(inviteCode: string): number | undefined {
   if (parsed.inviterRandomId && (!sourceInviteCode || sourceInviteCode === inviteCode)) {
     return parsed.inviterRandomId
   }
+  if (isTemporaryInviteHost()) return undefined
   try {
     const cached = localStore.getItem<{ id?: number; inviteCode?: string } | null>(
       StorageKey.PLAYER_INVITATION,
@@ -631,6 +681,12 @@ export function shouldOpenRegisterMode(): boolean {
 
 export function buildChannelClubInviteUrl(clubInviteCode?: string, safariBaseUrl?: string): string {
   const currentUrl = new URL(window.location.href)
+  if (isTemporaryInviteHost(currentUrl.hostname)) {
+    const code = readString(clubInviteCode) || resolveInviteCode()
+    return code
+      ? appendHashQuery(currentUrl.origin, new URLSearchParams({ invite_code: code }))
+      : currentUrl.origin
+  }
   const customDomainOrigin = normalizeDomainOrigin(safariBaseUrl, currentUrl.protocol)
   if (customDomainOrigin) {
     return customDomainOrigin

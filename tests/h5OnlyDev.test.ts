@@ -60,6 +60,7 @@ const mockUrl = moduleUrl(`
   export const getUserWsApi = async () => { state.calls.push('ws-port'); return { port: 9999 } };
   export const getUserInfoApi = async () => { state.calls.push('user-info'); if (state.failProfile) throw new Error('profile unavailable'); return { user: { p_u_id: 'real-user' } } };
   export const getUserClubApi = async () => { state.calls.push('clubs'); return [] };
+  export const ensureTemporaryInvitedClubMembership = async () => {};
   export const postDiamondConfigApi = async () => ({ code: 0, data: null });
   export const postPrivateUcConfigApi = async () => ({ code: 0, data: null });
   export const isChannelPackageHost = () => false;
@@ -111,6 +112,7 @@ const aliases = new Map([
 for (const name of [
   'api/config',
   'api/user',
+  'session/temporaryClubInvitation',
   'bridge/sync/h5BusinessSync',
   'i18n',
   'stores/appConfig',

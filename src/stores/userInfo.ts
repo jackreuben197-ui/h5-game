@@ -7,6 +7,7 @@ import { dzpkPersistStorage } from '@/utils/localStore'
 import { useAppConfigStore } from '@/stores/appConfig'
 import {
   isChannelPackageHost,
+  isTemporaryInviteHost,
   resolveAgentInviteCode,
   resolveInviteCode,
 } from '@/utils/channelPackage'
@@ -63,6 +64,7 @@ function normalizeDefaultClub(club: OrgClubSearchInfoData | undefined): ClubInfo
 // - 有 in-flight 请求时并发调用共享同一个 promise
 let channelDefaultClubLoaded = false
 let channelDefaultClubInFlight: Promise<ClubInfo | null> | null = null
+let temporaryInviteContext = ''
 
 export const useUserInfoStore = defineStore('h5-userInfo-store', {
   state: (): UserInfoState => ({
@@ -174,6 +176,24 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       return club?.invitation_code?.trim() || ''
     },
     async ensureChannelDefaultClub(): Promise<ClubInfo | null> {
+      const hostname =
+        typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase().replace(/\.$/, '')
+      const temporaryContext = isTemporaryInviteHost(hostname)
+        ? `${hostname}:${resolveInviteCode(hostname)}`
+        : ''
+      if (temporaryContext && temporaryContext !== temporaryInviteContext) {
+        // 临时主域名承载多个俱乐部，不能沿用上一个参数链接持久化的渠道配置。
+        temporaryInviteContext = temporaryContext
+        channelDefaultClubLoaded = false
+        channelDefaultClubInFlight = null
+        this.channelDefaultClub = null
+        this.currentClubId = ''
+      }
+      const isCurrentContext = () => !temporaryContext || (
+        temporaryInviteContext === temporaryContext &&
+        isTemporaryInviteHost() &&
+        `${hostname}:${resolveInviteCode()}` === temporaryContext
+      )
       if (channelDefaultClubLoaded) {
         return this.channelDefaultClub
       }
@@ -181,8 +201,6 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
         return channelDefaultClubInFlight
       }
 
-      const hostname =
-        typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase().replace(/\.$/, '')
       // 普通本地开发无需请求渠道俱乐部；但渠道包模拟同样运行在 localhost
       // （Cocos 预览通常是 :7456），此时必须按测试邀请码正常初始化。
       if (hostname === 'localhost' && !isChannelPackageHost(hostname)) return null
@@ -191,14 +209,16 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
           // 所有调用方共用此门槛：域名列表未取得时绝不能请求 /default，
           // 也不能提前构造 base_url 后在配置返回后继续使用旧参数。
           if (!(await useAppConfigStore().ensurePlatformDomainsReady())) {
-            return this.channelDefaultClub
+            return isCurrentContext() ? this.channelDefaultClub : null
           }
+          if (!isCurrentContext()) return null
           if (!isChannelPackageHost(hostname)) return null
 
           const inviteCode = resolveInviteCode(hostname)
           const response = await postOrgClubDefaultApi(
             inviteCode ? { invite_code: inviteCode } : { base_url: hostname },
           )
+          if (!isCurrentContext()) return null
           if (Number(response.code) !== 0) {
             throw new Error(String(response.msg || '渠道俱乐部加载失败'))
           }
@@ -217,9 +237,9 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
           console.warn('[userInfo] ensureChannelDefaultClub failed:', error)
           // 刷新时可能已从持久化状态恢复出有效渠道配置；网络抖动不能把名称、
           // Banner scope 和 h5_menu 一起清空。loaded 保持 false，后续调用仍可重试。
-          return this.channelDefaultClub
+          return isCurrentContext() ? this.channelDefaultClub : null
         } finally {
-          channelDefaultClubInFlight = null
+          if (isCurrentContext()) channelDefaultClubInFlight = null
         }
       })()
 
@@ -330,6 +350,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       this.clubAgentInvitations = {}
       channelDefaultClubLoaded = false
       channelDefaultClubInFlight = null
+      temporaryInviteContext = ''
     },
     clearPrivateInfo(): void {
       // 游客预览仍需保留渠道俱乐部的公开资料，只清真实账号维度的数据。

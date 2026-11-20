@@ -94,6 +94,8 @@ localhost / IP 只有在 Vite 开发模式且显式提供 `invite_code` 时才�
 
 菜单版本只认 `/org/club/default` 的 `h5_menu`：`1=B`、`2=A`、`3=C`，未配置使用 A。联调 C 版需使用服务端已配置为 3 的俱乐部；不要用客户端随机菜单或假牌桌代替配置。
 
+`invite.awanptest.com` 是临时新版入口，仅此主机分享时使用同源参数链接，例如 `https://invite.awanptest.com/#/?invite_code=<俱乐部邀请码>&mode=register&i=<代理邀请码>&random_id=<邀请人ID>`。有 `invite_code` 时按渠道包请求指定俱乐部的配置和菜单，无该参数时为官方包；不会沿用接口里的旧子域名或二维码域名池。启动时把邀请参数移到 hash 路由外，保证切页、刷新不丢失；登录成功后清除代理及邀新归因，只保留俱乐部上下文。真实账号同步后先检查成员列表，尚未加入则提交一次入会申请并重新拉取真实列表；需审批时保留待审核结果。其他域名的域名列表判断、自定义域名及分享逻辑保持原规则。此临时入口不负责接管无法访问的旧子域名。
+
 游客由服务端分配体验账号，也持有有效 token。身份入口必须判断 `gameStore.isRealUser`，不能仅判断 token；新增私有操作使用 `requireRealUser()`。生命周期和牌桌内登录续接见 [会话说明](docs/development/integration.md)。
 
 ## 常用命令

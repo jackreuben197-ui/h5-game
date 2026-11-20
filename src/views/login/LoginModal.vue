@@ -52,6 +52,7 @@ import {
   resolveInviterRandomId,
   shouldOpenRegisterMode,
   clearAgentInviteCodeCache,
+  isTemporaryInviteHost,
 } from '@/utils/channelPackage'
 import { withPlayerInviter } from '@/utils/playerInvitation'
 import type { UserRegisterRequest } from '@/api/models/user'
@@ -157,6 +158,7 @@ watch(
       tableAuthDestination.value = ''
     }
     // 每次打开同步一次最新缓存（避免外部修改导致状态过期）。
+    if (isTemporaryInviteHost()) applyChannelInviteContext()
     currentLang.value = getLocale()
     hydrateFormFromLocal()
     if (loginModalStore.mode) {

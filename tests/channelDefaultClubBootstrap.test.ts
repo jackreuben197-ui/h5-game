@@ -195,6 +195,57 @@ test('an explicit club invite on a custom domain takes the invite lookup path', 
   assert.deepEqual(state.defaultRequests, [{ invite_code: 'ClubCode' }])
 })
 
+test('the temporary main host loads its channel by code and selects the returned club ID', async () => {
+  window.location.href = 'https://invite.awanptest.com/#/?invite_code=ClubCode&i=AgentCode'
+  state.defaultResponse = async () => ({ code: 0, data: { club: { club_id: 97, h5_menu: 3 } } })
+  const user = useUserInfoStore()
+  assert.equal(isChannelPackageHost(), true)
+  assert.equal(await user.resolveAuthInviteCode(), 'AgentCode')
+  await user.ensureChannelDefaultClub()
+  assert.deepEqual(state.defaultRequests, [{ invite_code: 'ClubCode' }])
+  user.setClubList([{ club_id: 98 }, { club_id: 97 }])
+  assert.equal(user.currentClubId, '97')
+  assert.equal(user.channelDefaultClub?.h5_menu, 3)
+})
+
+test('the temporary main host without a club code remains official', async () => {
+  window.location.href = 'https://invite.awanptest.com/#/home'
+  const user = useUserInfoStore()
+  assert.equal(isChannelPackageHost(), false)
+  assert.equal(await user.ensureChannelDefaultClub(), null)
+  assert.deepEqual(state.defaultRequests, [])
+})
+
+test('an invalid temporary invite cannot fall back to a previously persisted club', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  window.location.href = 'https://invite.awanptest.com/#/?invite_code=InvalidClub'
+  const user = useUserInfoStore()
+  user.setChannelDefaultClub({ club_id: 98, invitation_code: 'OldClub' })
+  state.defaultResponse = async () => ({ code: 1, msg: 'invalid invitation' })
+  assert.equal(await user.ensureChannelDefaultClub(), null)
+  assert.equal(user.channelDefaultClub, null)
+})
+
+test('a late temporary club response cannot overwrite a newer invitation on the same origin', async () => {
+  window.location.href = 'https://invite.awanptest.com/#/?invite_code=FirstClub'
+  useAppConfigStore().setGlobalConfig(domainConfig)
+  let resolveFirst!: (response: object) => void
+  state.defaultResponse = () => new Promise((resolve) => { resolveFirst = resolve })
+  const user = useUserInfoStore()
+  const first = user.ensureChannelDefaultClub()
+  await nextTurn()
+  window.location.href = 'https://invite.awanptest.com/#/?invite_code=SecondClub'
+  state.defaultResponse = async () => ({ code: 0, data: { club: { club_id: 98 } } })
+  assert.equal((await user.ensureChannelDefaultClub())?.club_id, 98)
+  resolveFirst({ code: 0, data: { club: { club_id: 97 } } })
+  assert.equal(await first, null)
+  assert.equal(user.channelDefaultClub?.club_id, 98)
+  assert.equal((await user.ensureChannelDefaultClub())?.club_id, 98)
+  assert.deepEqual(state.defaultRequests, [
+    { invite_code: 'FirstClub' }, { invite_code: 'SecondClub' },
+  ])
+})
+
 test('explicit agent invites still wait for the official domain lists', async () => {
   const user = useUserInfoStore()
   state.configResponse = async () => configResponse({})

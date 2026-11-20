@@ -924,10 +924,12 @@ export async function postOrgClubUserInfoApi(
 // 对齐 cocos WebOrgClubJoin.API
 export async function postOrgClubJoinApi(
   payload: OrgClubJoinRequest = {} as OrgClubJoinRequest,
+  authToken?: string,
 ): Promise<ApiResponse<OrgClubJoinResponseData>> {
   const endpoint = '/org/club/user/join/apply'
   const requestOptions = {
     xClub: false,
+    ...(authToken ? { authToken } : {}),
   } as HttpRequestConfigExt
   const response = await http.post<ApiResponse<OrgClubJoinResponseData>>(
     endpoint,

@@ -4,8 +4,17 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 import type { MttListRecord, RoomRecord } from '../src/api/models/roomcenter.ts'
 
+const i18nMockUrl = `data:text/javascript,${encodeURIComponent(`
+  export const t = (key) => key;
+  export const getLocale = () => 'zh';
+  export const toIntlLocale = (locale) => locale || 'zh-CN';
+`)}`
+
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/i18n') {
+      return { url: i18nMockUrl, shortCircuit: true }
+    }
     if (specifier.startsWith('@/')) {
       const base = new URL(`../src/${specifier.slice(2)}`, import.meta.url)
       const file = new URL(`${base.href}.ts`)

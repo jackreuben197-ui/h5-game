@@ -162,8 +162,8 @@ export function buildChannelCFeed(
   if (section === 'mtt') return mtts
   const casino: LobbyCard[] =
     section === 'home'
-      ? games.map((game) => ({
-          key: `game-${game.id}`,
+      ? games.map((game, index) => ({
+          key: `game-${game.id ?? game.game_id ?? index}`,
           kind: 'game',
           game,
           size: resolveGameSize(game),
@@ -181,7 +181,7 @@ export function buildCasinoCards(games: readonly ExtendGameRecord[]): LobbyCard[
   }))
 }
 
-/** 首页与搜索共用的 3 桌 + 1 MTT 混排；首页每组后跟 1 个游戏，保留不足一组的剩余牌桌和比赛。 */
+/** 首页与搜索共用的 3 桌 + 1 MTT 混排；首页每组后跟 1 个游戏，保留不足一组的剩余牌桌和比赛；牌桌与赛事不足或耗尽后继续展示剩余小游戏，确保全部展示。 */
 export function interleaveChannelCCards(
   tables: readonly LobbyCard[],
   mtts: readonly LobbyCard[],
@@ -192,10 +192,15 @@ export function interleaveChannelCCards(
   let matchIndex = 0
   let gameIndex = 0
   while (tableIndex < tables.length || matchIndex < mtts.length) {
-    feed.push(...tables.slice(tableIndex, tableIndex + 3))
-    tableIndex += 3
+    if (tableIndex < tables.length) {
+      feed.push(...tables.slice(tableIndex, tableIndex + 3))
+      tableIndex += 3
+    }
     if (matchIndex < mtts.length) feed.push(mtts[matchIndex++]!)
     if (gameIndex < games.length) feed.push(games[gameIndex++]!)
+  }
+  if (gameIndex < games.length) {
+    feed.push(...games.slice(gameIndex))
   }
   return feed
 }

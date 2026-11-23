@@ -9,8 +9,17 @@ import type {
   RoomRecord,
 } from '../src/api/models/roomcenter.ts'
 
+const i18nMockUrl = `data:text/javascript,${encodeURIComponent(`
+  export const t = (key) => key;
+  export const getLocale = () => 'zh';
+  export const toIntlLocale = (locale) => locale || 'zh-CN';
+`)}`
+
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/i18n') {
+      return { url: i18nMockUrl, shortCircuit: true }
+    }
     if (specifier.startsWith('@/') || specifier.startsWith('.')) {
       const base = specifier.startsWith('@/')
         ? new URL(`../src/${specifier.slice(2)}`, import.meta.url)

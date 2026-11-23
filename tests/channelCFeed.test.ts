@@ -4,8 +4,17 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 import type { MttListRecord, RoomRecord } from '../src/api/models/roomcenter.ts'
 
+const i18nMockUrl = `data:text/javascript,${encodeURIComponent(`
+  export const t = (key) => key;
+  export const getLocale = () => 'zh';
+  export const toIntlLocale = (locale) => locale || 'zh-CN';
+`)}`
+
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/i18n') {
+      return { url: i18nMockUrl, shortCircuit: true }
+    }
     if (specifier.startsWith('@/')) {
       const base = new URL(`../src/${specifier.slice(2)}`, import.meta.url)
       const file = new URL(`${base.href}.ts`)
@@ -198,22 +207,55 @@ test('mixing handles zero, partial, and exhausted categories without dropping or
   )
 })
 
-test('home feed adds one hot game after every table group even without MTTs', () => {
+test('home feed adds one hot game after every table group and exhausts all remaining games', () => {
   const games = [1, 2, 3, 4, 5].map((id) => ({ id, game_url_ca: 'a' }))
   const rooms = Array.from({ length: 7 }, (_, i) => room(i + 1))
   assert.deepEqual(
     buildChannelCFeed(rooms, [], 'home', now, [], games).map((card) => card.key),
-    ['poker-7', 'poker-6', 'poker-5', 'game-1', 'poker-4', 'poker-3', 'poker-2', 'game-2', 'poker-1', 'game-3'],
+    [
+      'poker-7',
+      'poker-6',
+      'poker-5',
+      'game-1',
+      'poker-4',
+      'poker-3',
+      'poker-2',
+      'game-2',
+      'poker-1',
+      'game-3',
+      'game-4',
+      'game-5',
+    ],
   )
   assert.deepEqual(
     buildChannelCFeed(rooms.slice(0, 4), [match(1)], 'home', now, [], games).map((card) => card.key),
-    ['poker-4', 'poker-3', 'poker-2', 'mtt-1', 'game-1', 'poker-1', 'game-2'],
+    [
+      'poker-4',
+      'poker-3',
+      'poker-2',
+      'mtt-1',
+      'game-1',
+      'poker-1',
+      'game-2',
+      'game-3',
+      'game-4',
+      'game-5',
+    ],
   )
-  assert.deepEqual(buildChannelCFeed([], [], 'home', now, [], games), [])
+  assert.deepEqual(
+    buildChannelCFeed([], [], 'home', now, [], games).map((card) => card.key),
+    ['game-1', 'game-2', 'game-3', 'game-4', 'game-5'],
+  )
+  assert.deepEqual(
+    buildChannelCFeed([], [match(1), match(2)], 'home', now, [], games.slice(0, 4)).map((card) => card.key),
+    ['mtt-1', 'game-1', 'mtt-2', 'game-2', 'game-3', 'game-4'],
+  )
   assert.equal(
     buildChannelCFeed(rooms, [], 'poker', now, [], games).every((card) => card.kind === 'poker'),
     true,
   )
+  assert.deepEqual(buildChannelCFeed([], [], 'poker', now, [], games), [])
+  assert.deepEqual(buildChannelCFeed([], [], 'mtt', now, [], games), [])
 })
 
 test('MTTs sort registered, registration open, waiting, then by ascending start time', () => {

@@ -584,11 +584,13 @@ watch(
               padding: 0;
 
               .button {
-                flex: 0 0 30%;
-                width: 30%;
+                flex: 0 0 34.4%;
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) 33%;
+                gap: 0;
                 height: 100%;
                 min-width: 0;
-                padding: 0 4%;
+                padding: 0;
                 border: 0;
                 border-radius: 0.6rem;
                 background: transparent !important;
@@ -607,17 +609,19 @@ watch(
                 .text {
                   position: relative;
                   z-index: 2;
+                  min-width: 0;
+                  text-align: center;
                   color: #fff;
-                  font-size: 0.321rem;
+                  font-size: 0.25rem;
+                  line-height: 1.2;
                   white-space: nowrap;
                 }
 
                 .round-icon {
                   position: relative;
                   z-index: 2;
-                  width: 22%;
+                  width: 100%;
                   height: 100%;
-                  flex: 0 0 22%;
                   margin-left: 0;
                   background: transparent !important;
                   background-color: transparent !important;
@@ -635,12 +639,7 @@ watch(
                 color: #f9f9f9;
                 font-size: 0.345rem;
                 font-weight: 700;
-                transform: translateX(0.12rem);
-              }
-
-              .btn-credit:last-child {
-                flex-basis: 32%;
-                width: 32%;
+                line-height: 1;
               }
             }
           }

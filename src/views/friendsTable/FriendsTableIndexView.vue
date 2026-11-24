@@ -1543,8 +1543,15 @@ watch(
       }
 
       .invite-input-wrap {
-        // 背景圆点已由整图提供，数字基线再下移到圆点中心。
-        transform: translateY(calc(0.6rem - var(--friend-safe-top)));
+        // 邀请码整行已扣除顶部安全区，数字格只负责对齐背景圆心。
+        transform: translateY(0.6rem);
+      }
+
+      @include theme-dark {
+        .invite-digit {
+          transform: translateY(-0.26rem);
+          pointer-events: none;
+        }
       }
     }
 
@@ -1650,6 +1657,7 @@ watch(
       }
 
       .join-section .invite-input-wrap {
+        transform: translateY(calc(0.6rem - var(--friend-safe-top)));
         background: rgba(0, 0, 0, 0.13);
         border-color: rgba(255, 40, 40, 0.08);
       }

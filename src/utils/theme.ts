@@ -14,9 +14,9 @@ export type ThemeName = 'light' | 'dark'
 // ⚠️ index.html 首帧内联脚本中的默认值需同步修改。
 export const DEFAULT_THEME_MODE: ThemeMode = 'system'
 
-// 与 index.html 首帧及 --h5-shell-bg-color 保持一致，避免主屏幕状态栏采到不同底色。
+// 各主题的地址栏 / PWA 状态栏着色。dark 与 index.html 现有取值保持一致。
 const THEME_COLOR_META: Record<ThemeName, string> = {
-  dark: '#0f0f0f',
+  dark: '#c487a8',
   light: '#f3f4f6',
 }
 

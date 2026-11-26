@@ -12,8 +12,8 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <!-- 使用系统默认状态栏；旧 black-translucent 在新版 iOS 主屏幕模式下可能产生额外叠层。 -->
-    <meta name="theme-color" content="#0f0f0f" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#c487a8" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="renderer" content="webkit" />
     <meta name="force-rendering" content="webkit" />
@@ -79,11 +79,6 @@
               : 'dark'
         }
         document.documentElement.setAttribute('data-theme', theme)
-        // iOS 会在应用启动时采样背景，需在首帧就与外壳底色一致。
-        var themeColorMeta = document.querySelector('meta[name="theme-color"]')
-        if (themeColorMeta) {
-          themeColorMeta.setAttribute('content', theme === 'light' ? '#f3f4f6' : '#0f0f0f')
-        }
       })()
     </script>
     <!-- @silenthill/h5-cc-i18n runtime: 必须先于 Vue 入口加载，挂 window.__H5_CC_I18N__ -->
@@ -161,8 +156,12 @@
           var visualViewportHeight = window.visualViewport
             ? Number(window.visualViewport.height) || 0
             : 0
-          // 主屏幕模式可能已由系统扣除状态栏高度。使用实际布局视口，
-          // 不以 screen.height 强行撑高页面；横屏同样沿用当前可用高度。
+          var screenHeight = window.screen ? Number(window.screen.height) || 0 : 0
+
+          if (isIosStandalone() && screenHeight > 0) {
+            return Math.round(screenHeight) + 'px'
+          }
+
           var height = Math.max(innerHeight, visualViewportHeight)
           return height > 0 ? Math.round(height) + 'px' : '100vh'
         }
@@ -519,8 +518,7 @@
         --app-full-height: var(--app-viewport-height);
         /* Cocos uses this as its real frame height; do not include H5 bottom bleed. */
         --app-cocos-height: var(--app-viewport-height);
-        --h5-shell-bg-color: #0f0f0f;
-        color-scheme: dark;
+        --h5-shell-bg-color: #000;
         --app-bottom-bleed: 0px;
         --app-content-safe-area-top: env(safe-area-inset-top);
         --app-visual-safe-area-top: 0px;
@@ -531,8 +529,7 @@
       }
 
       html[data-theme='light'] {
-        --h5-shell-bg-color: #f3f4f6;
-        color-scheme: light;
+        --h5-shell-bg-color: #fff;
       }
 
       @supports (height: 100dvh) {
@@ -574,7 +571,7 @@
         overflow: hidden;
         overscroll-behavior: none;
         position: relative;
-        background-color: var(--h5-shell-bg-color);
+        background-color: #000;
       }
 
       /*

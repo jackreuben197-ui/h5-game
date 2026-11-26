@@ -347,6 +347,7 @@ export interface OrderUserUsdtRechargeRequest {
   pay_price?: number // 支付金额，用来校验最终结果
   pay_id?: number // 支付渠道ID
   gold_count?: number // 购买数量
+  use_usdt_rate?: boolean // 使用每 USDT 可兑换的钻石数计算支付金额
 
   [key: string]: unknown
 }

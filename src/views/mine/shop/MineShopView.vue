@@ -43,16 +43,10 @@ interface ShopItem {
   goldCount: number
   diamondsText: string
   diamondsValue: number
-  price: number
   image: string
   status: number
   wholesaleOnly?: boolean
   auditing?: boolean
-}
-
-interface ShopItemPrice {
-  id: number
-  payPrice: number
 }
 
 interface PayTypeOption {
@@ -60,9 +54,8 @@ interface PayTypeOption {
   name: string
   icon: string
   type: number
-  rate: number
+  usdtRate: number
   discount: number
-  priceList: ShopItemPrice[]
 }
 
 const loading = ref(false)
@@ -175,7 +168,8 @@ const payNowText = computed(() => {
     }
     return t('UIClub_Apply5')
   }
-  return t('UIMineMallUSDTShop_PromptlyRechargeTip') + formatMoney(selectedPrice.value)
+  const price = selectedPayType.value?.usdtRate ? formatMoney(selectedPrice.value) : '--'
+  return t('UIMineMallUSDTShop_PromptlyRechargeTip') + price
 })
 
 const selectedPayType = computed<PayTypeOption | null>(() => {
@@ -183,21 +177,17 @@ const selectedPayType = computed<PayTypeOption | null>(() => {
   return payTypes.value.find((item) => item.id === selectedPayTypeId.value) ?? payTypes.value[0]
 })
 
-const exchangeText = computed(() => {
-  const rate = selectedPayType.value?.rate ?? 0
-  if (rate > 0) {
-    return (
-      t('Wallet_Rate') + '：1usdt=' + Math.max(1, Math.round(1 / rate)) + t('UIMine_VIP_diamond')
-    )
-  }
-  return t('Wallet_Rate') + '：1usdt=333' + t('UIMine_VIP_diamond')
+const exchangeRateText = computed(() => {
+  const usdtRate = selectedPayType.value?.usdtRate ?? 0
+  const diamondCount = usdtRate > 0 ? formatMoney(usdtRate) : '--'
+  return `1 USDT = ${diamondCount} ${t('UIMine_VIP_diamond')}`
 })
 
-const paymentReferenceText = computed(() => {
-  const rate = selectedPayType.value?.rate ?? 0
-  const diamondCount = rate > 0 ? Math.max(1, Math.round(1 / rate)) : 333
-  return `${t('UIMineMallUSDTShopPayDialogReferencePriceTip')}1 USDT=${diamondCount}${t('UIMine_VIP_diamond')}`
-})
+const exchangeText = computed(() => t('Wallet_Rate') + '：' + exchangeRateText.value)
+
+const paymentReferenceText = computed(
+  () => t('UIMineMallUSDTShopPayDialogReferencePriceTip') + exchangeRateText.value,
+)
 
 const selectedPrice = computed(() => {
   const item = selectedItem.value
@@ -236,34 +226,24 @@ function resolvePayIcon(name: string, image: unknown): string {
   return iconUsdt
 }
 
-function getPayTypePrice(itemId: number, payType?: PayTypeOption | null): number | null {
-  if (!payType) return null
-  const matched = payType.priceList.find((price) => price.id === itemId)
-  return matched ? matched.payPrice : null
-}
-
 const PRICE_RATIO = 10 ** 4
 
 function roundToPayPrice(value: number): number {
-  return Math.round(toSafeNumber(value) * PRICE_RATIO) / PRICE_RATIO
+  return Math.round((toSafeNumber(value) + Number.EPSILON) * PRICE_RATIO) / PRICE_RATIO
 }
 
 function calculatePayPriceByServerRule(buyGold: number, payType?: PayTypeOption | null): number {
-  if (!payType) return 0
+  if (!payType || payType.usdtRate <= 0) return 0
 
-  const fullPayPrice = roundToPayPrice(payType.rate * buyGold)
-  const discountPrice = payType.discount > 0 ? roundToPayPrice(fullPayPrice * payType.discount) : 0
-  return roundToPayPrice(fullPayPrice - discountPrice)
+  // 钻石数量直接除以每 USDT 可兑换的钻石数；与 UC 钱包相比无需除以 100。
+  const basePrice = buyGold / payType.usdtRate
+  const fullPayPrice = roundToPayPrice(basePrice)
+  const discountPrice = payType.discount > 0 ? roundToPayPrice(basePrice * payType.discount) : 0
+  return Math.max(0, roundToPayPrice(fullPayPrice - discountPrice))
 }
 
 function getDisplayPrice(item: ShopItem): number {
-  const formulaPrice = calculatePayPriceByServerRule(item.goldCount, selectedPayType.value)
-  if (formulaPrice > 0) return formulaPrice
-
-  const channelPrice = getPayTypePrice(item.id, selectedPayType.value)
-  if (channelPrice !== null) return roundToPayPrice(channelPrice)
-
-  return roundToPayPrice(item.price)
+  return calculatePayPriceByServerRule(item.goldCount, selectedPayType.value)
 }
 
 function isItemActive(itemId: number): boolean {
@@ -388,29 +368,20 @@ async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
 
     payTypes.value = responsePayTypes.map((payType) => {
       const name = String(payType.name ?? 'USDT')
-      let priceList: { id: number; payPrice: number }[] = []
-      if (Array.isArray(payType.price_list)) {
-        priceList = payType.price_list.map((priceRow) => ({
-          id: toSafeNumber(priceRow.id),
-          payPrice: toSafeNumber(priceRow.pay_price),
-        }))
-      }
 
       return {
         id: toSafeNumber(payType.id),
         name,
         icon: resolvePayIcon(name, payType.image),
         type: toSafeNumber(payType.type),
-        rate: toSafeNumber(payType.rate),
+        usdtRate: Math.max(0, toSafeNumber(payType.usdt_rate)),
         discount: toSafeNumber(payType.discount),
-        priceList,
       }
     })
 
     const mappedItems = list.map((row, _) => {
       const num = toSafeNumber(row.give_gold_count)
       const goldCount = toSafeNumber(row.gold_count)
-      const price = calculatePayPriceByServerRule(goldCount, payTypes.value[0])
       const status = toSafeNumber(row.status)
       return {
         id: toSafeNumber(row.id),
@@ -419,7 +390,6 @@ async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
         goldCount,
         diamondsText: t('UIClub_Text90') + num + t('UIMine_VIP_diamond'),
         diamondsValue: num,
-        price,
         status,
         image: typeof row.picture === 'string' && row.picture ? row.picture : imgDiamonds,
         wholesaleOnly: row.trader_type == 2,
@@ -645,6 +615,11 @@ async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
     return
   }
 
+  if (payType.usdtRate <= 0) {
+    showFailToast(`${t('Wallet_Rate')}${t('adaptation10322')}`)
+    return
+  }
+
   const payPrice = roundToPayPrice(getDisplayPrice(item))
   if (item.id <= 0 || item.goldCount <= 0 || payPrice <= 0) {
     showFailToast(t('UIClub_No12'))
@@ -658,6 +633,7 @@ async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
       pay_price: payPrice,
       pay_id: payType.id,
       gold_count: item.goldCount,
+      use_usdt_rate: true,
     })
 
     if (response.code !== 0) {
@@ -789,7 +765,13 @@ onBeforeUnmount(() => {
 
           <div class="price-pill">
             <span>
-              {{ isItemAuditing(item) ? t('UIMatchChecking') : formatMoney(getDisplayPrice(item)) }}
+              {{
+                isItemAuditing(item)
+                  ? t('UIMatchChecking')
+                  : selectedPayType?.usdtRate
+                    ? formatMoney(getDisplayPrice(item))
+                    : '--'
+              }}
             </span>
             <img :src="imgCoin" alt="coin" />
           </div>

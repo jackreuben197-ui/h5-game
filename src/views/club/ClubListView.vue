@@ -31,6 +31,22 @@ import { isChannelPackageHost } from '@/utils/channelPackage'
 import { readClubListCache, writeClubListCache } from '@/utils/userClubListCache'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
+import FriendTableInviteDialog from '@/components/FriendsTable/FriendTableInviteDialog.vue'
+import createTableArt from '@/assets/officialB/friends/create.svg'
+import joinTableArt from '@/assets/officialB/friends/join.svg'
+import clubArt from '@/assets/officialB/friends/club.svg'
+
+const props = withDefaults(defineProps<{ officialFriends?: boolean }>(), { officialFriends: false })
+const showFriendInvite = ref(false)
+
+function createFriendTable(): void {
+  if (!requireRealUser(createFriendTable)) return
+  void router.push({ path: '/club/table/create', query: { origin_type: 4 } })
+}
+
+function openFriendInvite(): void {
+  if (requireRealUser(openFriendInvite)) showFriendInvite.value = true
+}
 
 type QuickActionKind = 'create-club' | 'club-panel' | 'create-union' | 'club-career'
 
@@ -229,6 +245,7 @@ function onSearchKeypadClose(): void {
 
 function onSearchKeypadSubmit(): void {
   searchKeypadOpen.value = false
+  if (props.officialFriends) void onSearchClub()
 }
 
 function onSearchKeypadKeyPress(payload: {
@@ -404,8 +421,29 @@ watch(
 </script>
 
 <template>
-  <div class="page-shell club-index">
-    <section v-if="!isChannelPackage" class="search-row">
+  <div class="page-shell club-index" :class="{ 'club-index--official-friends': officialFriends }">
+    <section v-if="officialFriends" class="friend-entry-grid" :aria-label="t('UILanding_Table2')">
+      <button type="button" class="friend-entry-card" @click="createFriendTable">
+        <strong>{{ t('UIFriendsTable_Round') }}</strong>
+        <span>{{ t('UIFriendsTable_Text') }}</span>
+        <img :src="createTableArt" alt="" />
+      </button>
+      <button type="button" class="friend-entry-card friend-entry-card--join" @click="openFriendInvite">
+        <strong>{{ t('UIFriendsTable_JoinTableGame') }}</strong>
+        <span>{{ t('UIDialogInvitationCodeTitle') }}</span>
+        <img :src="joinTableArt" alt="" />
+      </button>
+      <div class="friend-entry-card friend-entry-card--club">
+        <strong>{{ t('UIClub_Info') }}</strong>
+        <span>{{ t('UIOfficialB_PlayWithFriends') }}</span>
+        <img :src="clubArt" alt="" />
+        <div class="friend-club-actions">
+          <button type="button" @click="onQuickAction(1)">{{ t('UIGuild_CreateDes') }}</button>
+          <button type="button" @click="openSearchKeypad">{{ t('UIClub_RoomJoin') }}</button>
+        </div>
+      </div>
+    </section>
+    <section v-if="!isChannelPackage && !officialFriends" class="search-row">
       <div class="search-shell" :aria-label="t('UIClub_ClubSearch')">
         <label class="search-trigger" for="club-search-input">
           <AppSvgIcon class="search-icon" name="search" />
@@ -431,7 +469,7 @@ watch(
       </div>
     </section>
 
-    <section v-if="!isChannelPackage" class="quick-actions">
+    <section v-if="!isChannelPackage && !officialFriends" class="quick-actions">
       <button
         v-for="item in quickActions"
         :key="item.id"
@@ -575,6 +613,7 @@ watch(
 
     <NumericKeypad
       :open="searchKeypadOpen"
+      variant="club-search"
       :min="0"
       :max="999999"
       :max-length="6"
@@ -587,6 +626,7 @@ watch(
       @submit="onSearchKeypadSubmit"
       @key-press="onSearchKeypadKeyPress"
     />
+    <FriendTableInviteDialog v-if="officialFriends" v-model:show="showFriendInvite" />
   </div>
 </template>
 
@@ -601,6 +641,58 @@ watch(
   gap: 0.24rem;
   color: var(--c-text);
   // padding-top: calc(var(--app-top-padding) + env(safe-area-inset-top));
+}
+
+.friend-entry-grid {
+  display: grid;
+  grid-template-columns: 180fr 161fr;
+  grid-template-rows: repeat(2, minmax(1.84rem, auto));
+  gap: 0.213rem;
+}
+.friend-entry-card {
+  position: relative;
+  min-width: 0;
+  padding: 0.267rem 1.64rem 0.267rem 0.32rem;
+  text-align: left;
+  color: var(--c-text);
+  border: 1px solid #ffffff4d;
+  border-radius: 0.32rem;
+  background: #00000045;
+  backdrop-filter: blur(12px);
+  strong { display: block; font-size: 0.427rem; line-height: 0.56rem; font-weight: 700; }
+  > span { display: block; margin-top: 0.16rem; font-size: 0.293rem; line-height: 0.4rem; opacity: 0.88; }
+  > img { position: absolute; right: 0.213rem; top: 0.187rem; width: 1.44rem; height: 1.44rem; object-fit: contain; }
+  @include theme-light { background: #ffffffb3; border-color: #ffffffbd; }
+}
+.friend-entry-card--join { grid-column: 1; grid-row: 2; }
+.friend-entry-card--club {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  padding-right: 0.32rem;
+  > strong { font-size: 0.48rem; line-height: 0.587rem; }
+  > span { margin-top: 0.213rem; max-width: 2.027rem; }
+  > img { top: 1.067rem; right: 0.187rem; width: 1.76rem; height: 1.76rem; }
+}
+.friend-club-actions {
+  position: absolute;
+  bottom: 0.293rem;
+  left: 0.32rem;
+  right: 0.32rem;
+  display: flex;
+  gap: 0.187rem;
+  button {
+    flex: 1;
+    min-width: 0;
+    min-height: 0.747rem;
+    border: 0;
+    border-radius: 999px;
+    padding: 0.12rem;
+    background: #c08ca95c;
+    color: var(--c-text);
+    font-size: 0.32rem;
+    font-weight: 600;
+    &:last-child { background: #ffecdd; color: #6b4335; }
+  }
 }
 
 .search-row {

@@ -23,13 +23,21 @@ import invite from '@/assets/channelC/invite-reward.svg'
 import support from '@/assets/channelC/support.svg'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import shop from '@/assets/officialB/shop.svg'
+import officialNews from '@/assets/officialB/news.svg'
 
-defineProps<{
+const props = defineProps<{
+  official?: boolean
   banners: LobbyBanner[]
   clubName: string
   refreshBanner: RefreshLobbyBanner
 }>()
-defineEmits<{ action: [action: ChannelCAction] }>()
+defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
+const { officialLink } = useOfficialWebsite()
+const logo = computed(() => props.official
+  ? officialLink.value?.lobby_icon || defaultLogo
+  : user.channelDefaultClub?.home_logo || defaultLogo)
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
@@ -42,9 +50,13 @@ const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
   { key: 'invite', label: 'UIChannelC_InviteGift', icon: invite },
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
-const visibleActions = computed(() =>
-  actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
-)
+const visibleActions = computed<Array<{ key: ChannelCAction | 'news' | 'shop'; label: string; icon: string }>>(() => props.official
+  ? [
+      { key: 'news', label: 'UIOfficialB_News', icon: officialNews },
+      { key: 'shop', label: 'UIHappyShop_ActivityShop', icon: shop },
+      { key: 'support', label: 'UIChannelC_Support', icon: support },
+    ]
+  : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)))
 
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
@@ -54,7 +66,12 @@ function openAccount(path: string) {
 
 <template>
   <header class="c-header">
-    <img class="c-logo" :src="user.channelDefaultClub?.home_logo || defaultLogo" alt="POKER" />
+    <img
+class="c-logo"
+:src="logo"
+:alt="officialLink?.desktop_name || 'POKER'"
+      @error="($event.target as HTMLImageElement).src = defaultLogo"
+/>
     <div class="c-header-actions">
       <GuestAuthActions class="c-auth-actions" />
       <button
@@ -66,7 +83,7 @@ function openAccount(path: string) {
         <img :src="search" alt="" />
       </button>
       <button
-        v-if="gameStore.isRealUser"
+        v-if="gameStore.isRealUser && !official"
         type="button"
         class="c-message"
         :aria-label="t('UIMine_MsgSystemContent')"
@@ -90,7 +107,7 @@ function openAccount(path: string) {
     </div>
   </header>
   <div class="c-quick-row">
-    <div class="c-quick-actions">
+    <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
         :key="action.key"
@@ -104,6 +121,7 @@ function openAccount(path: string) {
     <ThemeQuickSwitch class="c-theme-switch" />
   </div>
   <HomeBannerSwiper
+    v-if="!official"
     variant="c"
     :banners="banners"
     :alt="clubName || 'Banner'"
@@ -202,6 +220,17 @@ function openAccount(path: string) {
   line-height: 1.4;
   cursor: pointer;
   min-width: 0;
+}
+.c-quick-actions--official {
+  width: 4.41rem;
+  gap: 0.36rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  button {
+    color: #fff;
+    font-size: 0.282rem;
+    font-weight: 500;
+    @include theme-light { color: #000c; }
+  }
 }
 .c-quick-actions button > span:last-child {
   display: -webkit-box;

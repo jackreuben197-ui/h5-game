@@ -14,6 +14,12 @@ const httpMockUrl = moduleUrl(`
 `)
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/utils/entryLocation') {
+      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+    }
+    if (specifier === '@/features/officialLink/config') {
+      return { url: new URL('../src/features/officialLink/config.ts', import.meta.url).href, shortCircuit: true }
+    }
     if (specifier === '@/api/http') {
       return { url: httpMockUrl, shortCircuit: true }
     }

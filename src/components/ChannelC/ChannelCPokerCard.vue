@@ -16,9 +16,11 @@ import squid from '@/assets/icons/table_icon_squid.png'
 import critical from '@/assets/icons/table_icon_critical.png'
 import aof from '@/assets/icons/table_icon_Aof.png'
 import chips from '@/assets/icons/icon_chips.png'
+import audio from '@/assets/icons/icon_audio.png'
+import video from '@/assets/icons/icon_video.png'
 import { t } from '@/i18n'
 
-const props = defineProps<{ room: RoomRecord; now: number; desktopIconUrl?: string; joining?: boolean }>()
+const props = defineProps<{ room: RoomRecord; now: number; desktopIconUrl?: string; joining?: boolean; official?: boolean }>()
 defineEmits<{ join: [room: RoomRecord] }>()
 const platformIconUrl = resolveSafariWebAppConfig(null).iconUrl
 const desktopIcon = computed(
@@ -40,6 +42,10 @@ const playerCount = computed(() => getRoomPlayerCount(props.room))
 const seatCount = computed(() => Math.max(2, Number(props.room.seat_count) || 8))
 const timeText = computed(() => getRoomTimeText(props.room, props.now))
 const buyIn = computed(() => formatUC(getRoomBuyIn(props.room)))
+const splitStakes = computed(() => props.official && getRoomBuyIn(props.room) / 100 >= 1000)
+const media = computed(() => Number(props.room.anti_cheat_type) === 3
+  ? { icon: video, label: 'UIRoom_RealVedio' }
+  : Number(props.room.anti_cheat_type) === 2 ? { icon: audio, label: 'UIRoom_RealVoice' } : null)
 const specialModes = computed(() =>
   [
     { show: Number(props.room.mushroom_mode) > 0, label: 'OpCodeString_ROOMMUSHFEE', icon: mushroom },
@@ -65,6 +71,7 @@ function fallbackDesktopIcon(event: Event) {
 <template>
   <article
     class="c-poker-card"
+    :class="{ 'c-poker-card--official': official }"
     :aria-label="room.name || t('UITexasReport_Label_AllBarPZ')"
     :aria-busy="joining"
     @click="!joining && $emit('join', room)"
@@ -76,6 +83,7 @@ function fallbackDesktopIcon(event: Event) {
         <span v-if="isRoomParticipated(room)" class="c-participation">
           {{ t('UIFriendsTable_Text3') }}
         </span>
+        <span v-if="official && media" class="c-media-icon"><img :src="media.icon" :alt="t(media.label)" /></span>
       </div>
       <div class="c-table-label">
         <div v-if="specialModes.length" class="c-special-modes">
@@ -107,13 +115,13 @@ function fallbackDesktopIcon(event: Event) {
       <img
         class="c-club-avatar"
         :src="desktopIcon"
-        :alt="t('UIClub_Info')"
+        :alt="official ? '' : t('UIClub_Info')"
         @error="fallbackDesktopIcon"
       />
       <div class="c-room-meta">
         <strong :title="room.name">{{ room.name || t('UITexasReport_Label_AllBarPZ') }}</strong>
         <div class="c-stakes">
-          <span class="c-stakes-pill">
+          <span class="c-stakes-pill" :class="{ 'c-stakes-pill--split': splitStakes }">
             <span class="c-stakes-blind">
               <img class="c-uc-icon" :src="chips" :alt="t('adaptation20006')" />
               <span>
@@ -140,6 +148,55 @@ function fallbackDesktopIcon(event: Event) {
   border-radius: 0.23rem;
   background: #ecfcf9;
   cursor: pointer;
+}
+.c-media-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 0.56rem;
+  height: 0.51rem;
+  border-radius: 0.18rem;
+  background: #10182ceb;
+  img {
+    width: 0.4rem;
+    height: 0.4rem;
+    object-fit: contain;
+  }
+}
+.c-poker-card--official {
+  .c-room-details {
+    height: auto;
+    min-height: 0.875rem;
+  }
+  .c-room-meta > strong {
+    font-size: 0.23rem;
+    font-weight: 500;
+  }
+  .c-stakes {
+    font-size: 0.3rem;
+    font-weight: 700;
+  }
+  .c-stakes-pill {
+    flex-wrap: wrap;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    line-height: 1.3;
+  }
+  .c-stakes-divider { display: none; }
+  .c-buy-in {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+  .c-stakes-pill--split {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.03rem;
+  }
+  .c-join { width: 1.28rem; }
+  .c-uc-icon { width: 0.265rem; height: 0.265rem; }
 }
 
 .c-table-art {

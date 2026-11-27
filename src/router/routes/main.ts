@@ -9,6 +9,20 @@ export const mainRoute: RouteRecordRaw = {
   redirect: '/home',
   children: [
     {
+      path: 'official/friends',
+      name: 'official-b-friends',
+      component: () => import('@/views/club/ClubListView.vue'),
+      props: { officialFriends: true },
+      meta: { requiresAuth: true, guestPreview: true, tabKey: 'friendsTable', desktopLayout: 'primary' },
+    },
+    {
+      path: 'official/news',
+      name: 'official-b-news',
+      component: () => import('@/views/home/OfficialPlaceholderView.vue'),
+      props: { kind: 'news' },
+      meta: { requiresAuth: true, guestPreview: true, tabKey: 'home', desktopLayout: 'primary' },
+    },
+    {
       path: 'channel/tables',
       name: 'channel-c-poker',
       component: () => import('@/components/ChannelC/ChannelCHome.vue'),

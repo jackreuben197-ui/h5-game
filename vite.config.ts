@@ -7,6 +7,7 @@ import vue from '@vitejs/plugin-vue'
 import legacy from '@vitejs/plugin-legacy'
 import Components from 'unplugin-vue-components/vite'
 import { VantResolver } from '@vant/auto-import-resolver'
+import { TEMPORARY_ENTRY_URL } from './src/utils/entryLocation.ts'
 
 // 注入 @silenthill/agreement-web 的 UMD bundle (holdem-pb.js) 到 index.html，
 // 并在 dev / build 两种模式下从 node_modules 解析文件。
@@ -261,6 +262,14 @@ export default defineConfig(({ mode, command }) => {
         '/api': {
           target: proxyTarget,
           changeOrigin: true,
+          configure(proxy) {
+            proxy.on('proxyReq', (proxyReq, req) => {
+              // 官网配置根据 Origin 匹配主域名，与前端临时入口保持一致。
+              if (TEMPORARY_ENTRY_URL && req.url?.split('?')[0] === '/api/config/before/login/config') {
+                proxyReq.setHeader('Origin', new URL(TEMPORARY_ENTRY_URL).origin)
+              }
+            })
+          },
           // 本地 WS 通过 /api/channel/ 接入测试服，避免测试服拒绝 localhost Origin。
           ws: true,
           rewriteWsOrigin: true,

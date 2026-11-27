@@ -12,9 +12,11 @@ import {
   resolveTemplateTextByKey,
 } from '@/utils/multiLanguageTemplate'
 import ChannelCWaterfall from './ChannelCWaterfall.vue'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const router = useRouter()
 const route = useRoute()
+const { isOfficialVersionB, officialLink } = useOfficialWebsite()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchInput = ref<HTMLInputElement | null>(null)
 const ready = useChannelCDataReady()
@@ -92,7 +94,8 @@ onBeforeUnmount(() => clearInterval(clock))
           :cards="cards"
           :now="now"
           :label="t('club_join_2')"
-          :desktop-icon-url="club?.safari_icon_url"
+          :desktop-icon-url="isOfficialVersionB ? officialLink?.desktop_icon : club?.safari_icon_url"
+          :official="isOfficialVersionB"
           :joining-id="joiningId"
           @join="joinRoom"
           @open="openMatch"

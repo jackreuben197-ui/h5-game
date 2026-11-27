@@ -2,7 +2,7 @@ import type { MttListRecord, MttSeriesInfoRecord, RoomRecord } from '@/api/model
 import { sortRoomRecordsForDisplay } from '@/utils/roomListSort'
 import { isMttRegistered } from '@/utils/mttRegistration'
 import { toTimestampMs } from '@/utils/time'
-import { roomDescription } from '@/features/channelC/pokerCard'
+import { getRoomBuyIn, roomDescription } from '@/features/channelC/pokerCard'
 
 export type ChannelCSection = 'home' | 'poker' | 'mtt'
 export type CardSize = 'large' | 'medium' | 'small'
@@ -121,20 +121,21 @@ export function matchesMttFilter(match: MttListRecord, filter: MttFilter): boole
   return true
 }
 
-export function estimateCardHeight(card: LobbyCard): number {
+export function estimateCardHeight(card: LobbyCard, official = false): number {
   return card.kind === 'mtt'
     ? MTT_ARTWORK_HEIGHT[card.size] + 60
-    : 92.5 + 34 + roomDescription(card.room).length * 19
+    : 92.5 + 34 + roomDescription(card.room).length * 19 +
+      (official && getRoomBuyIn(card.room) / 100 >= 1000 ? 15 : 0)
 }
 
 /** 首排左右顶部对齐，之后按已排高度放入较短列；列内始终保持输入顺序。 */
-export function buildWaterfallColumns(cards: readonly LobbyCard[]): [LobbyCard[], LobbyCard[]] {
+export function buildWaterfallColumns(cards: readonly LobbyCard[], official = false): [LobbyCard[], LobbyCard[]] {
   const columns: [LobbyCard[], LobbyCard[]] = [[], []]
   const heights = [0, 0]
   cards.forEach((card) => {
     const column = heights[0]! <= heights[1]! ? 0 : 1
     columns[column].push(card)
-    heights[column]! += estimateCardHeight(card) + 7
+    heights[column]! += estimateCardHeight(card, official) + 7
   })
   return columns
 }

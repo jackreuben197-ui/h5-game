@@ -84,6 +84,24 @@ Bridge action / payload 类型统一从 `@bridge-protocol` 导入：
 
 ## 渠道页面联调
 
+### 官网链接 A/B
+
+官网通过 `https://{主域名}/#/?channel={参数}` 打开。原登录前配置请求会携带
+`official_channel`，使用响应中的 `official_link` 决定版本及桌面名称、桌面图标和大厅图标。
+品牌配置只在当前链接会话中使用，不写入共享全局配置缓存；无效链接沿用服务端返回的版本 A。
+俱乐部渠道的 `h5_menu` 继续独立生效。
+
+当前联调在 `src/utils/entryLocation.ts` 的 `TEMPORARY_ENTRY_URL` 固定为
+`https://dahh.chdas12.com/#/?channel=0HbQqG`，域名识别和 `official_channel` 均从此处读取。
+开发代理也为登录前配置接口同步对应的 Origin；清空该常量即可恢复实际访问地址。
+
+官网 B 复用渠道 C 的列表、筛选、搜索和进桌流程，底部为大厅、好友桌、消息、我的。
+平台资讯 `/official/news` 暂为占位页；好友桌 `/official/friends` 复用俱乐部列表，提供快速组局、
+七位邀请码进桌和俱乐部创建 / 加入入口；我的商城进入现有钻石商城，
+在线客服打开平台客服弹窗。官网 B 的牌桌卡片显示语音 / 视频标识，四位数及以上买入金额分行完整展示。
+
+### 俱乐部渠道
+
 本地开发时使用真实测试邀请码：
 
 ```text

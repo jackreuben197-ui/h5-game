@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { postRoomcenterFriendRoomsApi, postRoomcenterInvitationRoomApi } from '@/api/roomcenter'
+import { postRoomcenterFriendRoomsApi } from '@/api/roomcenter'
 import type { RoomRecord, RoomcenterFriendRoomRecord } from '@/api/models/roomcenter'
 import iconDiamond from '@/assets/icons/icon_diamond.png'
 import iconNlh from '@/assets/icons/game_type_nlh.png'
@@ -15,9 +15,6 @@ import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
 import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
 import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
-import { enterTable } from '@/bridge/core'
-import type { EnterTablePayload } from '@bridge-protocol'
-import LoginSession from '@/session/loginSession'
 import { useGameStore } from '@/stores/game'
 import { useRoomListStore } from '@/stores/roomList'
 import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
@@ -28,20 +25,16 @@ import {
 import { formatRoomLeftAndTotalByUnity } from '@/utils/time'
 import { requireRealUser } from '@/session/realUserGate'
 import { isChannelDiamondFreeMode } from '@/utils/channelPackage'
+import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/useFriendTableEntry'
 
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
 const roomListStore = useRoomListStore()
 const hideDiamondElements = isChannelDiamondFreeMode()
-const channelClubId = computed(() =>
-  hideDiamondElements ? Math.max(0, Math.floor(Number(userInfoStore.channelDefaultClub?.club_id) || 0)) : 0,
-)
-const channelClubRandomId = computed(() =>
-  hideDiamondElements ? Math.max(0, Math.floor(Number(userInfoStore.channelDefaultClub?.random_id) || 0)) : 0,
-)
-
-const INVITE_CODE_LENGTH = 7
+const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH
+const friendEntry = useFriendTableEntry()
+const { joinLoading, enterFriendRoom } = friendEntry
 const inviteCode = ref<string[]>(Array(INVITE_CODE_LENGTH).fill(''))
 const keypadOpen = ref(false)
 const inviteCodeValue = computed(() => inviteCode.value.join(''))
@@ -100,7 +93,6 @@ interface FriendRoomListItem {
 
 const apiFriendRooms = ref<FriendRoomListItem[]>([])
 const loading = ref(false)
-const joinLoading = ref(false)
 type RoomStatus = 0 | 1 | 2 | 3 | 4 | 5
 
 const displayUser = computed(() => {
@@ -277,64 +269,9 @@ function syncInviteCode(raw: string): void {
 }
 
 async function joinByInvitationCode(code: string): Promise<void> {
-  if (!requireRealUser(() => joinByInvitationCode(code))) return
-  if (joinLoading.value) {
-    return
-  }
-
-  if (code.length !== INVITE_CODE_LENGTH) {
-    showGameToast(t('UIFriendsTable_JoinRoomNumberWrong', code))
-    return
-  }
-
-  if (!gameStore.sessionToken) {
-    showGameToast(t('tokenFail'))
-    return
-  }
-
-  joinLoading.value = true
-  try {
-    const response = await postRoomcenterInvitationRoomApi({ code })
-    if (Number(response.code) !== 0) {
-      return
-    }
-
-    const invitationData = response.data || {}
-    const normalRoom = invitationData.data
-    const sngRoom = invitationData.sng_data
-    const mttRoom = invitationData.mtt_data
-
-    // 对齐 Unity JoinRoom：三者都为空视为邀请码无效。
-    if (!normalRoom && !sngRoom && !mttRoom) {
-      showGameToast(t('UIFriendsTable_JoinRoomNumberWrong', code))
-      return
-    }
-
-    // 对齐当前 H5 能力：仅处理普通朋友桌；SNG/MTT 先给出提示。
-    if (!normalRoom) {
-      showGameToast(t('UIFriendsTable_Code') + " H5 " + t('UICopyFriendRoomEnterRoom'))
-      return
-    }
-
-    if (Number(normalRoom.private_room) === 1) {
-      showGameToast(t('UIFriendsTable_CodeEnter'))
-      return
-    }
-
-    const rid = Number(normalRoom.rid)
-    if (!Number.isFinite(rid) || rid <= 0) {
-      showGameToast(t('UIFriendsTable_JoinRoomNumberWrong', code))
-      return
-    }
-
-    await enterFriendRoom(normalRoom, rid)
+  if (await friendEntry.joinByInvitationCode(code)) {
     keypadOpen.value = false
     syncInviteCode('')
-  } catch (error) {
-    const message = error instanceof Error ? error.message : t('UIFriendsTable_JoinTableGameFail')
-    showGameToast(message)
-  } finally {
-    joinLoading.value = false
   }
 }
 
@@ -387,32 +324,6 @@ async function onEnterRoom(room: FriendRoomListItem): Promise<void> {
   }
 
   await tryEnter()
-}
-
-async function enterFriendRoom(roomInfo: unknown, roomId: number): Promise<void> {
-  if (!requireRealUser(() => enterFriendRoom(roomInfo, roomId))) return
-
-  // 端口已缓存不等于连接已建立；等待 OPEN 后再向 Cocos 下发进桌消息。
-  const wsPort = await LoginSession.EnsureWS()
-
-  const payload: EnterTablePayload = {
-    userName: gameStore.loginNickname || gameStore.loginAccount || 'guest',
-    userId: gameStore.loginUserId || gameStore.loginAccount || '',
-    token: gameStore.sessionToken,
-    websocketPort: wsPort,
-    from: 'h5-friends-table',
-    clubId: channelClubId.value,
-    clubRandomId: channelClubRandomId.value,
-    roomId: String(roomId),
-    roomName:
-      String((roomInfo as Record<string, unknown>)?.name || '').trim() ||
-      String((roomInfo as Record<string, unknown>)?.invitation_code || '').trim() ||
-      `room_${roomId}`,
-    roomInfo,
-  }
-
-  enterTable(payload)
-  gameStore.setLastEnterTable(payload)
 }
 
 function formatBlinds(sb: number, bb?: number): string {

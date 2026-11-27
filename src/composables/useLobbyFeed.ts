@@ -30,7 +30,7 @@ export function useLobbyFeed() {
       return [userInfoStore.channelDefaultClub ?? userInfoStore.currentClub]
     }
     const clubs = userInfoStore.clubList.filter((club) => toSafeInt(club.club_id) > 0)
-    // 未加入俱乐部时沿用原有无俱乐部规则，展示接口已授权返回的游客内容。
+    // 未加入俱乐部时仅展示平台内容，不借用缓存的当前俱乐部扩大可见范围。
     return clubs.length ? clubs : [null]
   })
 

@@ -6,11 +6,13 @@ import mainBgLightUrl from '@/assets/images/main_bg_light.png'
 import { useMainTabsStore, type MainTabKey } from '@/stores/mainTabs'
 import { useGameStore } from '@/stores/game'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const route = useRoute()
 const tabsStore = useMainTabsStore()
 const gameStore = useGameStore()
 const { isVersionC } = useChannelBottomMenu()
+const { isOfficialVersionB } = useOfficialWebsite()
 
 // 背景素材由 CSS 根据 data-theme 选择，切换主题时无需重建页面。
 const backgroundStyle = computed(() => ({
@@ -26,7 +28,7 @@ const hideBottomMenu = computed(
 const isChannelCPage = computed(
   () =>
     isSearchRoute.value ||
-    (isVersionC.value && (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
+    ((isVersionC.value || isOfficialVersionB.value) && (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
 )
 const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
 const isGuestPreview = computed(() => !gameStore.isRealUser)
@@ -129,7 +131,6 @@ watch(
 .main-layout--search .main-layout-content {
   padding-top: var(--app-content-safe-area-top, env(safe-area-inset-top));
 }
-
 .main-layout--without-tabs .main-layout-content {
   padding-bottom: env(safe-area-inset-bottom);
 }

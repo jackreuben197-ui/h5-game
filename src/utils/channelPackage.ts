@@ -13,6 +13,7 @@ import type {
   PrivateUcConfigRow,
 } from '@/api/models/config'
 import { localStore } from '@/utils/localStore'
+import { getEntryLocation } from '@/utils/entryLocation'
 import {
   findConfiguredBaseDomain,
   isChannelPackageHostname,
@@ -135,11 +136,11 @@ function readParam(
   return readString(hashParams.get(key))
 }
 
-export function isTemporaryInviteHost(hostname: string = window.location.hostname): boolean {
+export function isTemporaryInviteHost(hostname: string = getEntryLocation().hostname): boolean {
   return readString(hostname).toLowerCase().replace(/\.$/, '') === TEMPORARY_INVITE_HOST
 }
 
-export function isChannelPackageHost(hostname: string = window.location.hostname): boolean {
+export function isChannelPackageHost(hostname: string = getEntryLocation().hostname): boolean {
   if (isTemporaryInviteHost(hostname)) {
     return isTemporaryInviteHost() && Boolean(parseInviteParamsFromLocation().inviteCode)
   }
@@ -404,12 +405,12 @@ export function normalizePrivateUcConfig(raw: PrivateUcConfigData): NormalizedPr
 
 export function isPrivateUcChargeVisible(
   price: number,
-  hostname: string = window.location.hostname,
+  hostname: string = getEntryLocation().hostname,
 ): boolean {
   return isChannelPackageHost(hostname) && Number.isFinite(price) && price > 0
 }
 
-export function isChannelDiamondFreeMode(hostname: string = window.location.hostname): boolean {
+export function isChannelDiamondFreeMode(hostname: string = getEntryLocation().hostname): boolean {
   return CHANNEL_PACKAGE_DIAMOND_FREE_MODE && isChannelPackageHost(hostname)
 }
 
@@ -504,7 +505,7 @@ export function restoreStorageFromUrl(): void {
 }
 
 export function extractInviteCodeFromSubdomain(
-  hostname: string = window.location.hostname,
+  hostname: string = getEntryLocation().hostname,
 ): string {
   // 渠道邀请码联调：先启用文件顶部的 TEST_CHANNEL_INVITE_CODE，再取消下面两行注释。
   // void hostname
@@ -520,7 +521,7 @@ export function extractInviteCodeFromSubdomain(
 }
 
 export function parseInviteParamsFromLocation(
-  url: URL = new URL(window.location.href),
+  url: URL = getEntryLocation(),
 ): ParsedQueryParams {
   const searchParams = url.searchParams
   const hashParams = getHashQueryParams(url.hash || '')
@@ -557,7 +558,7 @@ export function preserveTemporaryInviteParams(): void {
   }
 }
 
-export function resolveInviteCode(hostname: string = window.location.hostname): string {
+export function resolveInviteCode(hostname: string = getEntryLocation().hostname): string {
   return extractInviteCodeFromSubdomain(hostname) || parseInviteParamsFromLocation().inviteCode
 }
 

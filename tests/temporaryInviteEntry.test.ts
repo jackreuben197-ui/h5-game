@@ -21,6 +21,9 @@ const aliases = new Map([
 ])
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/utils/entryLocation') {
+      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+    }
     const url = aliases.get(specifier)
     return url ? { url, shortCircuit: true } : nextResolve(specifier, context)
   },

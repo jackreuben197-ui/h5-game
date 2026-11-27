@@ -37,6 +37,7 @@ const mockUrl = moduleUrl(`
   export const dzpkPersistStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 `)
 const aliases = new Map([
+  ['@/features/officialLink/config', new URL('../src/features/officialLink/config.ts', import.meta.url).href],
   ['@/stores/appConfig', new URL('../src/stores/appConfig.ts', import.meta.url).href],
   ['@/utils/channelPackage', new URL('../src/utils/channelPackage.ts', import.meta.url).href],
   ['@/utils/channelHost', new URL('../src/utils/channelHost.ts', import.meta.url).href],
@@ -48,6 +49,9 @@ for (const name of ['api/config', 'api/org', 'utils/indexedDB', 'utils/localStor
 }
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/utils/entryLocation') {
+      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+    }
     const url = aliases.get(specifier)
     return url ? { url, shortCircuit: true } : nextResolve(specifier, context)
   },

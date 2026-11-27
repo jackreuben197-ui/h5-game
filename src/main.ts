@@ -56,6 +56,7 @@ let stopH5VisibilityBridgeChannel: (() => void) | null = null
 let stopCcStorageProxy: (() => void) | null = null
 let stopCurrentClubSync: (() => void) | null = null
 let stopPlatformBootstrap: (() => void) | null = null
+let stopOfficialBranding: (() => void) | null = null
 let stopNativeMenuGuard: (() => void) | null = null
 let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
@@ -198,11 +199,24 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
         if (isChannel) {
           void useUserInfoStore(pinia)
             .ensureChannelDefaultClub()
-            .then((club) => applySafariWebAppConfig(club))
+            .then((club) => {
+              if (isChannelPackageHost()) applySafariWebAppConfig(club)
+            })
             .catch((error) => console.warn('[safariWebApp] load config failed:', error))
         }
       },
       { immediate: true, flush: 'sync' },
+    )
+    stopOfficialBranding = watch(
+      [() => appConfigStore.officialLink, () => appConfigStore.globalConfig],
+      ([officialLink]) => {
+        if (isChannelPackageHost()) return
+        applySafariWebAppConfig({
+          safari_label: officialLink.desktop_name,
+          safari_icon_url: officialLink.desktop_icon,
+        })
+      },
+      { immediate: true },
     )
     app.mount(mountTarget)
     // pagehide 时体验账号必须调用服务端登出，真实账号保持正常持久登录。
@@ -242,6 +256,8 @@ export function unmountH5App(): void {
   stopCcStorageProxy = null
   stopPlatformBootstrap?.()
   stopPlatformBootstrap = null
+  stopOfficialBranding?.()
+  stopOfficialBranding = null
   stopCurrentClubSync?.()
   stopCurrentClubSync = null
   stopNativeMenuGuard?.()

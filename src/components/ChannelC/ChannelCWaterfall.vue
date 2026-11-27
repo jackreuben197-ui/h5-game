@@ -10,10 +10,11 @@ const props = defineProps<{
   now: number
   label: string
   desktopIconUrl?: string
+  official?: boolean
   joiningId?: string | null
 }>()
 defineEmits<{ join: [room: RoomRecord]; open: [match: MttListRecord] }>()
-const columns = computed(() => buildWaterfallColumns(props.cards))
+const columns = computed(() => buildWaterfallColumns(props.cards, props.official))
 </script>
 
 <template>
@@ -25,6 +26,7 @@ const columns = computed(() => buildWaterfallColumns(props.cards))
           :room="card.room"
           :now="now"
           :desktop-icon-url="desktopIconUrl"
+          :official="official"
           :joining="joiningId === String(card.room.rid)"
           @join="$emit('join', $event)"
         />

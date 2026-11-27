@@ -5,6 +5,7 @@ import { postOrgClubDefaultApi } from '@/api/org'
 import StorageKey from '@/constants/storageKey'
 import { dzpkPersistStorage } from '@/utils/localStore'
 import { useAppConfigStore } from '@/stores/appConfig'
+import { getEntryLocation } from '@/utils/entryLocation'
 import {
   isChannelPackageHost,
   isTemporaryInviteHost,
@@ -176,8 +177,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       return club?.invitation_code?.trim() || ''
     },
     async ensureChannelDefaultClub(): Promise<ClubInfo | null> {
-      const hostname =
-        typeof window === 'undefined' ? '' : window.location.hostname.toLowerCase().replace(/\.$/, '')
+      const hostname = getEntryLocation().hostname.toLowerCase().replace(/\.$/, '')
       const temporaryContext = isTemporaryInviteHost(hostname)
         ? `${hostname}:${resolveInviteCode(hostname)}`
         : ''

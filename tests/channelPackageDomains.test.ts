@@ -23,6 +23,9 @@ const stubs: Record<string, string> = {
 }
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/utils/entryLocation') {
+      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+    }
     if (specifier === '@/utils/playerInvitation')
       return {
         url: new URL('../src/utils/playerInvitation.ts', import.meta.url).href,

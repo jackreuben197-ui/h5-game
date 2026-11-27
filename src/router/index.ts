@@ -18,6 +18,8 @@ import { isChannelDiamondFreeMode, isChannelPackageHost } from '@/utils/channelP
 import { preloadMainLayoutStyles, syncMainLayout } from '@/utils/mainLayout'
 import { ensureExperienceSession } from '@/session/experienceSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
+import { createOfficialChannelGuard } from '@/features/officialLink/navigation'
+import { getEntryLocation } from '@/utils/entryLocation'
 import { clubRoutes } from './routes/club'
 import { mainRoute } from './routes/main'
 import { messageRoutes } from './routes/message'
@@ -167,9 +169,11 @@ const router = createRouter({
   ],
 })
 
+router.beforeEach(createOfficialChannelGuard(() => getEntryLocation().href))
+
 router.beforeEach(async (to, from) => {
   const appConfigStore = useAppConfigStore(pinia)
-  if (!appConfigStore.platformDomainsReady && !(await appConfigStore.ensurePlatformDomainsReady())) {
+  if ((!appConfigStore.platformDomainsReady || !appConfigStore.officialLinkReady) && !(await appConfigStore.ensurePlatformDomainsReady())) {
     showLocalBridgeDialog({
       message: t('error999'),
       showConfirmButton: true,
@@ -182,6 +186,9 @@ router.beforeEach(async (to, from) => {
   const token = gameStore.sessionToken
   const isRealUser = gameStore.isRealUser
   const isChannelPackage = isChannelPackageHost()
+  if (!isChannelPackage && appConfigStore.officialLink.version === 'B' && to.name === 'friendsTable') {
+    return { name: 'official-b-friends' }
+  }
   const sectionRoutes = ['game-list', 'match-index', 'channel-c-poker', 'channel-c-mtt']
   if (isChannelPackage && sectionRoutes.includes(String(to.name))) {
     const club = useUserInfoStore(pinia).channelDefaultClub

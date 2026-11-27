@@ -29,6 +29,7 @@ import { ensureWsProxyConnected } from '@/bridge/ws'
 import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { isH5OnlyDevMode } from '@/utils/h5OnlyDev'
 import ChannelCHome from '@/components/ChannelC/ChannelCHome.vue'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const router = useRouter()
 const route = useRoute()
@@ -44,6 +45,7 @@ const isChannelPackage = computed(() => {
   return isChannelPackageHost()
 })
 const { isVersionB: isChannelMenuVersionB, isVersionC } = useChannelBottomMenu()
+const { isOfficialVersionB } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
 const noticeItemRef = ref<HTMLElement | null>(null)
@@ -630,7 +632,8 @@ onBeforeUnmount(() => {
 
 <template>
   <ChannelCHome
-    v-if="isVersionC"
+    v-if="isVersionC || isOfficialVersionB"
+    :official="isOfficialVersionB"
     :ready="homeContentReady"
     :club-management="canManageChannelClub"
   />

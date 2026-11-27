@@ -74,7 +74,7 @@ async function prefetchClubDiamondBalance(): Promise<void> {
   }
 }
 const handleBack = () => {
-  router.push(shouldReturnHome.value ? '/home' : '/club/index')
+  router.push(originType.value === 4 ? '/friendsTable' : shouldReturnHome.value ? '/home' : '/club/index')
 }
 
 function openJackpot(): void {

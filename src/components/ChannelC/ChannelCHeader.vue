@@ -22,6 +22,7 @@ import recharge from '@/assets/channelC/recharge-reward.svg'
 import invite from '@/assets/channelC/invite-reward.svg'
 import support from '@/assets/channelC/support.svg'
 import type { ChannelCAction } from '@/features/channelC/rewards'
+import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 
 defineProps<{
   banners: LobbyBanner[]
@@ -41,6 +42,9 @@ const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
   { key: 'invite', label: 'UIChannelC_InviteGift', icon: invite },
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
+const visibleActions = computed(() =>
+  actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
+)
 
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
@@ -88,7 +92,7 @@ function openAccount(path: string) {
   <div class="c-quick-row">
     <div class="c-quick-actions">
       <button
-        v-for="action in actions"
+        v-for="action in visibleActions"
         :key="action.key"
         type="button"
         @click="$emit('action', action.key)"

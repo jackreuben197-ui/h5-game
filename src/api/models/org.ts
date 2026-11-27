@@ -542,6 +542,8 @@ export interface OrgClubSearchByIdRequest {
 }
 
 export interface OrgClubSearchByIdResponseData {
+  h5_menu?: number
+  activity_entries?: ClubActivityEntries
   club_id?: number
   club_name?: string
   logo?: string
@@ -1173,6 +1175,12 @@ export interface OrgClubSearchInfoResponseData extends OrgClubSearchInfoData {
   [key: string]: unknown
 }
 
+export interface ClubActivityEntries {
+  hand_reward: boolean
+  recharge_reward: boolean
+  invite_reward: boolean
+}
+
 export interface OrgClubSearchInfoData {
   club_id?: number // 俱乐部id
   club_name?: string // 俱乐部名称
@@ -1191,6 +1199,7 @@ export interface OrgClubSearchInfoData {
   club_subscription_id?: number // 会员id
   diamond_room_switch?: number // 渠道平台钻石桌及比赛：1 开，2 关，缺失默认关
   h5_menu?: number // 渠道包 H5 底部导航：1=B，2=A，3=C
+  activity_entries?: ClubActivityEntries // 仅 C 版返回，未配置的入口默认关闭
 
   [key: string]: unknown
 }
@@ -2487,6 +2496,7 @@ export interface ClubFundChangeLogRecord {
 }
 
 export interface OrgClubData {
+  activity_entries?: ClubActivityEntries // 仅 C 版返回，未配置的入口默认关闭
   club_id?: number
   club_name?: string
   logo?: string

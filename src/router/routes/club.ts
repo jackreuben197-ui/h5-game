@@ -98,6 +98,12 @@ export const clubRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/club/management/ClubLevelView.vue'),
       },
       {
+        path: 'agents',
+        name: 'club-agents',
+        component: () => import('@/views/club/members/ClubMembersView.vue'),
+        props: { agentManagement: true },
+      },
+      {
         path: 'members',
         name: 'club-members',
         component: () => import('@/views/club/members/ClubMembersView.vue'),

@@ -40,6 +40,10 @@ const backgroundStyle = computed(() => ({
   '--club-members-bg-light': `url(${mainBgLightUrl})`,
 }))
 
+const props = withDefaults(defineProps<{ agentManagement?: boolean }>(), {
+  agentManagement: false,
+})
+
 type TabKey = 'account' | 'record'
 type MemberRole = string
 type MemberIdentity = 'founder' | 'admin' | 'agent' | 'player'
@@ -1499,8 +1503,9 @@ onMounted(() => {
     const hit = await restoreFundCache()
     await Promise.all([
       fetchMembers(true, hit.members),
-      fetchClubGoldSummary(hit.summary),
-      fetchRecordRows(true, hit.records),
+      ...(props.agentManagement
+        ? []
+        : [fetchClubGoldSummary(hit.summary), fetchRecordRows(true, hit.records)]),
       refreshClubCapacity(),
     ])
   })()
@@ -1509,7 +1514,11 @@ onMounted(() => {
 
 <template>
   <div class="page-shell club-members-desktop-page club-members-bg" :style="backgroundStyle">
-    <HeaderBack :title="t('UIGuildMemberDetailspermissions005')">
+    <HeaderBack
+      :title="
+        t(props.agentManagement ? 'UIClub_AgentManager_TitleT' : 'UIGuildMemberDetailspermissions005')
+      "
+    >
       <template #right>
         <p class="member-total">
           {{ t('UIClub_Text27') }} <span>{{ memberTotalText }}</span>
@@ -1517,7 +1526,7 @@ onMounted(() => {
       </template>
     </HeaderBack>
     <div class="club-members">
-      <nav class="member-tabs" :aria-label="t('UIClub_Fund3')">
+      <nav v-if="!props.agentManagement" class="member-tabs" :aria-label="t('UIClub_Fund3')">
         <button
           type="button"
           class="tab-btn"
@@ -1536,8 +1545,8 @@ onMounted(() => {
         </button>
       </nav>
 
-      <template v-if="activeTab === 'account'">
-        <section class="summary-card">
+      <template v-if="props.agentManagement || activeTab === 'account'">
+        <section v-if="!props.agentManagement" class="summary-card">
           <div class="summary-grid summary-grid--top">
             <div v-for="item in summaryTop" :key="item.label" class="summary-item">
               <p class="summary-label">{{ item.label }}</p>
@@ -1606,7 +1615,10 @@ onMounted(() => {
               </p>
             </div>
 
-            <div class="member-data-strip" @click="openFundSheet(member)">
+            <div
+              class="member-data-strip"
+              @click="props.agentManagement ? openMemberDetail(member) : openFundSheet(member)"
+            >
               <div class="data-item">
                 <p class="data-label">
                   <img :src="imgChips" alt="" aria-hidden="true" />

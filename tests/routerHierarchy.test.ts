@@ -19,6 +19,7 @@ const router = createRouter({
 test('module route hierarchy keeps public paths and names stable', () => {
   const cases = [
     ['/club', 'club'],
+    ['/club/agents', 'club-agents'],
     ['/club/member/42/agent-profit', 'club-member-agent-profit'],
     ['/club/jackpot/pool-reward/reward-records', 'club-jackpot-pool-reward-reward-records'],
     ['/message/detail', 'message-detail'],
@@ -33,6 +34,12 @@ test('module route hierarchy keeps public paths and names stable', () => {
     assert.equal(resolved.name, name, path)
     assert.equal(resolved.meta.requiresAuth, true, `${path} should remain authenticated`)
   }
+})
+
+test('agent management opens the member list in its dedicated mode', () => {
+  const agentRoute = router.resolve('/club/agents').matched.at(-1)!
+  assert.deepEqual(agentRoute.props.default, { agentManagement: true })
+  assert.equal(router.resolve('/club/member/42').name, 'club-member-detail')
 })
 
 test('first-level tabs and content pages keep their desktop layouts', () => {

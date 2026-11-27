@@ -195,7 +195,7 @@ function fundSummaryCacheKey(): string {
 }
 
 function fundMembersCacheKey(): string {
-  return `${fundClubId()}_fund_members`
+  return `${fundClubId()}_${props.agentManagement ? 'agent' : 'fund'}_members`
 }
 
 function fundRecordsCacheKey(): string {
@@ -252,6 +252,9 @@ const availableFundAssetTabs = computed<FundAssetTab[]>(() => {
 const members = ref<MemberItem[]>([])
 
 const memberTotalText = computed(() => {
+  if (props.agentManagement) {
+    return String(clubMemberTotal.value ?? membersTotal.value)
+  }
   const cachedTotal = toSafeNumber(userInfoStore.currentClub?.club_members)
   const total = clubMemberTotal.value ?? (cachedTotal || members.value.length)
   const upperLimit = toSafeNumber(userInfoStore.currentClub?.upper_limit)
@@ -1010,6 +1013,7 @@ async function fetchMembers(reset = false, silent = false): Promise<void> {
       club_id: currentClub?.club_id,
       club_random_id: currentClub?.random_id,
       search: searchAtStart,
+      ...(props.agentManagement ? { user_type: 4 } : {}),
       sort_type: 8,
       order_type: 2,
       gold_type: 1,
@@ -1036,10 +1040,12 @@ async function fetchMembers(reset = false, silent = false): Promise<void> {
     membersTotal.value = total
     memberListTotalGold.value = toSafeNumber(response.data.total_info?.total_gold)
 
-    // 只有未筛选的列表总数才代表俱乐部真实人数，搜索结果不能覆盖页头人数。
+    // 未搜索时保留本页总数；代理数量不能覆盖俱乐部总人数。
     if (reset && !searchAtStart) {
       clubMemberTotal.value = total
-      userInfoStore.syncCurrentClubFields({ club_members: total })
+      if (!props.agentManagement) {
+        userInfoStore.syncCurrentClubFields({ club_members: total })
+      }
     }
 
     if (hasValidTotal) {
@@ -1505,8 +1511,11 @@ onMounted(() => {
       fetchMembers(true, hit.members),
       ...(props.agentManagement
         ? []
-        : [fetchClubGoldSummary(hit.summary), fetchRecordRows(true, hit.records)]),
-      refreshClubCapacity(),
+        : [
+            fetchClubGoldSummary(hit.summary),
+            fetchRecordRows(true, hit.records),
+            refreshClubCapacity(),
+          ]),
     ])
   })()
 })

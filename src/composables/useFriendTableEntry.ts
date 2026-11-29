@@ -6,7 +6,7 @@ import { enterTable } from '@/bridge/core'
 import type { EnterTablePayload } from '@bridge-protocol'
 import LoginSession from '@/session/loginSession'
 import { useGameStore } from '@/stores/game'
-import { useUserInfoStore } from '@/stores/userInfo'
+import { type ClubInfo, useUserInfoStore } from '@/stores/userInfo'
 import { requireRealUser } from '@/session/realUserGate'
 import { isChannelDiamondFreeMode } from '@/utils/channelPackage'
 
@@ -84,8 +84,8 @@ export function useFriendTableEntry() {
     }
   }
 
-  async function enterFriendRoom(roomInfo: unknown, roomId: number): Promise<void> {
-    if (!requireRealUser(() => enterFriendRoom(roomInfo, roomId))) return
+  async function enterFriendRoom(roomInfo: unknown, roomId: number, club?: ClubInfo): Promise<void> {
+    if (!requireRealUser(() => enterFriendRoom(roomInfo, roomId, club))) return
 
     // 端口已缓存不等于连接已建立；等待 OPEN 后再向 Cocos 下发进桌消息。
     const wsPort = await LoginSession.EnsureWS()
@@ -104,6 +104,12 @@ export function useFriendTableEntry() {
         String((roomInfo as Record<string, unknown>)?.invitation_code || '').trim() ||
         `room_${roomId}`,
       roomInfo,
+    }
+
+    if (club) {
+      payload.from = 'h5-club-table'
+      payload.clubId = Number(club.club_id) || 0
+      payload.clubRandomId = Number(club.random_id) || 0
     }
 
     enterTable(payload)

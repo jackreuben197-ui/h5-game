@@ -124,8 +124,9 @@ test('shared alliances appear once and club restrictions match the same joined m
   ])
   const feed = useLobbyFeed()
 
-  assert.deepEqual(feed.visibleRooms.value.map((record) => record.rid), [1, 2, 5, 6])
-  assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [1, 2, 5, 6])
+  assert.deepEqual(feed.visibleRooms.value.map((record) => record.rid), [1, 2, 5])
+  assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [1, 2, 5])
+  assert.deepEqual(feed.visibleClubRooms.value.map((record) => record.rid), [6])
 })
 
 test('membership changes and incoming room and match updates recompute the shared feed', () => {
@@ -217,7 +218,7 @@ test('official B tables and matches share A visibility across all joined clubs, 
   const versionA = useLobbyFeed()
   state.officialB = true
   const versionB = useChannelCFeed()
-  const expected = [1, 2, 3, 4, 5, 9]
+  const expected = [1, 2, 3, 9]
   for (const currentClub of clubs.slice(0, 2)) {
     state.user.currentClub = currentClub
     assert.deepEqual(versionB.visibleRooms.value.map(record => record.rid), expected)
@@ -226,8 +227,39 @@ test('official B tables and matches share A visibility across all joined clubs, 
     assert.deepEqual(versionB.visibleMatches.value, versionA.visibleMatches.value)
   }
   state.user.clubList.splice(1, 1)
-  assert.deepEqual(versionB.visibleRooms.value.map(record => record.rid), [1, 2, 4])
-  assert.deepEqual(versionB.visibleMatches.value.map(record => record.match_id), [1, 2, 4])
+  assert.deepEqual(versionB.visibleRooms.value.map(record => record.rid), [1, 2])
+  assert.deepEqual(versionB.visibleMatches.value.map(record => record.match_id), [1, 2])
+})
+
+test('official lobbies exclude club, friend and unknown origins while channel visibility stays unchanged', () => {
+  setRoomsAndMatches([
+    { ...room(1, 0), origin_type: 1 },
+    room(2, 100),
+    { ...room(3, 0), origin_type: 3, relate_club_ids: [10], share_table: 1 },
+    { ...room(4, 0), origin_type: 3, relate_club_ids: [10], share_table: 2 },
+    { ...room(5, 0), origin_type: 4 },
+    { ...room(6, 0), origin_type: 0 },
+  ])
+  const feed = useLobbyFeed()
+  assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [1, 2])
+  assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [1, 2])
+  assert.deepEqual(feed.visibleClubRooms.value.map(record => record.rid), [3, 4])
+  state.channel = true
+  state.user.channelDefaultClub = clubs[0]
+  assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [1, 2, 3, 4, 6])
+  assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [1, 2, 3, 4, 6])
+})
+
+test('official match origins use ID metadata before detail fields and fall back when metadata is missing', () => {
+  setRoomsAndMatches([room(1, 100), room(2, 100), room(3, 100), room(4, 100)])
+  state.mtts.mttIdMetaMap[1] = { origin_type: 3, relate_club_ids: [10] }
+  state.mtts.records[1].origin_type = 3
+  state.mtts.mttIdMetaMap[2] = { origin_type: 1 }
+  state.mtts.records[2] = { ...state.mtts.records[2], origin_type: 2, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [10] }] }
+  delete state.mtts.mttIdMetaMap[3]
+  state.mtts.records[3].origin_type = 3
+  delete state.mtts.mttIdMetaMap[4]
+  assert.deepEqual(useLobbyFeed().visibleMatches.value.map(record => record.match_id), [2, 3])
 })
 
 test('club-detail visibility includes platform content and only the selected club relations', () => {

@@ -11,8 +11,7 @@ export const mainRoute: RouteRecordRaw = {
     {
       path: 'official/friends',
       name: 'official-b-friends',
-      component: () => import('@/views/club/ClubListView.vue'),
-      props: { officialFriends: true },
+      component: () => import('@/views/friendsTable/OfficialFriendsView.vue'),
       meta: { requiresAuth: true, guestPreview: true, tabKey: 'friendsTable', desktopLayout: 'primary' },
     },
     {

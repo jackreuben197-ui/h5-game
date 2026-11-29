@@ -171,6 +171,7 @@ const displayedTabs = ref<TabItem[]>([])
 const isStabilizingTabs = ref(isChannelPackage.value)
 // 当前激活项索引：用于驱动顶部凸起在当前 tab 数量间平滑移动。
 const activeTabKey = computed<MainTabKey>(() => {
+  if (isOfficialVersionB.value && route.meta.tabKey === 'club') return 'friendsTable'
   if (isVersionC.value && route.name === 'lobby') {
     return 'home'
   }

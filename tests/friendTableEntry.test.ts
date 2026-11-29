@@ -87,3 +87,16 @@ test('channel friend-table entry preserves its original club context and can ret
   assert.equal(state.entered[0].clubId, 8)
   assert.equal(state.entered[0].clubRandomId, 800)
 })
+
+test('entering a club table sends the matched membership and retains the friend-table default context', async () => {
+  const entry = useFriendTableEntry()
+  const room = { rid: 99, origin_type: 3, name: 'Club table' }
+  await entry.enterFriendRoom(room, 99, { club_id: 20, random_id: 20020 })
+  assert.equal(state.entered[0].clubId, 20)
+  assert.equal(state.entered[0].clubRandomId, 20020)
+  assert.equal(state.entered[0].from, 'h5-club-table')
+  assert.equal(state.entered[0].roomInfo, room)
+  await entry.enterFriendRoom({ rid: 100 }, 100)
+  assert.equal(state.entered[1].clubId, 0)
+  assert.equal(state.entered[1].from, 'h5-friends-table')
+})

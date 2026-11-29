@@ -1,36 +1,30 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { postRoomcenterFriendRoomsApi } from '@/api/roomcenter'
-import type { RoomRecord, RoomcenterFriendRoomRecord } from '@/api/models/roomcenter'
+import type { RoomRecord } from '@/api/models/roomcenter'
 import iconDiamond from '@/assets/icons/icon_diamond.png'
-import iconNlh from '@/assets/icons/game_type_nlh.png'
-import iconPlo from '@/assets/icons/game_type_plo.png'
-import iconSixPlus from '@/assets/icons/game_type_6+.png'
 import iconMushroom from '@/assets/icons/table_icon_mushroom.png'
 import iconSquid from '@/assets/icons/table_icon_squid.png'
 import iconCritical from '@/assets/icons/table_icon_critical.png'
 import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
 import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
+import GameTypeBadge from '@/components/FriendsTable/GameTypeBadge.vue'
 import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
 import { useGameStore } from '@/stores/game'
-import { useRoomListStore } from '@/stores/roomList'
+import { useFriendsTableFeed } from '@/composables/useFriendsTableFeed'
 import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
-import {
-  compareRoomRecordsForDisplay,
-  isRoomParticipated,
-} from '@/utils/roomListSort'
+import { isRoomParticipated } from '@/utils/roomListSort'
 import { formatRoomLeftAndTotalByUnity } from '@/utils/time'
 import { requireRealUser } from '@/session/realUserGate'
-import { isChannelDiamondFreeMode } from '@/utils/channelPackage'
+import { isChannelDiamondFreeMode, isChannelPackageHost } from '@/utils/channelPackage'
 import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/useFriendTableEntry'
 
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
-const roomListStore = useRoomListStore()
+const { visibleRooms: friendRooms, resolveRoomClub, loading } = useFriendsTableFeed(!isChannelPackageHost())
 const hideDiamondElements = isChannelDiamondFreeMode()
 const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH
 const friendEntry = useFriendTableEntry()
@@ -91,8 +85,6 @@ interface FriendRoomListItem {
   [key: string]: unknown
 }
 
-const apiFriendRooms = ref<FriendRoomListItem[]>([])
-const loading = ref(false)
 type RoomStatus = 0 | 1 | 2 | 3 | 4 | 5
 
 const displayUser = computed(() => {
@@ -146,21 +138,6 @@ function isShortPokerType(pokerType: unknown): boolean {
   return v === 2
 }
 
-function getGameTypeName(gameType: number, pokerType?: number): string {
-  if (isShortPokerType(pokerType)) return t('PokerType_2')
-  if (gameType === 6) return t('Mahjong_Name')
-  if (gameType === 0) return t('adaptation10022')
-  if (gameType >= 1 && gameType <= 3) return t('adaptation10009')
-  return t('adaptation10022')
-}
-
-function getGameTypeIcon(gameType: number, pokerType?: number): string {
-  if (isShortPokerType(pokerType)) return iconSixPlus
-  if (gameType === 0) return iconNlh
-  if (gameType >= 1 && gameType <= 3) return iconPlo
-  return iconNlh
-}
-
 function getFilterKey(gameType: number, pokerType?: number): string {
   if (isShortPokerType(pokerType)) return 'short'
   if (gameType === 6) return 'all'
@@ -168,88 +145,6 @@ function getFilterKey(gameType: number, pokerType?: number): string {
   if (gameType >= 1 && gameType <= 3) return 'plo'
   return 'nlh'
 }
-
-function getRoomRid(room: Pick<FriendRoomListItem, 'rid'>): string {
-  return String(room.rid ?? '').trim()
-}
-
-function normalizeFriendRoomRecord(
-  record: RoomcenterFriendRoomRecord | RoomRecord,
-): FriendRoomListItem {
-  return {
-    ...record,
-    rid: record.rid,
-    name: String(record.name || '').trim(),
-    game_type: toSafeNumber(record.game_type),
-    poker_type: toSafeNumber(record.poker_type),
-    status: toSafeNumber(record.status),
-    sb: toSafeNumber(record.sb),
-    bb: toSafeNumber(record.bb),
-    seat_count: toSafeNumber(record.seat_count),
-    empty_seat: toSafeNumber(record.empty_seat),
-    roomers: toSafeNumber(record.roomers),
-    play_duration: toSafeNumber(record.play_duration),
-    play_hands_limit: toSafeNumber(record.play_hands_limit),
-    hand_num: toSafeNumber(record.hand_num),
-    private_room: toSafeNumber(record.private_room),
-    anti_cheat_type: toSafeNumber(record.anti_cheat_type),
-    start_time:
-      typeof record.start_time === 'string' || typeof record.start_time === 'number'
-        ? record.start_time
-        : null,
-    users: Array.isArray(record.users) ? record.users : [],
-    origin_type: toSafeNumber(record.origin_type),
-  }
-}
-
-function getStoreFriendRooms(records: RoomRecord[]): FriendRoomListItem[] {
-  return records
-    .filter((room) => toSafeNumber(room.origin_type) === ROOM_ORIGIN_TYPE.FRIEND)
-    .map((room) => normalizeFriendRoomRecord(room))
-}
-
-function mergeFriendRooms(
-  apiRooms: FriendRoomListItem[],
-  storeRooms: FriendRoomListItem[],
-): FriendRoomListItem[] {
-  const roomMap = new Map<string, FriendRoomListItem>()
-
-  apiRooms.forEach((room) => {
-    const rid = getRoomRid(room)
-    if (!rid) return
-    roomMap.set(rid, room)
-  })
-
-  storeRooms.forEach((room) => {
-    const rid = getRoomRid(room)
-    if (!rid) return
-    const prev = roomMap.get(rid)
-    if (!prev) {
-      roomMap.set(rid, room)
-      return
-    }
-
-    // 两个接口任意一个确认参与过都要保留；共享牌桌详情里的 0 不能覆盖
-    // friend/rooms 返回的用户态 1。
-    const participated = isParticipated(prev) || isParticipated(room)
-    roomMap.set(rid, {
-      ...prev,
-      ...room,
-      participation_status: participated ? 1 : 0,
-    })
-  })
-
-  // 与首页/俱乐部牌桌共用排序：参与过未满桌 > 新创建未满桌 >
-  // 参与过满桌 > 其他满桌，同级按创建时间倒序。
-  return Array.from(roomMap.values()).sort((a, b) =>
-    compareRoomRecordsForDisplay(a as RoomRecord, b as RoomRecord),
-  )
-}
-
-const friendRooms = computed<FriendRoomListItem[]>(() => {
-  if (!gameStore.isRealUser) return []
-  return mergeFriendRooms(apiFriendRooms.value, getStoreFriendRooms(roomListStore.records))
-})
 
 const filteredRooms = computed(() => {
   if (activeFilter.value === 'all') return friendRooms.value
@@ -299,6 +194,17 @@ async function onEnterRoom(room: FriendRoomListItem): Promise<void> {
   }
   if (status === 5) {
     showGameToast(t('UIFriendsTable_TableDone2'))
+    return
+  }
+
+  if (Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB) {
+    const club = resolveRoomClub(room as RoomRecord)
+    if (!club) return
+    try {
+      await enterFriendRoom(room, Number(room.rid), club)
+    } catch (error) {
+      showGameToast(error instanceof Error ? error.message : t('UIChannelC_EnterFailed'))
+    }
     return
   }
 
@@ -416,49 +322,10 @@ function getRoomSeatRatio(room: FriendRoomListItem): string {
   return `${current}/${total}`
 }
 
-async function fetchFriendRooms(): Promise<void> {
-  if (!gameStore.isRealUser) {
-    apiFriendRooms.value = []
-    return
-  }
-  loading.value = true
-  try {
-    const res = await postRoomcenterFriendRoomsApi({
-      limit: 200,
-      offset: 0,
-    })
-    if (res.code === 0 && Array.isArray(res.data?.records)) {
-      apiFriendRooms.value = res.data.records.map((room) => normalizeFriendRoomRecord(room))
-    }
-  } catch (error) {
-    console.warn('[friendsTable] fetch rooms failed:', error)
-  } finally {
-    loading.value = false
-  }
-}
 function goToMineShop(): void {
   if (!requireRealUser(goToMineShop)) return
   void router.push('/mine/shop')
 }
-
-onMounted(() => {
-  if (gameStore.isRealUser) {
-    roomListStore.bootstrapRoomList()
-    void fetchFriendRooms()
-  }
-})
-
-watch(
-  () => gameStore.isRealUser,
-  (isReal) => {
-    if (!isReal) {
-      apiFriendRooms.value = []
-      return
-    }
-    roomListStore.bootstrapRoomList()
-    void fetchFriendRooms()
-  },
-)
 
 watch(
   () => keypadOpen.value,
@@ -549,16 +416,7 @@ watch(
           >
             <!-- 左侧游戏图标 -->
             <div class="table-card-left">
-              <div class="type-card">
-                <img
-                  class="type-card-icon"
-                  :src="getGameTypeIcon(Number(room.game_type), Number(room.poker_type))"
-                  alt=""
-                />
-              </div>
-              <div class="type-card-title">
-                {{ getGameTypeName(Number(room.game_type), Number(room.poker_type)) }}
-              </div>
+              <GameTypeBadge :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
             </div>
 
             <!-- 中间信息 -->
@@ -568,7 +426,7 @@ watch(
                 <span class="room-name ml-2">{{ room.name }}</span>
               </div>
               <div class="info-row">
-                <span class="tag">{{ t('UIFriendsTable_Text2') }}</span>
+                <span class="tag">{{ t(Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB ? 'UIClub_Info' : 'UIFriendsTable_Text2') }}</span>
               </div>
               <div class="info-row info-row-last">
                 <div class="duration">
@@ -1031,46 +889,6 @@ watch(
   align-items: center;
   justify-content: center;
 
-  .type-card {
-    width: 1.54rem;
-    height: 1.71rem;
-    border-radius: 0.44rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    backdrop-filter: blur(10px);
-    background: rgba($color: #fff, $alpha: 0.3);
-    border: 0.5px solid rgba(255, 255, 255, 1);
-
-    @include theme-light {
-      background: #fff;
-      border-color: rgba(255, 255, 255, 0.78);
-      box-shadow: 0 0.027rem 0.4rem rgba(0, 0, 0, 0.25);
-    }
-  }
-
-  .type-card-icon {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  .type-card-title {
-    position: absolute;
-    bottom: 0.15rem;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 0.05rem 0.15rem;
-    background: rgba(9, 9, 9, 0.19);
-    border-radius: 3rem;
-    font-size: 0.21rem;
-    font-family: 'SF Pro', sans-serif;
-    font-weight: 590;
-    color: #fff;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-    white-space: nowrap;
-  }
 }
 
 /* 中间信息 */

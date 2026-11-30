@@ -23,7 +23,9 @@ const backgroundStyle = computed(() => ({
 const isHomeRoute = computed(() => route.name === 'lobby')
 const isSearchRoute = computed(() => route.name === 'channel-c-search')
 const hideBottomMenu = computed(
-  () => isSearchRoute.value || (isVersionC.value && route.name === 'message'),
+  () => isSearchRoute.value ||
+    (isVersionC.value && route.name === 'message') ||
+    (isOfficialVersionB.value && route.name === 'club'),
 )
 const isChannelCPage = computed(
   () =>

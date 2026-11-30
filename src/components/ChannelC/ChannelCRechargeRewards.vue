@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
-import type { RechargeActivityTier } from '@/features/channelC/rewards'
+import { formatRechargeRange, type RechargeActivityTier } from '@/features/channelC/rewards'
 import ChannelCRewardLoadState from './ChannelCRewardLoadState.vue'
 import ChannelCRewardFrame from './ChannelCRewardFrame.vue'
 import ChannelCRewardItems from './ChannelCRewardItems.vue'
@@ -68,7 +68,7 @@ function recharge() {
             <p>{{ t('UIChannelC_SingleRecharge') }}</p>
             <strong>
               <span class="c-recharge-coin"><img :src="coin" alt="" /></span>
-              <span>{{ tier.from }}-{{ tier.to }}</span>
+              <span>{{ formatRechargeRange(tier.from, tier.to) }}</span>
             </strong>
           </div>
           <ChannelCRewardItems :reward="tier" :tournament-name="tournamentName" kind="recharge" />
@@ -86,7 +86,6 @@ function recharge() {
           )
         }}
       </p>
-      <p>{{ t('UIChannelC_RechargeRange') }}</p>
     </div>
     <PrimaryButton
       class="c-reward-primary"
@@ -193,10 +192,6 @@ function recharge() {
   margin: 0;
   font-size: r(12.27);
   line-height: 1.3;
-}
-.c-recharge-rules p + p {
-  margin-top: r(8);
-  font-size: r(11.327);
 }
 .c-reward-primary {
   width: calc(100% - #{r(7.55)});

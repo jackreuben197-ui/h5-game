@@ -24,7 +24,7 @@ export function decodeUserOrderAudit(
       status: message.getStatus(),
       orderCategory: message.getOrderCategory(),
       orderType: message.getOrderType(),
-      rewardGold: message.getRewardRechargeAmount(),
+      rewardGold: message.getRewardGold(),
       rewards: message
         .getRewardPropsList()
         .filter((prop) => prop.getPropName().trim() && prop.getQuantity() > 0)

@@ -33,7 +33,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context)
 } })
 const { useFriendsTableFeed } = await import('../src/composables/useFriendsTableFeed.ts')
-const { mergeFriendsTableRooms, filterFriendsTableRooms } = await import('../src/features/friendsTable/feed.ts')
+const { activeFriendsTableRooms, mergeFriendsTableRooms, filterFriendsTableRooms } = await import('../src/features/friendsTable/feed.ts')
 const { state, pending } = await import(fixture)
 hooks.deregister()
 
@@ -102,7 +102,7 @@ test('account changes and disposal discard late friend-room responses without cl
   assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [2])
 })
 
-test('club counts and selections include shared, internal and external tables while private filtering spans origins', () => {
+test('password category contains all friend tables and excludes club tables even when password protected', () => {
   const records = [
     room(1, 4), room(2, 4, { private_room: 1 }),
     room(3, 3, { relate_club_ids: [10], share_table: 1 }),
@@ -110,9 +110,23 @@ test('club counts and selections include shared, internal and external tables wh
     room(5, 3, { relate_club_ids: [0] }),
   ]
   assert.deepEqual(filterFriendsTableRooms(records, 'all'), records)
-  assert.deepEqual(filterFriendsTableRooms(records, 'private').map(room => room.rid), [2, 4])
+  assert.deepEqual(filterFriendsTableRooms(records, 'private').map(room => room.rid), [1, 2])
   assert.deepEqual(filterFriendsTableRooms(records, 10).map(room => room.rid), [3, 4, 5])
   assert.deepEqual(filterFriendsTableRooms(records, 20).map(room => room.rid), [4, 5])
   assert.deepEqual(filterFriendsTableRooms(records, 0), [])
   assert.equal(records.length, 5)
+})
+
+test('closed rooms and unsupported games do not appear in the list or inflate club counts', () => {
+  const records = activeFriendsTableRooms([
+    room(1, 3, { relate_club_ids: [10], status: 1 }),
+    room(2, 3, { relate_club_ids: [10], status: 2 }),
+    room(3, 3, { relate_club_ids: [10], status: 3 }),
+    room(4, 3, { relate_club_ids: [10], status: 4 }),
+    room(5, 3, { relate_club_ids: [10], status: 5 }),
+    room(6, 3, { relate_club_ids: [10], game_type: 5 }),
+    room(7, 4),
+  ])
+  assert.deepEqual(records.map(room => room.rid), [1, 2, 4, 7])
+  assert.equal(filterFriendsTableRooms(records, 10).length, 3)
 })

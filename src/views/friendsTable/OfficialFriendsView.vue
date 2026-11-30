@@ -10,7 +10,8 @@ import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { requireRealUser } from '@/session/realUserGate'
 import { checkIsShowForClub, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
-import { filterFriendsTableRooms, type FriendsTableFilter } from '@/features/friendsTable/feed'
+import { activeFriendsTableRooms, filterFriendsTableRooms, type FriendsTableFilter } from '@/features/friendsTable/feed'
+import { friendTableScope } from '@/features/friendsTable/presentation'
 import OfficialFriendEntries from '@/components/FriendsTable/OfficialFriendEntries.vue'
 import OfficialFriendTableRow from '@/components/FriendsTable/OfficialFriendTableRow.vue'
 import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
@@ -26,7 +27,7 @@ const joiningId = ref<string | null>(null)
 const selectedFilter = ref<FriendsTableFilter>('all')
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
-const tableRooms = computed(() => visibleRooms.value.filter(room => Number(room.game_type) < 5))
+const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value))
 const clubs = computed(() => game.isRealUser ? user.clubList.filter(club => Number(club.club_id) > 0) : [])
 const clubFilters = computed(() => clubs.value.map(club => ({
   club,
@@ -45,12 +46,11 @@ function goToShop(): void {
   if (requireRealUser(goToShop)) void router.push('/mine/shop')
 }
 function scopeName(room: RoomRecord): string {
-  if (Number(room.origin_type) !== ROOM_ORIGIN_TYPE.CLUB) return String(room.creator_name || room.creator_nickname || '')
-  return String(room.club_name || clubs.value.find(club => Number(club.club_id) === Number(room.club_id))?.club_name || resolveRoomClub(room)?.club_name || '')
+  const name = friendTableScope(room, clubs.value).name
+  return name || (Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB ? t('UIClub_UnnamedClub') : '')
 }
 function scopeAvatar(room: RoomRecord): string {
-  if (Number(room.origin_type) !== ROOM_ORIGIN_TYPE.CLUB) return String(room.creator_avatar || room.avatar || '')
-  return String(room.club_logo || clubs.value.find(club => Number(club.club_id) === Number(room.club_id))?.logo || resolveRoomClub(room)?.logo || '')
+  return friendTableScope(room, clubs.value).avatar
 }
 async function joinRoom(room: RoomRecord): Promise<void> {
   if (!requireRealUser(() => joinRoom(room)) || joiningId.value) return

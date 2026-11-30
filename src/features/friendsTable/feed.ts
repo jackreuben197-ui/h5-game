@@ -4,10 +4,19 @@ import { isRoomParticipated, sortRoomRecordsForDisplay } from '@/utils/roomListS
 
 export type FriendsTableFilter = 'all' | 'private' | number
 
+/** 列表及俱乐部数量使用同一份有效牌桌，关闭中的终态不能继续计数。 */
+export function activeFriendsTableRooms(rooms: readonly RoomRecord[]): RoomRecord[] {
+  return rooms.filter(room => {
+    const gameType = Number(room.game_type)
+    return gameType >= 0 && gameType < 5 && ![3, 5].includes(Number(room.status))
+  })
+}
+
 /** 俱乐部筛选只改变页面列表，不切换全局当前俱乐部；共享桌按可见关联计入各俱乐部。 */
 export function filterFriendsTableRooms(rooms: readonly RoomRecord[], filter: FriendsTableFilter): RoomRecord[] {
   if (filter === 'all') return [...rooms]
-  if (filter === 'private') return rooms.filter(room => Number(room.private_room) === 1)
+  // 产品中的“密码局”是朋友桌分类，不按 private_room 混入俱乐部桌。
+  if (filter === 'private') return rooms.filter(room => Number(room.origin_type) === ROOM_ORIGIN_TYPE.FRIEND)
   return filter > 0 ? rooms.filter(room => checkIsShowForClub(room, filter)) : []
 }
 

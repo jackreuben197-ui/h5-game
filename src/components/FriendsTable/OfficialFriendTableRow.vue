@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { formatUC, getRoomPlayerCount, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { getRoomTimeText } from '@/features/channelC/pokerCard'
+import { friendTableDisplayName, isExternalClubTable } from '@/features/friendsTable/presentation'
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { useTheme } from '@/composables/useTheme'
 import { getLocale, t } from '@/i18n'
@@ -11,8 +12,6 @@ import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
 import defaultAvatar from '@/assets/images/default_avatar.png'
 import defaultClubLogo from '@/assets/images/club_default_logo.png'
 import chips from '@/assets/icons/icon_chips.png'
-import creditChip from '@/assets/icons/icon_credit_chip.png'
-import diamond from '@/assets/icons/icon_diamond.png'
 import blindChips from '@/assets/officialB/friends/current/blind-chips.svg'
 
 const props = defineProps<{ room: RoomRecord; scopeName: string; scopeAvatar: string; now: number; joining: boolean }>()
@@ -23,7 +22,8 @@ const duration = computed(() => getRoomTimeText(props.room, props.now))
 const seats = computed(() => `${getRoomPlayerCount(props.room)}/${Math.max(2, Number(props.room.seat_count) || 9)}`)
 const isClub = computed(() => Number(props.room.origin_type) === ROOM_ORIGIN_TYPE.CLUB)
 const fallbackAvatar = computed(() => isClub.value ? defaultClubLogo : defaultAvatar)
-const currencyIcon = computed(() => ({ 1: chips, 2: chips, 3: creditChip, 4: diamond })[Number(props.room.gold_type)] ?? creditChip)
+const displayName = computed(() => friendTableDisplayName(props.room, creator => t('UICreaterTableDefaultName', creator)) || t('UIFriendsTable_CurrentTable'))
+const showUnionCoin = computed(() => isExternalClubTable(props.room))
 const participated = computed(() => isRoomParticipated(props.room))
 const participatedLabel = computed(() => ({ cn: '玩过', zh: '玩過', en: 'Played', pt: 'Jogou' })[getLocale()])
 const media = computed(() => Number(props.room.anti_cheat_type) === 3
@@ -36,14 +36,14 @@ function onAvatarError(event: Event): void {
 </script>
 
 <template>
-  <button type="button" class="friend-table-row" :class="{ 'friend-table-row--light': isLight, 'friend-table-row--participated': participated }" :disabled="joining" :aria-label="room.name || t('UICopyFriendRoomEnterRoom')" @click="$emit('join', room)">
+  <button type="button" class="friend-table-row" :class="{ 'friend-table-row--light': isLight, 'friend-table-row--participated': participated }" :disabled="joining" :aria-label="displayName" @click="$emit('join', room)">
     <template v-if="isLight">
       <span class="light-table-header">
         <img class="light-table-avatar" :class="{ 'light-table-avatar--club': isClub }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
         <span class="light-table-scope">{{ scopeName }}</span>
         <GameTypeBadge variant="label" :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
       </span>
-      <span class="friend-table-name">{{ room.name || t('UIFriendsTable_CurrentTable') }}</span>
+      <span class="friend-table-name">{{ displayName }}</span>
       <span class="light-table-metrics">
         <span class="light-table-pill light-table-blinds" :title="blinds">
           <span class="light-table-blind-icon"><img :src="blindChips" alt="" /></span>
@@ -52,7 +52,7 @@ function onAvatarError(event: Event): void {
         <span class="light-table-pill light-table-duration" :title="duration">
           <AppSvgIcon name="clock" />
           <span>{{ duration }}</span>
-          <img class="light-table-currency" :src="currencyIcon" alt="" />
+          <img v-if="showUnionCoin" class="light-table-currency" :src="chips" alt="UC" />
         </span>
         <span class="light-table-seats"><span>{{ seats }}</span></span>
         <AppSvgIcon v-if="media" class="light-table-media" :name="media.icon" :title="t(media.label)" />
@@ -66,8 +66,13 @@ function onAvatarError(event: Event): void {
           <span>{{ blinds }}</span>
           <span class="friend-table-scope">{{ scopeName }}</span>
         </span>
-        <span class="friend-table-name">{{ room.name || t('UIFriendsTable_CurrentTable') }}</span>
-        <span class="friend-table-duration"><AppSvgIcon name="clock" />{{ duration }}</span>
+        <span class="friend-table-name">{{ displayName }}</span>
+        <span class="friend-table-footer">
+          <span class="friend-table-duration"><AppSvgIcon name="clock" />{{ duration }}</span>
+          <img v-if="showUnionCoin" class="friend-table-currency" :src="chips" alt="UC" />
+          <AppSvgIcon v-if="media" class="friend-table-media" :name="media.icon" :title="t(media.label)" />
+          <span v-if="participated" class="friend-table-participated">{{ t('UIFriendsTable_Text3') }}</span>
+        </span>
       </span>
       <span class="friend-table-seats"><AppSvgIcon name="room-users" />{{ seats }}</span>
     </template>
@@ -97,6 +102,9 @@ function onAvatarError(event: Event): void {
 .friend-table-scope, .friend-table-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .friend-table-name { font-size: 0.3733rem; line-height: 0.5067rem; }
 .friend-table-duration { display: flex; align-items: center; gap: 0.141rem; letter-spacing: 0.0139rem; :deep(svg) { width: 0.3824rem; height: 0.3824rem; } }
+.friend-table-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.12rem; }
+.friend-table-currency, .friend-table-media { flex: none; width: 0.395rem; height: 0.395rem; object-fit: contain; }
+.friend-table-participated { padding: 0.053rem 0.16rem; border-radius: 0.5rem; background: #0000003d; font-size: 0.23rem; line-height: 1.4; }
 .friend-table-seats { display: flex; flex: none; align-items: center; justify-content: center; gap: 0.0805rem; min-width: 1.263rem; border-radius: 3.22rem; background: #8d8d8d0d; font-size: 0.3467rem; line-height: 0.5314rem; :deep(svg) { width: 0.4533rem; height: 0.3173rem; } }
 .friend-table-row--light {
   flex-direction: column;

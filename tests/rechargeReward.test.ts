@@ -225,3 +225,50 @@ test('recharge config accepts the final reward_gold field without scaling the re
   assert.equal(tiers[0]?.endAmount, 150)
   assert.equal(tiers[0]?.rewardGold, 100)
 })
+
+test('recharge matching amounts do not override actual rewards in either field naming style', () => {
+  for (const fields of [
+    { reward_recharge_amount: 300, reward_gold: 20 },
+    { rewardRechargeAmount: 300, rewardGold: 20 },
+  ]) {
+    const notification = normalizeRechargeRewardNotification({
+      orderNo: 'reward-versus-recharge',
+      status: 2,
+      orderType: 1,
+      ...fields,
+    })
+    assert.equal(notification?.rewardGold, 20)
+    assert.equal(shouldShowRechargeReward(notification), true)
+  }
+  for (const fields of [
+    { reward_recharge_amount: 300 },
+    { rewardRechargeAmount: 300 },
+    { reward_recharge_amount: 300, reward_gold: 0 },
+    { rewardRechargeAmount: 300, rewardGold: 0 },
+  ]) {
+    const notification = normalizeRechargeRewardNotification({
+      orderNo: 'no-reward',
+      status: 2,
+      orderType: 1,
+      ...fields,
+    })
+    assert.equal(shouldShowRechargeReward(notification), false)
+    assert.equal(isSuccessfulRechargeOrder(notification), true)
+  }
+})
+
+test('official reward_props and rewardPropsList keep ticket-only rewards when reward UC is zero', () => {
+  for (const field of ['reward_props', 'rewardPropsList']) {
+    const notification = normalizeRechargeRewardNotification({
+      orderNo: 'props-only',
+      status: 2,
+      orderType: 1,
+      reward_gold: 0,
+      reward_recharge_amount: 300,
+      [field]: [{ prop_id: 662, prop_name: 'Ticket', prop_value: 50000, quantity: 2 }],
+    })
+    assert.equal(notification?.rewardGold ?? 0, 0)
+    assert.equal(notification?.rewards[0]?.propValue, 500)
+    assert.equal(shouldShowRechargeReward(notification), true)
+  }
+})

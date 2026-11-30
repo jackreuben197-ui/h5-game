@@ -152,12 +152,13 @@ test('155 handles coin-only awards and rejects missing order identity or malform
   assert.equal(decodeTribeActivityReward(new ArrayBuffer(2)), null)
 })
 
-test('133 decodes integer UC and props from the installed protobuf without rescaling UC', () => {
+test('133 decodes actual reward UC separately from the recharge matching amount', () => {
   const message = new pb.ServerMessageUserOrderAudit()
   message.setOrderNo('recharge-uc-and-props')
   message.setStatus(2)
   message.setOrderType(1)
-  message.setRewardRechargeAmount(151)
+  message.setRewardRechargeAmount(300)
+  message.setRewardGold(20)
   const prop = new pb.RechargeRewardProp()
   prop.setPropId(662)
   prop.setPropName('PROP2023.TICKET')
@@ -171,7 +172,7 @@ test('133 decodes integer UC and props from the installed protobuf without resca
     status: 2,
     orderCategory: 0,
     orderType: 1,
-    rewardGold: 151,
+    rewardGold: 20,
     rewards: [{
       propId: 662,
       propName: 'PROP2023.TICKET',
@@ -190,11 +191,12 @@ test('133 supports UC-only and legacy props-only packets', () => {
   message.setStatus(2)
   message.setOrderType(1)
   message.setRewardRechargeAmount(100)
+  message.setRewardGold(20)
   const coins = decodeUserOrderAudit(serverPacket(133, message))
-  assert.equal(coins?.rewardGold, 100)
+  assert.equal(coins?.rewardGold, 20)
   assert.deepEqual(coins?.rewards, [])
 
-  message.setRewardRechargeAmount(0)
+  message.setRewardGold(0)
   const prop = new pb.RechargeRewardProp()
   prop.setPropName('PROP2023.TICKET')
   prop.setQuantity(1)
@@ -202,4 +204,15 @@ test('133 supports UC-only and legacy props-only packets', () => {
   const props = decodeUserOrderAudit(serverPacket(133, message))
   assert.equal(props?.rewardGold ?? 0, 0)
   assert.equal(props?.rewards.length, 1)
+})
+
+test('133 recharge matching amount alone never becomes a reward', () => {
+  const message = new pb.ServerMessageUserOrderAudit()
+  message.setOrderNo('recharge-without-reward')
+  message.setStatus(2)
+  message.setOrderType(1)
+  message.setRewardRechargeAmount(300)
+  const decoded = decodeUserOrderAudit(serverPacket(133, message))
+  assert.equal(decoded?.rewardGold, 0)
+  assert.deepEqual(decoded?.rewards, [])
 })

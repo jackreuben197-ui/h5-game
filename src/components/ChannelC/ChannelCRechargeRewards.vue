@@ -193,7 +193,7 @@ function recharge() {
   white-space: nowrap;
 }
 .c-recharge-infinity {
-  font-size: 2.75em;
+  font-size: 2.2em;
   line-height: 0.6;
 }
 .c-recharge-coin {

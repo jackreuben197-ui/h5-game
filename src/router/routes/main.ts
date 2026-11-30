@@ -15,13 +15,6 @@ export const mainRoute: RouteRecordRaw = {
       meta: { requiresAuth: true, guestPreview: true, tabKey: 'friendsTable', desktopLayout: 'primary' },
     },
     {
-      path: 'official/news',
-      name: 'official-b-news',
-      component: () => import('@/views/home/OfficialPlaceholderView.vue'),
-      props: { kind: 'news' },
-      meta: { requiresAuth: true, guestPreview: true, tabKey: 'home', desktopLayout: 'primary' },
-    },
-    {
       path: 'channel/tables',
       name: 'channel-c-poker',
       component: () => import('@/components/ChannelC/ChannelCHome.vue'),

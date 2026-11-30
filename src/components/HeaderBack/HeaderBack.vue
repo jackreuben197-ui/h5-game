@@ -110,6 +110,7 @@ function handleBack(event: MouseEvent): void {
 }
 
 .back-icon {
+  flex-shrink: 0;
   font-size: 0.5rem;
   width: 0.18rem;
   height: 0.31rem;

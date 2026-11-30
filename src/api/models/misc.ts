@@ -108,6 +108,7 @@ export interface MiscArtiCleIdData {
 
 export interface MiscArtiCleIdRecord {
 
+    content?: MiscArtiCleIdContentData[] | string; // CMS 原始富文本，通常保存在第一项的 value 中
     content_ex?: MiscArtiCleIdContentData[]; // 文章内容
 
   [key: string]: unknown

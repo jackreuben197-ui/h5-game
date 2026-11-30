@@ -24,6 +24,7 @@ import { clubRoutes } from './routes/club'
 import { mainRoute } from './routes/main'
 import { messageRoutes } from './routes/message'
 import { mineRoutes } from './routes/mine'
+import { officialNewsRoute } from './routes/news'
 
 const log = createLogger('[router]')
 
@@ -75,6 +76,7 @@ const router = createRouter({
     },
     ...legacyGuestRedirects,
     mainRoute,
+    officialNewsRoute,
     ...clubRoutes,
     ...messageRoutes,
     ...mineRoutes,

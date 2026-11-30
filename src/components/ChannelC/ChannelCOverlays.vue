@@ -8,6 +8,7 @@ import { useTribeRewardStore } from '@/stores/tribeReward'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
 import ClubNoticeDialog from '@/components/Club/ClubNoticeDialog.vue'
 import { useClubNoticePopup } from '@/composables/useClubNoticePopup'
+import { useDailyHandRewardRefresh } from '@/composables/useDailyHandRewardRefresh'
 import type { ChannelCAction, RewardKind } from '@/features/channelC/rewards'
 import ChannelCGameRewards from './ChannelCGameRewards.vue'
 import ChannelCRechargeRewards from './ChannelCRechargeRewards.vue'
@@ -69,6 +70,7 @@ watch(
 function loadRewards(force = false) {
   if (active.value && game.isRealUser) void rewards.load(props.clubId, force)
 }
+useDailyHandRewardRefresh(() => showGame.value, () => loadRewards(true))
 watch([active, () => props.clubId, () => game.sessionToken, () => game.loginUserId], () =>
   loadRewards(),
 )

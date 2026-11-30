@@ -17,6 +17,7 @@ const fixtureUrl = moduleUrl(`
 const aliases = new Map([
   ['@/api/prop', fixtureUrl],
   ['@/stores/game', fixtureUrl],
+  ['@/features/tribeReward/daily', new URL('../src/features/tribeReward/daily.ts', import.meta.url).href],
   [
     '@/features/tribeReward/presentation',
     new URL('../src/features/tribeReward/presentation.ts', import.meta.url).href,
@@ -117,4 +118,64 @@ test('failed requests show an error instead of mock rows and can be retried', as
   assert.equal(store.revision, 0)
   store.invalidate(10, 99)
   assert.equal(store.revision, 1)
+})
+
+test('UTC rollover expires only yesterday\'s hand snapshot and accepts today\'s zero progress', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-30T23:59:59Z') })
+  const yesterday = store.load(5)
+  requests[0].resolve(response(10, {
+    hand_reward: [{ sb: 1000, hand_count: 4, current_count: 5, completed: true, earned: true, rewarded: true }],
+    invite_reward: [{ invite_count: 10, current_count: 12, rewarded: true, reward_gold: 100 }],
+  }))
+  await yesterday
+  assert.equal(store.presentation.groups[2]?.[0]?.credited, true)
+
+  t.mock.timers.setTime(Date.parse('2026-12-01T00:00:00Z'))
+  const today = store.load(5)
+  assert.deepEqual(store.presentation.groups, [[], [], [], []])
+  assert.equal(store.presentation.invite.validInvites, 12)
+  requests[1].resolve(response(10, {
+    hand_reward: [{ sb: 1000, hand_count: 4, current_count: 0, completed: false, earned: false, rewarded: false }],
+  }))
+  await today
+  const tier = store.presentation.groups[2]?.[0]
+  assert.equal(tier?.played, 0)
+  assert.equal(tier?.required, 4)
+  assert.equal(tier?.completed, false)
+  assert.equal(tier?.credited, false)
+})
+
+test('a request spanning UTC midnight discards the old day and refetches today', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-30T23:59:59Z') })
+  const pending = store.load(5)
+  t.mock.timers.setTime(Date.parse('2026-12-01T00:00:00Z'))
+  const refresh = store.load(5, true)
+  requests[0].resolve(response(10, {
+    hand_reward: [{ sb: 1000, hand_count: 4, current_count: 3, rewarded: false }],
+  }))
+  await Promise.resolve()
+  assert.equal(requests.length, 2)
+  assert.deepEqual(store.presentation.groups, [[], [], [], []])
+  assert.equal(store.loading, true)
+  requests[1].resolve(response(10, {
+    hand_reward: [{ sb: 1000, hand_count: 4, current_count: 1, rewarded: false }],
+  }))
+  await Promise.all([pending, refresh])
+  assert.equal(store.presentation.groups[2]?.[0]?.played, 1)
+  assert.equal(store.presentation.groups[2]?.[0]?.credited, false)
+})
+
+test('a failed new-day refresh never restores yesterday\'s credited hand tiers', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-30T23:59:59Z') })
+  const yesterday = store.load(5)
+  requests[0].resolve(response(10, {
+    hand_reward: [{ sb: 1000, hand_count: 4, current_count: 4, rewarded: true }],
+  }))
+  await yesterday
+  t.mock.timers.setTime(Date.parse('2026-12-01T00:00:00Z'))
+  const refresh = store.load(5, true)
+  requests[1].reject(new Error('offline'))
+  await refresh
+  assert.equal(store.failed, true)
+  assert.deepEqual(store.presentation.groups, [[], [], [], []])
 })

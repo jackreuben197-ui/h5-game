@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
-import { formatRechargeRange, type RechargeActivityTier } from '@/features/channelC/rewards'
+import { formatRechargeUpperLimit, type RechargeActivityTier } from '@/features/channelC/rewards'
 import ChannelCRewardLoadState from './ChannelCRewardLoadState.vue'
 import ChannelCRewardFrame from './ChannelCRewardFrame.vue'
 import ChannelCRewardItems from './ChannelCRewardItems.vue'
@@ -68,7 +68,21 @@ function recharge() {
             <p>{{ t('UIChannelC_SingleRecharge') }}</p>
             <strong>
               <span class="c-recharge-coin"><img :src="coin" alt="" /></span>
-              <span>{{ formatRechargeRange(tier.from, tier.to) }}</span>
+              <span
+                class="c-recharge-range"
+                :class="{
+                  'c-recharge-range--infinite': formatRechargeUpperLimit(tier.to) === '∞',
+                }"
+              >
+                <span>{{ tier.from }}-</span>
+                <span
+                  :class="{
+                    'c-recharge-infinity': formatRechargeUpperLimit(tier.to) === '∞',
+                  }"
+                >
+                  {{ formatRechargeUpperLimit(tier.to) }}
+                </span>
+              </span>
             </strong>
           </div>
           <ChannelCRewardItems :reward="tier" :tournament-name="tournamentName" kind="recharge" />
@@ -167,10 +181,20 @@ function recharge() {
 }
 .c-recharge-amount strong {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: r(3);
   font-size: r(16.99);
   overflow-wrap: anywhere;
+}
+.c-recharge-range--infinite {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.c-recharge-infinity {
+  font-size: 2.75em;
+  line-height: 0.6;
 }
 .c-recharge-coin {
   display: block;

@@ -785,7 +785,7 @@ onBeforeUnmount(() => {
           <p v-if="item.diamondsValue > 0" class="desc">{{ item.diamondsText }}</p>
 
           <div class="price-pill" :class="{ 'long-text': isItemAuditing(item) }">
-            <span>
+            <span v-fit-text="{ maxLines: 1, minScale: 0.6 }">
               {{ isItemAuditing(item) ? t('UIMatchChecking') : formatMoney(getDisplayPrice(item)) }}
             </span>
             <img :src="imgCoin" alt="coin" />
@@ -1190,9 +1190,13 @@ onBeforeUnmount(() => {
 
   span {
     font-family: 'HONOR Sans CN', 'PingFang SC', var(--font-family-sans);
+    flex: 1 1 0;
+    min-width: 0;
     font-size: 0.3186rem;
-    line-height: 1;
+    line-height: 1.4;
     color: #f9f9f9;
+    text-align: right;
+    white-space: nowrap;
   }
 
   img {
@@ -1208,6 +1212,7 @@ onBeforeUnmount(() => {
     padding: 0 0.2rem;
     
     span {
+      flex: none;
       font-size: 0.24rem;
     }
   }

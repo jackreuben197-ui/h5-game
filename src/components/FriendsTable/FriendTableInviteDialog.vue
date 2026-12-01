@@ -1,14 +1,18 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
-import { Icon as VanIcon } from 'vant'
 import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/useFriendTableEntry'
-import illustration from '@/assets/officialB/friends/invite.png'
+import { useTheme } from '@/composables/useTheme'
+import illustration from '@/assets/officialB/friends/entries/invite-art.webp'
+import closeDark from '@/assets/officialB/friends/entries/close-dark.svg'
+import closeLight from '@/assets/officialB/friends/entries/close-light.svg'
 import { t } from '@/i18n'
 
 const show = defineModel<boolean>('show', { default: false })
 const code = ref('')
 const { joinLoading, joinByInvitationCode } = useFriendTableEntry()
+const { isLight } = useTheme()
+const closeIcon = computed(() => isLight.value ? closeLight : closeDark)
 watch(show, (open) => { if (open) code.value = '' })
 
 async function submit(): Promise<void> {
@@ -35,17 +39,16 @@ async function submit(): Promise<void> {
   >
     <template #header="{ value, close }">
       <div class="friend-invite-header">
-        <div class="friend-invite-title">
-          <h2>{{ t('UIFriendsTable_JoinTableGame') }}</h2>
-          <button type="button" :disabled="joinLoading" :aria-label="t('UISwitchClose')" @click="close">
-            <VanIcon name="cross" />
-          </button>
-        </div>
-        <div class="friend-invite-art"><img :src="illustration" alt="" /></div>
+        <span v-if="isLight" class="friend-invite-watermark" aria-hidden="true">JOIN IN</span>
+        <h2 class="friend-invite-title">{{ t('UIFriendsTable_JoinTableGame') }}</h2>
+        <button type="button" class="friend-invite-close" :disabled="joinLoading" :aria-label="t('UISwitchClose')" @click="close">
+          <img :src="closeIcon" alt="" />
+        </button>
+        <img class="friend-invite-art" :src="illustration" alt="" />
         <div class="friend-invite-digits" :aria-label="t('UIOfficialB_InviteCodeHint')" aria-live="polite">
           <span v-for="index in FRIEND_INVITE_CODE_LENGTH" :key="index">{{ value[index - 1] || '' }}</span>
         </div>
-        <p>{{ t('UIOfficialB_InviteCodeHint') }}</p>
+        <p class="friend-invite-hint">{{ t('UIOfficialB_InviteCodeHint') }}</p>
       </div>
     </template>
   </NumericKeypad>
@@ -53,61 +56,124 @@ async function submit(): Promise<void> {
 
 <style scoped lang="scss">
 @use '@/styles/mixins' as *;
-.friend-invite-header { color: var(--c-text); }
-.friend-invite-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 0.1rem 0 0.2rem;
-  h2 { margin: 0; font-size: 0.56rem; line-height: 0.8rem; font-weight: 700; }
-  button {
-    display: grid;
-    place-items: center;
-    width: 0.85rem;
-    height: 0.85rem;
-    padding: 0.18rem;
-    border: 0;
-    border-radius: 50%;
-    background: #ffffff29;
-    color: inherit;
-    font-size: 0.53rem;
-  }
-}
-.friend-invite-art {
+.friend-invite-header {
   position: relative;
-  width: 3.893rem;
-  height: 3.569rem;
-  margin: -0.03rem auto 0;
-  img {
-    position: absolute;
-    width: 4.32rem;
-    height: 4rem;
-    top: -0.213rem;
-    left: 50%;
-    transform: translateX(-50%);
-    object-fit: contain;
-  }
-}
-.friend-invite-digits {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.187rem;
-  margin: 0 0.107rem;
-  span {
-    display: grid;
-    place-items: center;
-    height: 1.573rem;
-    border: 1px solid #ffffff70;
-    border-radius: 0.24rem;
-    background: #ffffff16;
-    box-shadow: inset 0 0 0.15rem #ffffff17;
-    font-size: 0.64rem;
-    @include theme-light-own {
-      border-color: #00000040;
-      background: #00000006;
-      box-shadow: inset 0 0 0.15rem #0000000d;
+  height: 7.1467rem;
+  overflow: hidden;
+  color: #fff;
+  @include theme-light-own {
+    color: #16222e;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 4.72rem;
+      background: linear-gradient(180deg, #d2fffe 0%, #ecffff 56%, #fdfffe 86%, #fff 100%);
     }
   }
 }
-.friend-invite-header p { margin: 0.267rem 0 0; text-align: center; font-size: 0.347rem; line-height: 0.427rem; opacity: 0.82; }
+.friend-invite-watermark {
+  position: absolute;
+  left: -0.1067rem;
+  top: -0.32rem;
+  background: linear-gradient(180deg, rgba(79, 220, 195, 0.19) 0%, rgba(79, 220, 195, 0.14) 40%, rgba(79, 220, 195, 0) 92%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-family: 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  font-size: 3.3067rem;
+  font-stretch: condensed;
+  font-weight: 700;
+  line-height: normal;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.friend-invite-title {
+  position: absolute;
+  left: 0.5067rem;
+  top: 0.3733rem;
+  max-width: calc(100% - 2.2rem);
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.56rem;
+  font-weight: 700;
+  line-height: 0.6667rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @include theme-light-own { left: 0.5333rem; top: 0.4rem; }
+}
+.friend-invite-close {
+  position: absolute;
+  right: 0.4533rem;
+  top: 0.3467rem;
+  display: grid;
+  place-items: center;
+  width: 0.8533rem;
+  height: 0.8533rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  img { width: 0.5867rem; height: 0.5867rem; }
+  @include theme-light-own { right: 0.4267rem; top: 0.3733rem; background: #f9f9f9; }
+}
+.friend-invite-art {
+  position: absolute;
+  left: 50%;
+  top: 1.5733rem;
+  width: 2.56rem;
+  height: 2.5333rem;
+  transform: translateX(-50%);
+  object-fit: cover;
+  pointer-events: none;
+  @include theme-light-own { top: 1.952rem; }
+}
+.friend-invite-digits {
+  position: absolute;
+  left: 0.4rem;
+  right: 0.4rem;
+  top: 4.6667rem;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.1867rem;
+  @include theme-light-own { left: 0.4267rem; right: 0.4267rem; top: 4.6933rem; }
+  span {
+    display: grid;
+    place-items: center;
+    height: 1.5733rem;
+    border: 0.75px solid rgba(255, 255, 255, 0.3);
+    border-radius: 0.2667rem;
+    background:
+      linear-gradient(95.02deg, rgba(255, 255, 255, 0.1) 21.106%, rgba(230, 230, 230, 0.1) 71.429%),
+      rgba(255, 255, 255, 0.075);
+    backdrop-filter: blur(0.5px);
+    -webkit-backdrop-filter: blur(0.5px);
+    font-size: 0.64rem;
+    font-weight: 500;
+    @include theme-light-own {
+      border: 1px solid #d9d9d9;
+      background: #fff;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      color: #19232e;
+    }
+  }
+}
+.friend-invite-hint {
+  position: absolute;
+  left: 0.4267rem;
+  right: 0.4267rem;
+  top: 6.5067rem;
+  margin: 0;
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.3467rem;
+  font-weight: 500;
+  line-height: 0.4267rem;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  @include theme-light-own { top: 6.5333rem; color: #7e8280; }
+}
 </style>

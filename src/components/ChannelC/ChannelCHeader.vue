@@ -30,8 +30,7 @@ import supportLight from '@/assets/channelC/support-light.webp'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
-import shop from '@/assets/officialB/shop.svg'
-import officialNews from '@/assets/officialB/news.svg'
+import shopGlass from '@/assets/officialB/shop-glass.webp'
 
 const props = defineProps<{
   official?: boolean
@@ -64,8 +63,8 @@ const actions: Array<QuickAction<ChannelCAction>> = [
 const visibleActions = computed<Array<QuickAction<ChannelCAction | 'news' | 'shop'>>>(() =>
   props.official
     ? [
-        { key: 'news', label: 'UIOfficialB_News', dark: officialNews, light: officialNews },
-        { key: 'shop', label: 'UIHappyShop_ActivityShop', dark: shop, light: shop },
+        { key: 'news', label: 'UIOfficialB_News', dark: noticeDark, light: noticeLight },
+        { key: 'shop', label: 'UIHappyShop_ActivityShop', dark: shopGlass, light: shopGlass },
         { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
       ]
     : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
@@ -294,16 +293,11 @@ function openAccount(path: string) {
   }
 }
 .c-quick-actions--official {
-  width: 4.41rem;
-  gap: 0.36rem;
+  width: 3.795rem;
+  gap: 0.359rem;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   button {
-    color: #fff;
-    font-size: 0.282rem;
     font-weight: 500;
-    @include theme-light-own {
-      color: #000c;
-    }
   }
 }
 .c-quick-actions button > span:last-child {

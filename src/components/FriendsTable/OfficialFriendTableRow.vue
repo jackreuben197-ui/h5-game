@@ -13,6 +13,7 @@ import defaultAvatar from '@/assets/images/default_avatar.png'
 import defaultClubLogo from '@/assets/images/club_default_logo.png'
 import chips from '@/assets/icons/icon_chips.png'
 import blindChips from '@/assets/officialB/friends/current/blind-chips.svg'
+import clockIcon from '@/assets/officialB/friends/entries/row-clock.svg'
 
 const props = defineProps<{ room: RoomRecord; scopeName: string; scopeAvatar: string; now: number; joining: boolean }>()
 defineEmits<{ join: [room: RoomRecord] }>()
@@ -51,11 +52,11 @@ function onAvatarError(event: Event): void {
           <span>{{ blinds }}</span>
         </span>
         <span class="light-table-pill light-table-duration" :title="duration">
-          <AppSvgIcon name="clock" />
+          <img class="light-table-clock" :src="clockIcon" alt="" />
           <span>{{ duration }}</span>
-          <img v-if="showUnionCoin" class="light-table-currency" :src="chips" alt="UC" />
         </span>
         <span class="light-table-seats"><span>{{ seats }}</span></span>
+        <img v-if="showUnionCoin" class="light-table-currency" :src="chips" alt="UC" />
         <AppSvgIcon v-if="media" class="light-table-media" :name="media.icon" :title="t(media.label)" />
       </span>
       <span v-if="participated" class="light-table-participated"><span>{{ participatedLabel }}</span></span>
@@ -111,70 +112,68 @@ function onAvatarError(event: Event): void {
   flex-direction: column;
   align-items: stretch;
   gap: 0;
-  min-height: 2.6933rem;
-  padding: 0.2933rem 0.2667rem;
+  min-height: 2.0451rem;
+  padding: 0.0533rem 0.2667rem 0.0987rem;
   overflow: hidden;
   border-radius: 0.2933rem;
   background: #fff;
-  color: #17191b;
+  color: #17241e;
   font-family: inherit;
-  font-size: 0.3467rem;
+  font-size: 0.3733rem;
   font-weight: 500;
-  line-height: 0.4533rem;
-  .friend-table-name { margin-top: 0.16rem; }
+  line-height: 0.56rem;
+  .friend-table-name { margin-top: 0.0267rem; }
 }
 .light-table-header { display: flex; align-items: center; gap: 0.08rem; min-width: 0; height: 0.5333rem; }
 .light-table-avatar { flex: none; width: 0.5333rem; height: 0.5333rem; border-radius: 50%; object-fit: cover; }
 .light-table-avatar--club { border-radius: 0.1333rem; }
-.light-table-scope { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.light-table-metrics { display: flex; align-items: center; gap: 0.1867rem; min-width: 0; margin-top: 0.1867rem; color: #24282d; }
-.friend-table-row--participated .light-table-metrics { padding-right: 0.64rem; }
+.light-table-scope { flex: 1; min-width: 0; overflow: hidden; color: #43554d; font-size: 0.3467rem; line-height: 0.48rem; text-overflow: ellipsis; white-space: nowrap; }
+.light-table-metrics { display: flex; align-items: center; gap: 0.1867rem; min-width: 0; margin-top: 0.0533rem; color: #191919; }
+.friend-table-row--participated .light-table-metrics { padding-right: 0.96rem; }
 .light-table-pill {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.08rem;
   min-width: 0;
   height: 0.72rem;
   padding: 0 0.1867rem 0 0.16rem;
   border-radius: 0.3733rem;
-  background: #f8f8f8;
+  background: #f7f7f7;
   white-space: nowrap;
   > span { overflow: hidden; text-overflow: ellipsis; }
-  > img, :deep(svg) { flex: none; width: 0.3733rem; height: 0.3733rem; object-fit: contain; color: #555a60; }
 }
-.light-table-blinds { flex: 0 1 auto; min-width: 1.5467rem; }
+.light-table-blinds { flex: none; gap: 0.0533rem; font-size: 0.3733rem; line-height: 0.48rem; }
 .light-table-blind-icon { display: grid; flex: none; place-items: center; width: 0.3733rem; height: 0.3733rem; > img { width: 0.2987rem; height: 0.3089rem; } }
-.light-table-duration { flex: 0 1 auto; .light-table-currency { height: 0.4rem; } }
+.light-table-duration { flex: 0 1 auto; font-size: 0.3467rem; line-height: 0.4533rem; }
+.light-table-clock { flex: none; width: 0.3733rem; height: 0.3733rem; }
 .light-table-seats {
   display: flex;
   flex: none;
   align-items: center;
-  justify-content: center;
-  min-width: 1.12rem;
   height: 0.72rem;
   padding: 0.08rem 0.1067rem;
   border-radius: 0.3733rem;
-  background: #d6ecff;
-  color: #202624;
-  > span { min-width: 0.9067rem; padding: 0.0533rem 0.1067rem; border-radius: 0.2933rem; background: #fff; text-align: center; white-space: nowrap; }
+  background: #dcfcf1;
+  color: #191919;
+  > span { min-width: 0.9067rem; padding: 0 0.1067rem; border-radius: 0.2933rem; background: #fff; font-size: 0.3733rem; line-height: 0.56rem; text-align: center; white-space: nowrap; }
 }
-.light-table-media { flex: none; width: 0.3947rem; height: 0.3947rem; color: #555a60; }
+.light-table-currency { flex: none; width: 0.5261rem; height: 0.5843rem; margin-left: -0.0267rem; object-fit: contain; }
+.light-table-media { flex: none; width: 0.56rem; height: 0.56rem; margin-left: -0.08rem; color: #4c5159; }
 .light-table-participated {
   position: absolute;
   right: 0;
   bottom: 0;
   width: 1.2533rem;
   height: 1.2533rem;
-  background: #edf6ff;
+  background: #ebfbf6;
   clip-path: polygon(100% 0, 100% 100%, 0 100%);
   pointer-events: none;
   > span {
     position: absolute;
-    right: 0.0267rem;
-    bottom: 0.2667rem;
-    transform: rotate(-45deg);
-    color: #1762af;
+    right: 0.3707rem;
+    bottom: 0.4933rem;
+    transform: translate(50%, 50%) rotate(-45deg);
+    color: #41af97;
     font-size: 0.2933rem;
     line-height: 0.4rem;
     white-space: nowrap;

@@ -60,17 +60,17 @@ const label = computed(() => props.gameType === 6 ? t('Mahjong_Name') : t({ nlh:
   min-width: 0.9333rem;
   height: 0.5067rem;
   padding-inline: 0.1867rem;
-  border: 1px solid #bcdfff;
+  border: 1px solid #d2e9e2;
   border-radius: 0.2667rem;
-  background: #fff;
+  background: #f9fefc;
   .type-card-title {
     position: static;
     transform: none;
     padding: 0;
     background: transparent;
-    color: #1762af;
+    color: #39ae96;
     font-family: inherit;
-    font-size: 0.2667rem;
+    font-size: 0.272rem;
     font-weight: 500;
     line-height: 0.3733rem;
     text-shadow: none;

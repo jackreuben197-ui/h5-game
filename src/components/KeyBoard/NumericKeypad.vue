@@ -3,6 +3,9 @@ import { computed, nextTick, ref, watch } from 'vue'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
 import { t } from '@/i18n'
 import backspaceIcon from '@/assets/icons/backspace_figma.svg'
+import inviteBackspaceDark from '@/assets/officialB/friends/entries/backspace-dark.svg'
+import inviteBackspaceLight from '@/assets/officialB/friends/entries/backspace-light.svg'
+import { useTheme } from '@/composables/useTheme'
 
 interface Props {
   open?: boolean
@@ -49,6 +52,8 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const confirmLabel = computed(() => props.confirmText || t('Wallet_Confirm'))
+const { isLight } = useTheme()
+const keypadBackspaceIcon = computed(() => props.variant === 'friend-invite' ? (isLight.value ? inviteBackspaceLight : inviteBackspaceDark) : backspaceIcon)
 
 const emit = defineEmits<{
   close: []
@@ -282,7 +287,7 @@ function onKeydown(event: KeyboardEvent): void {
               @click="backspace"
               @dblclick.prevent
             >
-              <img class="kp__icon" :src="backspaceIcon" alt="" aria-hidden="true" />
+              <img class="kp__icon" :src="keypadBackspaceIcon" alt="" aria-hidden="true" />
             </button>
           </div>
 
@@ -828,31 +833,146 @@ function onKeydown(event: KeyboardEvent): void {
 .kp--friend-invite {
   outline: none;
   .kp__dim {
-    background: rgba(12, 12, 12, 0.32);
-    @include theme-light-own { background: rgba(12, 12, 12, 0.12); }
+    background: rgba(12, 12, 12, 0.6);
+    @include theme-light-own { background: rgba(0, 0, 0, 0.81); }
   }
   .kp__sheet {
     box-sizing: border-box;
     max-height: calc(100dvh - var(--app-content-safe-area-top, env(safe-area-inset-top)));
+    overflow-x: hidden;
     overflow-y: auto;
-    padding-bottom: calc(env(safe-area-inset-bottom) + 0.55rem);
-    border-radius: 0.64rem 0.64rem 0 0;
-    background: rgba(20, 20, 26, 0.28);
-    backdrop-filter: blur(64px) saturate(150%);
-    -webkit-backdrop-filter: blur(64px) saturate(150%);
-    box-shadow: inset 0 1px 1px #ffffff61, 0 -0.16rem 0.64rem #00000026;
-    @include theme-light-own { background: rgba(255, 255, 255, 0.36); }
+    gap: 0;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.34);
+    border-bottom: 0;
+    border-radius: 0.8446rem 0.8446rem 0 0;
+    background:
+      linear-gradient(94.56deg, rgba(255, 255, 255, 0.1) 21.106%, rgba(230, 230, 230, 0.1) 71.429%),
+      rgba(6, 9, 11, 0.49);
+    backdrop-filter: blur(6.5px);
+    -webkit-backdrop-filter: blur(6.5px);
+    box-shadow: none;
+    @include theme-light-own {
+      border: 0;
+      background: #fff;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
   }
-  .kp__sheet::before {
-    background: linear-gradient(135deg, #ffffff1f, #ffffff05 55%, #ffffff12);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  .kp__sheet::before { display: none; }
+  .kp__grid {
+    gap: 0.16rem;
+    margin-top: 0.1333rem;
+    padding: 0 0.3467rem 0 0.2933rem;
+    @include theme-light-own {
+      margin-top: 0;
+      padding: 0.16rem 0.32rem 0;
+      background: #d7d7df;
+    }
+  }
+  .kp__key,
+  .kp__key--accent {
+    height: 1.3067rem;
+    padding: 0;
+    border: 0.75px solid rgba(255, 255, 255, 0.22);
+    border-radius: 0.2667rem;
+    background:
+      linear-gradient(105.54deg, rgba(255, 255, 255, 0.1) 21.106%, rgba(230, 230, 230, 0.1) 71.429%),
+      rgba(255, 255, 255, 0.16);
     mix-blend-mode: normal;
+    backdrop-filter: blur(0.5px);
+    -webkit-backdrop-filter: blur(0.5px);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.5867rem;
+    font-weight: 500;
+    line-height: 1;
+    @include theme-light-own {
+      border: 0;
+      background: #fff;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      color: #19232e;
+    }
+  }
+  .kp__key::before { display: none; }
+  .kp__key--accent {
+    background:
+      linear-gradient(105.54deg, rgba(255, 255, 255, 0.1) 21.106%, rgba(230, 230, 230, 0.1) 71.429%),
+      rgba(99, 20, 18, 0.47);
+    @include theme-light-own { background: #fff; }
+  }
+  .kp__key:active {
+    opacity: 0.7;
+    @include theme-light-own {
+      border: 0;
+      background: #fff;
+      color: #19232e;
+    }
+  }
+  .kp__icon {
+    width: 0.7573rem;
+    height: 0.5493rem;
+  }
+  .kp__actions {
+    gap: 0.2933rem;
+    margin-top: 0;
+    padding: 0.32rem 0.3467rem calc(env(safe-area-inset-bottom) + 0.64rem) 0.2933rem;
+    @include theme-light-own {
+      padding: 0.32rem 0.32rem calc(env(safe-area-inset-bottom) + 0.6133rem);
+      background: #d7d7df;
+    }
+  }
+  .kp__cancel,
+  .kp__confirm {
+    flex: 1 1 0 !important;
+    height: 1.1733rem !important;
+    border-radius: 0.5867rem !important;
+    font-family: inherit;
+    font-size: 0.4267rem;
+    font-weight: 500;
+  }
+  .kp__cancel {
+    border: 0.75px solid rgba(255, 255, 255, 0.22);
+    background: rgba(20, 20, 26, 0.58);
+    backdrop-filter: blur(0.5px);
+    -webkit-backdrop-filter: blur(0.5px);
+    color: #fff;
+    @include theme-light-own {
+      display: block;
+      border: 1px solid #b0c2d4;
+      background: #f5f8fc;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      color: #344f6b;
+    }
+  }
+  .kp__confirm {
+    border: 0.75px solid rgba(255, 255, 255, 0.22) !important;
+    background: rgba(17, 112, 87, 0.78) !important;
+    backdrop-filter: blur(0.5px) !important;
+    -webkit-backdrop-filter: blur(0.5px) !important;
+    color: #fff !important;
+    font-size: 0.4267rem !important;
+    font-weight: 500 !important;
+    @include theme-light-own {
+      flex: 1 1 0 !important;
+      border: 0 !important;
+      background: #05c297 !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+    &:disabled { opacity: 0.5; }
+  }
+  .kp__confirm :deep(.primary-btn__text) {
+    color: #fff !important;
+    font-family: inherit !important;
+    font-size: 0.4267rem !important;
+    font-weight: 500 !important;
   }
 }
 
-.kp--club-search,
-.kp--friend-invite {
+.kp--club-search {
   @include theme-dark {
     .kp__dim {
       background: rgba(12, 12, 12, 0.6);

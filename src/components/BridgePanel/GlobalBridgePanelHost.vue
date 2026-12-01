@@ -77,7 +77,11 @@ function onDialogClose(): void {
   <GameDialog
     :class="[
       panelDialogClass,
-      { 'game-panel-dialog': !showH5Bg, 'notification-dialog': !noNotificationDialog },
+      {
+        'game-panel-dialog': !showH5Bg,
+        'game-dialog--table-glass': !showH5Bg && renderedPanel?.panelType === 'safetyGuard',
+        'notification-dialog': !noNotificationDialog,
+      },
     ]"
     :show="visible && !isMttRecord"
     :title="title"

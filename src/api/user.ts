@@ -286,8 +286,8 @@ export async function getUserInfoApi(): Promise<UserInfoData> {
 }
 
 // 俱乐部信息：供 H5/CC 对齐用户俱乐部状态。
-export async function getUserClubApi(): Promise<ApiResponse<unknown>> {
-  const requestToken = useGameStore(pinia).sessionToken.trim()
+export async function getUserClubApi(authToken?: string): Promise<ApiResponse<unknown>> {
+  const requestToken = authToken || useGameStore(pinia).sessionToken.trim()
   const res = await http.post<ApiResponse<unknown>>(
     '/org/club/user_club',
     {},

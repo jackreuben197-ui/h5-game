@@ -1092,7 +1092,7 @@ export interface TribeRewardProgress {
 }
 export interface TribeHandReward extends TribeRewardBundle, TribeRewardProgress {
   sb: number
-  hand_count: number
+  hand_count: number // 每日目标手数；当前进度与完成、到账状态均为结算日 UTC+0 当日数据
 }
 export interface TribeInviteReward extends TribeRewardBundle, TribeRewardProgress {
   invite_count: number

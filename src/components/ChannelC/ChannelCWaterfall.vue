@@ -12,6 +12,7 @@ const props = defineProps<{
   now: number
   label: string
   desktopIconUrl?: string
+  official?: boolean
   joiningId?: string | null
 }>()
 defineEmits<{
@@ -48,7 +49,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateColumnCount)
 })
 
-const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.value))
+const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.value, props.official))
 </script>
 
 <template>
@@ -65,6 +66,7 @@ const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.va
           :room="card.room"
           :now="now"
           :desktop-icon-url="desktopIconUrl"
+          :official="official"
           :joining="joiningId === String(card.room.rid)"
           @join="$emit('join', $event)"
         />

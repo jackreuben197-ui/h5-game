@@ -62,6 +62,7 @@ import { ensureWsProxyConnected } from '@/bridge/ws'
 import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { isH5OnlyDevMode } from '@/utils/h5OnlyDev'
 import ChannelCHome from '@/components/ChannelC/ChannelCHome.vue'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 import imgPa from '@/assets/images/minigame-newui/pa.svg'
 import imgMahjong from '@/assets/images/minigame-newui/ma.svg'
@@ -126,6 +127,7 @@ const { isChannelPackage, isVersionB, isVersionC } = useChannelBottomMenu()
 const isOfficialNewHome = computed(
   () => !isChannelPackage.value && appConfigStore.h5HomeVersion === 1,
 )
+const { isOfficialVersionB } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
 const noticeItemRef = ref<HTMLElement | null>(null)
@@ -1075,7 +1077,8 @@ onBeforeUnmount(() => {
 
 <template>
   <ChannelCHome
-    v-if="isHomeLayoutReady && isVersionC"
+    v-if="isHomeLayoutReady && (isVersionC || isOfficialVersionB)"
+    :official="isOfficialVersionB"
     :ready="homeContentReady"
     :club-management="canManageChannelClub"
   />

@@ -5,7 +5,7 @@ export interface RewardReceipt {
   rewardGold: number
   rewards: RechargeRewardItem[]
   source: 'recharge' | 'activity'
-  /** 155 活动奖励类型：1 对局，2 邀新；133 充值通知不带此字段。 */
+  /** 155 活动奖励类型：1 每日对局，2 邀新；133 充值通知不带此字段。 */
   rewardKind?: number
 }
 export interface TribeActivityRewardNotification extends RewardReceipt {
@@ -22,7 +22,7 @@ export interface RewardReceiptQueue {
 
 export function rewardReceiptSourceKey(receipt: RewardReceipt): string {
   if (receipt.source === 'recharge') return 'UIRechargeReward_RechargeSource'
-  if (receipt.rewardKind === 1) return 'UIChannelC_GameReward'
+  if (receipt.rewardKind === 1) return 'UIChannelC_DailyGameReward'
   if (receipt.rewardKind === 2) return 'UIChannelC_InviteTitle'
   return 'UIRechargeReward_ReceivedTitle'
 }

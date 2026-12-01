@@ -47,7 +47,7 @@ export const MOCK_RECHARGE_REWARD_CONFIGS: MockRechargeRewardConfig[] = [
       },
       {
         id: 'first_recharge-1792049373507',
-        min_amount: 1000000,
+        min_amount: 1000001,
         max_amount: 10000000,
         rewards: [
           {
@@ -78,7 +78,7 @@ export const MOCK_RECHARGE_REWARD_CONFIGS: MockRechargeRewardConfig[] = [
       },
       {
         id: 'daily_recharge-1792049373509',
-        min_amount: 1000000,
+        min_amount: 1000001,
         max_amount: 2000000,
         rewards: [
           {
@@ -100,7 +100,7 @@ export function createMockRechargeRewardNotification(): RechargeRewardNotificati
     const tier = config.tiers.find(
       (item) =>
         MOCK_RECHARGE_AMOUNT >= item.min_amount &&
-        MOCK_RECHARGE_AMOUNT < item.max_amount,
+        MOCK_RECHARGE_AMOUNT <= item.max_amount,
     )
     return tier?.rewards ?? []
   })

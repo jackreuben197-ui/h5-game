@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
 import { t } from '@/i18n'
 import backspaceIcon from '@/assets/icons/backspace_figma.svg'
@@ -21,6 +21,9 @@ interface Props {
   showCancel?: boolean
   showActions?: boolean
   allowPageInteraction?: boolean
+  variant?: 'default' | 'club-search' | 'friend-invite'
+  busy?: boolean
+  confirmDisabled?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -40,6 +43,9 @@ const props = withDefaults(defineProps<Props>(), {
   showCancel: true,
   showActions: true,
   allowPageInteraction: false,
+  variant: 'default',
+  busy: false,
+  confirmDisabled: false,
 })
 
 const confirmLabel = computed(() => props.confirmText || t('Wallet_Confirm'))
@@ -58,6 +64,7 @@ const emit = defineEmits<{
 }>()
 
 const value = ref('')
+const root = ref<HTMLElement | null>(null)
 const digits: readonly string[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 const getMaxLength = (): number => {
   if (props.maxLength) return props.maxLength
@@ -99,11 +106,13 @@ watch(
           .replace(/\D/g, '')
           .slice(0, getMaxLength())
       }
+      if (props.variant === 'friend-invite') void nextTick(() => root.value?.focus())
     }
   },
 )
 
 function press(k: string): void {
+  if (props.busy) return
   if (props.allowDecimal) {
     // Decimal mode
     if (k === '.') {
@@ -148,27 +157,43 @@ function press(k: string): void {
 }
 
 function clearAll(): void {
+  if (props.busy) return
   const changed = value.value.length > 0
   value.value = ''
   emitKeyPress('C', 'clear', changed)
 }
 
 function backspace(): void {
+  if (props.busy) return
   const changed = value.value.length > 0
   value.value = value.value.slice(0, -1)
   emitKeyPress('Backspace', 'backspace', changed)
 }
 
 function cancel(): void {
+  if (props.busy) return
   emit('close')
 }
 
 function confirm(): void {
+  if (props.busy || props.confirmDisabled) return
   const n = Number(value.value)
   if (!value.value || n < props.min) return
   // Cap at max for decimal mode (percentage)
   const cappedValue = n > props.max ? props.max : n
   emit('submit', cappedValue)
+}
+
+function onKeydown(event: KeyboardEvent): void {
+  if (props.variant !== 'friend-invite' || event.metaKey || event.ctrlKey || event.altKey) return
+  if (event.key === 'Enter' && (event.target as HTMLElement).closest('button')) return
+  if (/^\d$/.test(event.key)) press(event.key)
+  else if (event.key === 'Backspace' || event.key === 'Delete') backspace()
+  else if (event.key.toLowerCase() === 'c') clearAll()
+  else if (event.key === 'Escape') cancel()
+  else if (event.key === 'Enter') confirm()
+  else return
+  event.preventDefault()
 }
 </script>
 
@@ -177,15 +202,23 @@ function confirm(): void {
     <Transition name="keypad">
       <div
         v-if="open"
+        ref="root"
+        tabindex="-1"
+        :role="variant === 'friend-invite' ? 'dialog' : undefined"
+        :aria-modal="variant === 'friend-invite' ? true : undefined"
+        :aria-label="title || undefined"
         :class="[
           'kp',
           {
             'kp--plain': !showMask,
             'kp--passthrough': allowPageInteraction,
+            'kp--club-search': variant === 'club-search',
+            'kp--friend-invite': variant === 'friend-invite',
           },
         ]"
         @click.self="cancel"
         @dblclick.prevent
+        @keydown="onKeydown"
       >
         <div v-if="showMask" class="kp__dim" @click="cancel"></div>
         <div
@@ -198,6 +231,7 @@ function confirm(): void {
           ]"
           @dblclick.prevent
         >
+          <slot name="header" :value="value" :close="cancel"></slot>
           <div v-if="showInputArea" class="kp__header">
             <span class="kp__title">{{ title || t('Wallet_CustomAmount') }}</span>
             <div class="kp__input">
@@ -216,6 +250,7 @@ function confirm(): void {
               :key="n"
               type="button"
               class="kp__key"
+              :disabled="busy"
               @click="press(n)"
               @dblclick.prevent
             >
@@ -224,6 +259,7 @@ function confirm(): void {
             <button
               type="button"
               class="kp__key kp__key--accent"
+              :disabled="busy"
               @click="props.allowDecimal ? press('.') : clearAll()"
               @dblclick.prevent
             >
@@ -232,6 +268,7 @@ function confirm(): void {
             <button
               type="button"
               class="kp__key"
+              :disabled="busy"
               @click="press('0')"
               @dblclick.prevent
             >
@@ -240,6 +277,8 @@ function confirm(): void {
             <button
               type="button"
               class="kp__key kp__key--accent"
+              :disabled="busy"
+              :aria-label="t('UIClub_DeleteSomeone')"
               @click="backspace"
               @dblclick.prevent
             >
@@ -252,12 +291,20 @@ function confirm(): void {
               v-if="showCancel"
               type="button"
               class="kp__cancel"
+              :disabled="busy"
               @click="cancel"
               @dblclick.prevent
             >
               {{ t('Wallet_Cancel') }}
             </button>
-            <PrimaryButton :text="confirmLabel" :shadow="false" class="kp__confirm" @click="confirm" />
+            <PrimaryButton
+              :text="confirmLabel"
+              :shadow="false"
+              class="kp__confirm"
+              :disabled="busy || confirmDisabled"
+              :loading="busy"
+              @click="confirm"
+            />
           </div>
         </div>
       </div>
@@ -289,7 +336,7 @@ function confirm(): void {
   background-image: none !important;
   background-color: transparent;
 
-  @include theme-light {
+  @include theme-light-own {
     background-color: transparent;
   }
 }
@@ -333,7 +380,7 @@ function confirm(): void {
   overflow: hidden;
   touch-action: manipulation;
 
-  @include theme-light {
+  @include theme-light-own {
     background-color: rgba(255, 255, 255, 0.2);
     border-color: rgba(255, 255, 255, 0.4);
     box-shadow: none;
@@ -396,7 +443,7 @@ function confirm(): void {
   align-items: center;
   justify-content: center;
 
-  @include theme-light {
+  @include theme-light-own {
     background: rgba(134, 134, 134, 0.12);
   }
 }
@@ -477,7 +524,7 @@ function confirm(): void {
   -webkit-user-select: none;
   user-select: none;
 
-  @include theme-light {
+  @include theme-light-own {
     background-color: rgba(0, 0, 0, 0.19);
     background-image: none;
     border: 0.71px solid rgba(255, 255, 255, 0.5);
@@ -526,7 +573,7 @@ function confirm(): void {
   -webkit-user-select: none;
   user-select: none;
 
-  @include theme-light {
+  @include theme-light-own {
     background: rgba(134, 134, 134, 0.16);
     color: var(--c-text);
   }
@@ -776,6 +823,56 @@ function confirm(): void {
   .kp--passthrough .kp__icon {
     width: 34px;
     height: 22px;
+  }
+}
+.kp--friend-invite {
+  outline: none;
+  .kp__dim {
+    background: rgba(12, 12, 12, 0.32);
+    @include theme-light-own { background: rgba(12, 12, 12, 0.12); }
+  }
+  .kp__sheet {
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--app-content-safe-area-top, env(safe-area-inset-top)));
+    overflow-y: auto;
+    padding-bottom: calc(env(safe-area-inset-bottom) + 0.55rem);
+    border-radius: 0.64rem 0.64rem 0 0;
+    background: rgba(20, 20, 26, 0.28);
+    backdrop-filter: blur(64px) saturate(150%);
+    -webkit-backdrop-filter: blur(64px) saturate(150%);
+    box-shadow: inset 0 1px 1px #ffffff61, 0 -0.16rem 0.64rem #00000026;
+    @include theme-light-own { background: rgba(255, 255, 255, 0.36); }
+  }
+  .kp__sheet::before {
+    background: linear-gradient(135deg, #ffffff1f, #ffffff05 55%, #ffffff12);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    mix-blend-mode: normal;
+  }
+}
+
+.kp--club-search,
+.kp--friend-invite {
+  @include theme-dark {
+    .kp__dim {
+      background: rgba(12, 12, 12, 0.6);
+    }
+
+    .kp__sheet {
+      // 设计稿：深灰底色 49% + 渐变高光 10%，避免再叠加黑色混合层。
+      background: rgba(6, 9, 11, 0.49);
+      backdrop-filter: blur(13px);
+      -webkit-backdrop-filter: blur(13px);
+      border-color: rgba(255, 255, 255, 0.34);
+      box-shadow: inset 0 1px 1px #ffffff61, 0 -0.16rem 0.64rem #00000026;
+    }
+
+    .kp__sheet::before {
+      background: linear-gradient(135deg, #ffffff1a, #e6e6e61a);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      mix-blend-mode: normal;
+    }
   }
 }
 </style>

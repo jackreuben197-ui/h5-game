@@ -253,7 +253,7 @@ async function copyUrl(url: string): Promise<void> {
     showSuccessToast(t('UIDev_DoneCopy'))
     props.emitPanelEvent('copyUrl', url)
   } catch {
-    showFailToast(t('UIReplicationFailed') + "，" + t('UIClub_Copy2'))
+    showFailToast(t('UIReplicationFailed') + '，' + t('UIClub_Copy2'))
   }
 }
 
@@ -268,7 +268,7 @@ async function copyAllUrls(): Promise<void> {
     showSuccessToast(t('UIBridgePanel_DoneCopy'))
     props.emitPanelEvent('copyAllUrls', links)
   } catch {
-    showFailToast(t('UIReplicationFailed') + "，" + t('UIClub_Copy2'))
+    showFailToast(t('UIReplicationFailed') + '，' + t('UIClub_Copy2'))
   }
 }
 
@@ -661,6 +661,7 @@ async function onSecondaryAction(): Promise<void> {
 .notification-panel__actions {
   display: flex;
   gap: 0.2rem;
+  justify-content: center;
 }
 
 .notification-panel__btn {

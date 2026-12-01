@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { postOrgClubGetApi, postOrgClubJoinApi, postOrgClubSearchByIdApi } from '@/api/org'
 import imgSearchDark from '@/assets/icons/club_search.svg'
 import imgSearchLight from '@/assets/icons/club_search_light.svg'
@@ -46,6 +46,8 @@ import { isChannelPackageHost, isPrivateDomainMode } from '@/utils/channelPackag
 import { readClubListCache, writeClubListCache } from '@/utils/userClubListCache'
 import { getLocale, t, tJoin } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
+import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 type QuickActionKind = 'create-club' | 'club-panel' | 'create-union' | 'club-career'
 
@@ -85,6 +87,8 @@ const iconClubCareer = computed(() =>
 )
 
 const router = useRouter()
+const route = useRoute()
+const { isOfficialVersionB } = useOfficialWebsite()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
 const roomListStore = useRoomListStore()
@@ -267,6 +271,7 @@ function onSearchKeypadClose(): void {
 
 function onSearchKeypadSubmit(): void {
   searchKeypadOpen.value = false
+  if (isOfficialVersionB.value) void onSearchClub()
 }
 
 function onSearchKeypadKeyPress(payload: {
@@ -432,6 +437,7 @@ async function onJoinClub(): Promise<void> {
 }
 
 onMounted(() => {
+  if (route.query.join === '1') openSearchKeypad()
   if (gameStore.isRealUser) {
     void loadMyClubList(true)
   }
@@ -451,6 +457,11 @@ watch(
 
 <template>
   <div class="page-shell club-index">
+    <HeaderBack
+      v-if="isOfficialVersionB"
+      :title="t('UIClub_Info')"
+      @back="router.push('/official/friends')"
+    />
     <section v-if="!isChannelPackage" class="search-row">
       <div class="search-shell" :aria-label="t('UIClub_ClubSearch')">
         <label class="search-trigger" for="club-search-input">
@@ -629,6 +640,7 @@ watch(
 
     <NumericKeypad
       :open="searchKeypadOpen"
+      variant="club-search"
       :min="0"
       :max="999999"
       :max-length="6"

@@ -1,4 +1,6 @@
 import { defineStore } from 'pinia'
+import { normalizeOfficialLink, readOfficialChannel } from '@/features/officialLink/config'
+import { getEntryLocation } from '@/utils/entryLocation'
 import type { PrivateUcFeeType } from '@bridge-protocol'
 import { postBeforeLoginConfigApi, postGlobalConfigApi } from '@/api/config'
 import type {
@@ -7,6 +9,7 @@ import type {
   DiamondConfigMap,
   DiamondSetting,
   GlobalConfigData,
+  OfficialLinkConfig,
   MttRecordFeeConfig,
 } from '@/api/models/config'
 import StorageKey from '@/constants/storageKey'
@@ -34,6 +37,8 @@ import {
 } from '@/utils/safariWebApp'
 
 interface AppConfigState {
+  officialLink: OfficialLinkConfig
+  officialLinkReady: boolean
   globalConfig: GlobalConfigData | null
   platformDomainsReady: boolean
   diamondConfig: DiamondConfigMap | null
@@ -127,6 +132,8 @@ function buildDiamondConfigMap(raw: DiamondConfigData): DiamondConfigMap {
 
 export const useAppConfigStore = defineStore('h5-appConfig-store', {
   state: (): AppConfigState => ({
+    officialLink: normalizeOfficialLink(null),
+    officialLinkReady: !readOfficialChannel(getEntryLocation().href),
     globalConfig: null,
     platformDomainsReady: false,
     diamondConfig: null,
@@ -187,7 +194,7 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
     // 游客（无 token）场景经免鉴权聚合接口补拉全局配置；登录用户走 postAuthSync 的 /config/global/config。
     // 对齐 pokerqueen HotUpdateConfigCache：请求体为 { global_config_req: { last_update_time } }。
     async ensureGuestGlobalConfig(forceRefresh = false): Promise<void> {
-      if (this.globalConfig && !forceRefresh) {
+      if (this.globalConfig && this.officialLinkReady && !forceRefresh) {
         return
       }
       if (!guestGlobalConfigPromise) {
@@ -199,6 +206,9 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
             if (Number(response.code) !== 0 || !response.data) {
               return
             }
+            const inner = response.data.data as Record<string, unknown> | undefined
+            this.officialLink = normalizeOfficialLink(response.data.official_link ?? inner?.official_link)
+            this.officialLinkReady = true
             const config = extractGuestGlobalConfig(response.data)
             // 普通补拉只填空；首屏后台刷新允许替换本地缓存，但不能覆盖期间
             // 由真实登录 postAuthSync 写入的另一份新配置。域名尚未就绪时，
@@ -252,10 +262,10 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
     },
     async ensurePlatformDomainsReady(): Promise<boolean> {
       // 本次会话以服务端列表为准，避免旧缓存误判新加入的平台域名。
-      if (!this.platformDomainsReady) {
+      if (!this.platformDomainsReady || !this.officialLinkReady) {
         await this.ensureGuestGlobalConfig(true)
       }
-      return this.platformDomainsReady
+      return this.platformDomainsReady && this.officialLinkReady
     },
     // 登录态下每个 token 会话至少确认一次服务端最新配置；并发调用共享同一请求。
     async ensureFreshGlobalConfig(sessionKey: string): Promise<boolean> {

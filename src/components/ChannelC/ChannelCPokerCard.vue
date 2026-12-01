@@ -20,7 +20,13 @@ import micIcon from '@/assets/channelC/table-mic.svg'
 import videoIcon from '@/assets/channelC/table-video.svg'
 import { t } from '@/i18n'
 
-const props = defineProps<{ room: RoomRecord; now: number; desktopIconUrl?: string; joining?: boolean }>()
+const props = defineProps<{
+  room: RoomRecord
+  now: number
+  desktopIconUrl?: string
+  joining?: boolean
+  official?: boolean
+}>()
 defineEmits<{ join: [room: RoomRecord] }>()
 const platformIconUrl = resolveSafariWebAppConfig(null).iconUrl
 const desktopIcon = computed(

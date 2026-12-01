@@ -10,6 +10,7 @@ import {
 import StorageKey from '@/constants/storageKey'
 import { setLocale, type LocaleCode } from '@/i18n'
 import LoginSession from '@/session/loginSession'
+import { ensureTemporaryInvitedClubMembership } from '@/session/temporaryClubInvitation'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { useGameStore } from '@/stores/game'
 import { pinia } from '@/stores/pinia'
@@ -54,6 +55,15 @@ function combinePostAuthSync(
   )
 }
 
+async function syncInvitedClub(token: string): Promise<void> {
+  try {
+    await ensureTemporaryInvitedClubMembership(token)
+  } catch (error) {
+    // 入会申请失败不撤销已完成的身份认证；后续同步允许重试。
+    console.warn('[post-auth-sync] submit invited club application failed:', error)
+  }
+}
+
 // 登录成功 / 启动时持有有效 token 都走这里：把首页无关的拉取/同步集中起来，避免必须切到首页才触发。
 export function syncPostAuthData(confirmedUserInfo?: UserInfoData): Promise<PostAuthSyncResult> {
   const gameStore = useGameStore(pinia)
@@ -87,7 +97,10 @@ export function syncPostAuthData(confirmedUserInfo?: UserInfoData): Promise<Post
   if (!gameStore.shouldSyncIdentity(token)) {
     return combinePostAuthSync(
       wsReady,
-      Promise.resolve({ userInfoSynced: true, userClubSynced: true }),
+      syncInvitedClub(token).then(() => ({
+        userInfoSynced: gameStore.sessionToken.trim() === token,
+        userClubSynced: gameStore.sessionToken.trim() === token,
+      })),
     )
   }
 
@@ -183,7 +196,11 @@ async function runPostAuthSync(
     })
 
   const userClubSync = getUserClubApi()
-    .then(() => gameStore.sessionToken.trim() === token)
+    .then(async () => {
+      if (gameStore.sessionToken.trim() !== token) return false
+      await syncInvitedClub(token)
+      return gameStore.sessionToken.trim() === token
+    })
     .catch((error) => {
       console.warn('[post-auth-sync] sync user club failed:', error)
       return false

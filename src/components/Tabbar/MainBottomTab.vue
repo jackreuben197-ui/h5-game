@@ -12,6 +12,7 @@ import { useRoomListStore } from '@/stores/roomList'
 import { useGameStore } from '@/stores/game'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { waitForH5FirstPaint } from '@/utils/firstPaint'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 type TabIconKey =
   | 'home'
@@ -40,11 +41,25 @@ function toSafeInt(value: unknown): number {
 const { isChannelPackage, channelClub, isVersionB, isVersionC, hasPoker, hasMtt } =
   useChannelBottomMenu()
 const appConfigStore = useAppConfigStore()
+const { isOfficialVersionB } = useOfficialWebsite()
 
 // 官方 H5 A 版本：首页、俱乐部、朋友桌、消息、我的。
 // 官方 H5 B 版本：俱乐部、朋友桌、主页、消息、我的。
 // 渠道包继续沿用版本 A/B 的动态玩法菜单，不读取官方 h5_home_version。
 const candidateTabs = computed<TabItem[]>(() => {
+  if (isOfficialVersionB.value) {
+    return [
+      { key: 'home', label: t('UILobby_Menu_menu_btn_lobby'), path: '/home', icon: 'home' },
+      {
+        key: 'friendsTable',
+        label: t('UILanding_Table2'),
+        path: '/official/friends',
+        icon: 'friendsTable',
+      },
+      { key: 'message', label: t('UIMine_MsgSystemContent'), path: '/message', icon: 'message' },
+      { key: 'mine', label: t('UIMine_title'), path: '/mine', icon: 'mine' },
+    ]
+  }
   const middleTab: TabItem = isChannelPackage.value
     ? {
         key: 'wallet',
@@ -193,6 +208,7 @@ const hasCasinoData = computed(() => channelClubId.value > 0 && casinoStore.game
 
 // 当前激活项索引：用于驱动顶部凸起在当前 tab 数量间平滑移动。
 const activeTabKey = computed<MainTabKey>(() => {
+  if (isOfficialVersionB.value && route.meta.tabKey === 'club') return 'friendsTable'
   if (isVersionC.value && route.name === 'lobby') {
     return 'home'
   }
@@ -776,7 +792,6 @@ onBeforeUnmount(() => {
   -webkit-mask: url('@/assets/icons/game_zone_minigame_mini.svg') center / contain no-repeat;
   mask: url('@/assets/icons/game_zone_minigame_mini.svg') center / contain no-repeat;
 }
-
 .tab-label {
   width: 100%;
   height: 0.62rem;

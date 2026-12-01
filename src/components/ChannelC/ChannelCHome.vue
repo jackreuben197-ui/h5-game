@@ -13,6 +13,10 @@ import {
 import type { ExtendGameRecord } from '@/api/casino'
 import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
+import { useRoute, useRouter } from 'vue-router'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
+import type { ChannelCAction } from '@/features/channelC/rewards'
 import { useChannelCFeed } from '@/composables/useChannelCFeed'
 import { useChannelCFilters } from '@/composables/useChannelCFilters'
 import { useChannelCDataReady } from '@/composables/useChannelCDataReady'
@@ -41,26 +45,57 @@ const props = withDefaults(
     section?: ChannelCSection
     ready?: boolean
     clubManagement?: boolean
+    official?: boolean
   }>(),
   {
     section: 'home',
     ready: undefined,
     clubManagement: false,
+    official: false,
   },
 )
+const route = useRoute()
+const router = useRouter()
+const { officialLink } = useOfficialWebsite()
+const section = computed<ChannelCSection>(() =>
+  props.official
+    ? route.query.section === 'poker'
+      ? 'poker'
+      : route.query.section === 'mtt'
+        ? 'mtt'
+        : 'home'
+    : props.section,
+)
+const officialTabs = computed(() => [
+  { name: 'home', title: t('UIOfficialB_Popular') },
+  { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
+  { name: 'mtt', title: t('UITabbarMatch') },
+])
+function changeSection(value: string) {
+  void router.replace({ query: { ...route.query, section: value === 'home' ? undefined : value } })
+}
+function handleAction(action: ChannelCAction | 'news' | 'shop') {
+  if (props.official) {
+    if (action === 'news') void router.push('/official/news')
+    else if (action === 'shop') void router.push({ name: 'mine-shop' })
+    else if (action === 'support') openGlobalCustomerServiceChat({ imServiceType: 2 })
+    return
+  }
+  if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
+}
 const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, popularGames } =
   useChannelCFeed()
 useChannelCVersionRouting()
 const ready = useChannelCDataReady(toRef(props, 'ready'))
 const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)
-useLiveWinsPolling(computed(() => props.section === 'home'))
+useLiveWinsPolling(computed(() => section.value === 'home' && !props.official))
 const { play } = useCasinoGameLaunch()
 const { banners, isBannerLoaded, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages('c')
 const roomStore = useRoomListStore()
 const casinoStore = useCasinoStore()
 const root = ref<HTMLElement | null>(null)
 const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
-const persistFilters = computed(() => props.section !== 'home')
+const persistFilters = computed(() => section.value !== 'home' && !props.official)
 const {
   pokerFilter,
   blindFilter,
@@ -73,26 +108,28 @@ const {
   resetFilters,
 } = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
 const casinoCategory = ref('hot')
-const showCasino = computed(() => props.section === 'home' && casinoCategory.value !== 'hot')
+const showCasino = computed(
+  () => section.value === 'home' && !props.official && casinoCategory.value !== 'hot',
+)
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
 const tournamentName = computed(() => t(visibleMatches.value[0]?.name || 'MTT'))
 const cards = computed(() =>
   buildChannelCFeed(
-    props.section === 'poker' ? filteredRooms.value : visibleRooms.value,
-    props.section === 'mtt' ? filteredMatches.value : visibleMatches.value,
-    props.section,
+    section.value === 'poker' ? filteredRooms.value : visibleRooms.value,
+    section.value === 'mtt' ? filteredMatches.value : visibleMatches.value,
+    section.value,
     now.value,
     tournamentSeries.value,
-    popularGames.value,
+    props.official ? [] : popularGames.value,
   ),
 )
 const listLabel = computed(() =>
   t(
-    props.section === 'home'
+    section.value === 'home'
       ? 'UIChannelC_Recommendations'
-      : props.section === 'poker'
+      : section.value === 'poker'
         ? 'UIChannelC_AllTables'
         : 'UIChannelC_AllMatches',
   ),
@@ -123,11 +160,14 @@ function holdHeight() {
 function releaseHeight() {
   if (root.value) root.value.style.minHeight = ''
 }
-function scrollKey(section: ChannelCSection = props.section) {
-  return `channel-c-${section}`
+function scrollKey(targetSection: ChannelCSection = section.value) {
+  return `${props.official ? 'official-b' : 'channel-c'}-${targetSection}`
 }
-function savedScroll(section: ChannelCSection = props.section) {
-  return readChannelCListScroll(section) || roomStore.getScrollPosition(scrollKey(section))
+function savedScroll(targetSection: ChannelCSection = section.value) {
+  return (
+    (!props.official && readChannelCListScroll(targetSection)) ||
+    roomStore.getScrollPosition(scrollKey(targetSection))
+  )
 }
 function handleContainerScroll(event: Event) {
   lastScrollTop = Math.max(0, (event.currentTarget as HTMLElement | null)?.scrollTop || 0)
@@ -146,11 +186,11 @@ function bindScrollTracking() {
     element.addEventListener('scroll', handleContainerScroll, { passive: true })
   }
 }
-function saveScroll(section: ChannelCSection = props.section) {
+function saveScroll(targetSection: ChannelCSection = section.value) {
   const currentTop = Math.max(0, container()?.scrollTop || 0)
   const scrollTop = currentTop > 0 ? currentTop : lastScrollTop
-  roomStore.saveScrollPosition(scrollKey(section), scrollTop)
-  saveChannelCListScroll(section, scrollTop)
+  roomStore.saveScrollPosition(scrollKey(targetSection), scrollTop)
+  if (!props.official) saveChannelCListScroll(targetSection, scrollTop)
 }
 function cancelScheduledRestore() {
   if (restoreFrame !== undefined) cancelAnimationFrame(restoreFrame)
@@ -194,7 +234,7 @@ function deactivate() {
 
 onMounted(() => {
   activate()
-  if (props.section === 'home') void fetchLobbyBannerImages()
+  if (section.value === 'home' && !props.official) void fetchLobbyBannerImages()
 })
 onActivated(activate)
 onDeactivated(deactivate)
@@ -207,17 +247,17 @@ watch(
   { flush: 'post' },
 )
 watch(
-  [clubId, () => props.section],
-  ([id, section]) => {
-    if (id > 0 && section === 'home') casinoStore.prefetchCategoryGames(id, false)
+  [clubId, section],
+  ([id, current]) => {
+    if (id > 0 && current === 'home' && !props.official) casinoStore.prefetchCategoryGames(id, false)
   },
   { immediate: true },
 )
 watch(
-  () => props.section,
+  section,
   (_next, previous) => {
     saveScroll(previous)
-    resetFilters()
+    if (!props.official) resetFilters()
     lastScrollTop = 0
     void restoreScroll()
   },
@@ -235,22 +275,40 @@ watch(
     }"
   >
     <ChannelCHeader
-      v-if="section === 'home'"
+      v-if="official || section === 'home'"
+      :official="official"
       :banners="banners"
       :banner-loaded="isBannerLoaded"
       :refresh-banner="refreshLobbyBanner"
       :club-name="club?.club_name || ''"
-      @action="overlays?.open($event)"
+      @action="handleAction"
     />
+    <div
+      v-if="official"
+      class="official-sections"
+      role="tablist"
+      :aria-label="t('UILobby_Menu_menu_btn_lobby')"
+    >
+      <button
+        v-for="tab in officialTabs"
+        :key="tab.name"
+        type="button"
+        role="tab"
+        :aria-selected="section === tab.name"
+        @click="changeSection(tab.name)"
+      >
+        {{ tab.title }}
+      </button>
+    </div>
     <LiveWinsTicker
-      v-if="section === 'home' && liveWinItems.length"
+      v-if="section === 'home' && !official && liveWinItems.length"
       class="c-live-wins"
       :items="liveWinItems"
       :slide-interval="liveWinInterval"
       @click-card="playLiveWin"
     />
     <ChannelCCasinoShortcuts
-      v-if="section === 'home' && popularGames.length"
+      v-if="section === 'home' && !official && popularGames.length"
       :active="casinoCategory"
       @select="casinoCategory = $event"
     />
@@ -285,7 +343,8 @@ watch(
         :cards="cards"
         :label="listLabel"
         :now="now"
-        :desktop-icon-url="club?.safari_icon_url"
+        :desktop-icon-url="official ? officialLink?.desktop_icon : club?.safari_icon_url"
+        :official="official"
         :joining-id="joiningId"
         @join="joinRoom"
         @open="openMatch"
@@ -300,7 +359,7 @@ watch(
       </div>
     </Transition>
     <ChannelCOverlays
-      v-if="section === 'home'"
+      v-if="section === 'home' && !official"
       ref="overlays"
       :club-id="clubId"
       :tribe-id="tribeId"
@@ -312,6 +371,35 @@ watch(
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/mixins' as *;
+.official-sections {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 0.77rem;
+  margin-bottom: 0.2rem;
+  padding: 0 1.03rem;
+  button {
+    padding: 0.08rem 0;
+    border: 0;
+    border-bottom: 1.2px solid transparent;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-size: 0.36rem;
+    line-height: 1;
+    opacity: 0.7;
+    cursor: pointer;
+    @include theme-light-own {
+      color: #17191e;
+    }
+    &[aria-selected='true'] {
+      border-bottom-color: currentColor;
+      opacity: 1;
+      font-weight: 700;
+    }
+  }
+}
 .channel-c-page {
   width: 100%;
   max-width: 10rem;

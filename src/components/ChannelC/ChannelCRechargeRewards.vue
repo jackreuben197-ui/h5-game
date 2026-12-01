@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
-import type { RechargeActivityTier } from '@/features/channelC/rewards'
+import { formatRechargeUpperLimit, type RechargeActivityTier } from '@/features/channelC/rewards'
 import ChannelCRewardLoadState from './ChannelCRewardLoadState.vue'
 import ChannelCRewardFrame from './ChannelCRewardFrame.vue'
 import ChannelCRewardItems from './ChannelCRewardItems.vue'
@@ -78,7 +78,21 @@ function recharge() {
             <p>{{ t('UIChannelC_SingleRecharge') }}</p>
             <strong>
               <span class="c-recharge-coin"><img :src="coin" alt="" /></span>
-              <span>{{ tier.from }}-{{ tier.to }}</span>
+              <span
+                class="c-recharge-range"
+                :class="{
+                  'c-recharge-range--infinite': formatRechargeUpperLimit(tier.to) === '∞',
+                }"
+              >
+                <span>{{ tier.from }}-</span>
+                <span
+                  :class="{
+                    'c-recharge-infinity': formatRechargeUpperLimit(tier.to) === '∞',
+                  }"
+                >
+                  {{ formatRechargeUpperLimit(tier.to) }}
+                </span>
+              </span>
             </strong>
           </div>
           <ChannelCRewardItems :reward="tier" :tournament-name="tournamentName" kind="recharge" />
@@ -96,7 +110,6 @@ function recharge() {
           )
         }}
       </p>
-      <p>{{ t('UIChannelC_RechargeRange') }}</p>
     </div>
     <PrimaryButton
       class="c-reward-primary"
@@ -207,11 +220,21 @@ function recharge() {
 }
 .c-recharge-amount strong {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: r(5.66);
   margin-left: r(-2.83);
   font-size: r(16.99);
   overflow-wrap: anywhere;
+}
+.c-recharge-range--infinite {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.c-recharge-infinity {
+  font-size: 2.2em;
+  line-height: 0.6;
 }
 .c-recharge-coin {
   @include reward-coin(r(25.485));
@@ -224,10 +247,6 @@ function recharge() {
   margin: 0;
   font-size: r(12.27);
   line-height: 1.3;
-}
-.c-recharge-rules p + p {
-  margin-top: r(6.65);
-  font-size: r(11.327);
 }
 .c-recharge-rules--first p:first-child {
   display: flex;

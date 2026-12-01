@@ -7,30 +7,37 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   import { computed, reactive } from ${JSON.stringify(import.meta.resolve('vue'))};
   export const state = reactive({
     channel: false,
+    officialB: false,
     diamond: undefined,
     app: { globalConfig: {}, clubDisplayPlatformMtt: true },
     rooms: { records: [] },
-    mtts: { records: [], mttIdMetaMap: {} },
+    mtts: { records: [], mttIdMetaMap: {}, seriesList: [] },
     user: { clubList: [], currentClub: null, channelDefaultClub: null },
+    casino: { gameRecords: [] },
   });
   export const useAppConfigStore = () => state.app;
   export const useRoomListStore = () => state.rooms;
   export const useMttListStore = () => state.mtts;
   export const useUserInfoStore = () => state.user;
+  export const useCasinoStore = () => state.casino;
   export const isChannelPackageHost = () => state.channel;
   export const usePlatformDiamondVisibility = () => computed(() => state.diamond);
+  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB) });
 `)}`
 const aliases = new Map([
   ['@/utils/roomVisibility', new URL('../src/utils/roomVisibility.ts', import.meta.url).href],
   ['@/utils/mttVisibility', new URL('../src/utils/mttVisibility.ts', import.meta.url).href],
+  ['@/composables/useLobbyFeed', new URL('../src/composables/useLobbyFeed.ts', import.meta.url).href],
 ])
 for (const name of [
   'stores/appConfig',
   'stores/roomList',
   'stores/mttList',
   'stores/userInfo',
+  'stores/casino',
   'utils/channelPackage',
   'composables/usePlatformDiamondVisibility',
+  'composables/useOfficialWebsite',
 ]) {
   aliases.set(`@/${name}`, mockUrl)
 }
@@ -41,6 +48,9 @@ const hooks = registerHooks({
   },
 })
 const { useLobbyFeed } = await import('../src/composables/useLobbyFeed.ts')
+const { useChannelCFeed } = await import('../src/composables/useChannelCFeed.ts')
+const { checkIsShowForClubAndTribe } = await import('../src/utils/roomVisibility.ts')
+const { isMttRecordVisible } = await import('../src/utils/mttVisibility.ts')
 const { state } = await import(mockUrl)
 hooks.deregister()
 
@@ -82,6 +92,7 @@ function setRoomsAndMatches(records: RoomRecord[]): void {
 
 test.beforeEach(() => {
   state.channel = false
+  state.officialB = false
   state.diamond = undefined
   state.app.clubDisplayPlatformMtt = true
   state.user.clubList = [...clubs]
@@ -116,8 +127,9 @@ test('shared alliances appear once and club restrictions match the same joined m
   ])
   const feed = useLobbyFeed()
 
-  assert.deepEqual(feed.visibleRooms.value.map((record) => record.rid), [1, 2, 5, 6])
-  assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [1, 2, 5, 6])
+  assert.deepEqual(feed.visibleRooms.value.map((record) => record.rid), [1, 2, 5])
+  assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [1, 2, 5])
+  assert.deepEqual(feed.visibleClubRooms.value.map((record) => record.rid), [6])
 })
 
 test('membership changes and incoming room and match updates recompute the shared feed', () => {
@@ -164,12 +176,16 @@ test('channel feeds remain scoped to the channel club with platform switches app
     { ...room(5, 0), origin_type: 1, gold_type: 1 },
   ])
   const feed = useLobbyFeed()
+  const versionC = useChannelCFeed()
 
   assert.deepEqual(feed.visibleRooms.value.map((record) => record.rid), [2, 5])
   assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [2, 5])
+  assert.deepEqual(versionC.visibleRooms.value, feed.visibleRooms.value)
+  assert.deepEqual(versionC.visibleMatches.value, feed.visibleMatches.value)
   assert.equal(feed.resolveRoomClub(room(2, 200))?.club_id, 20)
   state.app.clubDisplayPlatformMtt = false
   assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [2])
+  assert.deepEqual(versionC.visibleMatches.value, feed.visibleMatches.value)
 })
 
 test('official platform visibility and hidden mahjong matches retain their existing rules', () => {
@@ -183,4 +199,106 @@ test('official platform visibility and hidden mahjong matches retain their exist
   assert.deepEqual(feed.visibleMatches.value.map((record) => record.match_id), [1])
   state.app.clubDisplayPlatformMtt = false
   assert.equal(feed.visibleMatches.value.length, 0)
+})
+
+function scopeRecords(): RoomRecord[] {
+  return [
+    { ...room(1, 0), origin_type: 1, gold_type: 4 },
+    room(2, 100),
+    room(3, 200, [20]),
+    { ...room(4, 0), origin_type: 3, relate_club_ids: [10] },
+    { ...room(5, 0), origin_type: 3, relate_club_ids: [20] },
+    room(6, 999),
+    { ...room(7, 0), origin_type: 3, relate_club_ids: [999] },
+    room(8, 200, [10]),
+    room(9, 0, [20]),
+  ]
+}
+
+test('official B tables and matches share A visibility across all joined clubs, independently of the selected club', () => {
+  state.user.clubList = clubs.slice(0, 2)
+  setRoomsAndMatches(scopeRecords())
+  const versionA = useLobbyFeed()
+  state.officialB = true
+  const versionB = useChannelCFeed()
+  const expected = [1, 2, 3, 9]
+  for (const currentClub of clubs.slice(0, 2)) {
+    state.user.currentClub = currentClub
+    assert.deepEqual(versionB.visibleRooms.value.map(record => record.rid), expected)
+    assert.deepEqual(versionB.visibleMatches.value.map(record => record.match_id), expected)
+    assert.deepEqual(versionB.visibleRooms.value, versionA.visibleRooms.value)
+    assert.deepEqual(versionB.visibleMatches.value, versionA.visibleMatches.value)
+  }
+  state.user.clubList.splice(1, 1)
+  assert.deepEqual(versionB.visibleRooms.value.map(record => record.rid), [1, 2])
+  assert.deepEqual(versionB.visibleMatches.value.map(record => record.match_id), [1, 2])
+})
+
+test('official lobbies exclude club, friend and unknown origins while channel visibility stays unchanged', () => {
+  setRoomsAndMatches([
+    { ...room(1, 0), origin_type: 1 },
+    room(2, 100),
+    { ...room(3, 0), origin_type: 3, relate_club_ids: [10], share_table: 1 },
+    { ...room(4, 0), origin_type: 3, relate_club_ids: [10], share_table: 2 },
+    { ...room(5, 0), origin_type: 4 },
+    { ...room(6, 0), origin_type: 0 },
+  ])
+  const feed = useLobbyFeed()
+  assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [1, 2])
+  assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [1, 2])
+  assert.deepEqual(feed.visibleClubRooms.value.map(record => record.rid), [3, 4])
+  state.channel = true
+  state.user.channelDefaultClub = clubs[0]
+  assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [1, 2, 3, 4, 6])
+  assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [1, 2, 3, 4, 6])
+})
+
+test('official match origins use ID metadata before detail fields and fall back when metadata is missing', () => {
+  setRoomsAndMatches([room(1, 100), room(2, 100), room(3, 100), room(4, 100)])
+  state.mtts.mttIdMetaMap[1] = { origin_type: 3, relate_club_ids: [10] }
+  state.mtts.records[1].origin_type = 3
+  state.mtts.mttIdMetaMap[2] = { origin_type: 1 }
+  state.mtts.records[2] = { ...state.mtts.records[2], origin_type: 2, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [10] }] }
+  delete state.mtts.mttIdMetaMap[3]
+  state.mtts.records[3].origin_type = 3
+  delete state.mtts.mttIdMetaMap[4]
+  assert.deepEqual(useLobbyFeed().visibleMatches.value.map(record => record.match_id), [2, 3])
+})
+
+test('club-detail visibility includes platform content and only the selected club relations', () => {
+  setRoomsAndMatches(scopeRecords())
+  for (const [club, expected] of [
+    [clubs[0], [1, 2, 4]],
+    [clubs[1], [1, 3, 5, 9]],
+  ] as const) {
+    const visibleRooms = state.rooms.records.filter(record =>
+      checkIsShowForClubAndTribe(record, club!.club_id, club!.tribe_id, true),
+    )
+    const visibleMatches = state.mtts.records.filter(record =>
+      isMttRecordVisible(record, state.mtts.mttIdMetaMap[record.match_id], club!.club_id, club!.tribe_id, true),
+    )
+    assert.deepEqual(visibleRooms.map(record => record.rid), expected)
+    assert.deepEqual(visibleMatches.map(record => record.match_id), expected)
+  }
+})
+
+test('no joined clubs or an unresolved club context never exposes other club and alliance content', () => {
+  setRoomsAndMatches(scopeRecords())
+  state.user.clubList = []
+  // A stale selected/default club cannot grant membership to the official lobby.
+  state.user.currentClub = clubs[1]
+  state.user.channelDefaultClub = clubs[1]
+  const versionA = useLobbyFeed()
+  state.officialB = true
+  const versionB = useChannelCFeed()
+  for (const feed of [versionA, versionB]) {
+    assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [1])
+    assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [1])
+  }
+  assert.deepEqual(state.rooms.records.filter(record =>
+    checkIsShowForClubAndTribe(record, 0, 0, true),
+  ).map(record => record.rid), [1])
+  assert.deepEqual(state.mtts.records.filter(record =>
+    isMttRecordVisible(record, state.mtts.mttIdMetaMap[record.match_id], 0, 0, true),
+  ).map(record => record.match_id), [1])
 })

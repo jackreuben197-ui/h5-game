@@ -86,7 +86,9 @@ test('channel table entry keeps the channel club through sitdown and account swi
     /isChannelPackage(?:\.value)?\s*\?\s*\(userInfoStore\.channelDefaultClub \?\? userInfoStore\.currentClub\)/,
   )
   assert.match(clubHomeSource, /clubId: selectedClubId\.value/)
-  assert.match(friendsTableSource, /clubId: channelClubId\.value/)
+  assert.match(friendsTableSource, /useFriendTableEntry/)
+  const friendEntrySource = readFileSync(new URL('../src/composables/useFriendTableEntry.ts', import.meta.url), 'utf8')
+  assert.match(friendEntrySource, /clubId: channelClubId\.value/)
   assert.match(
     sitdownAuthSource,
     /clubId: requiredChannelClubId \|\| previousTable\.clubId/,

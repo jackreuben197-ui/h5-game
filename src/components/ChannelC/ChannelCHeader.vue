@@ -28,27 +28,48 @@ import inviteLight from '@/assets/channelC/invite-reward-light.webp'
 import supportDark from '@/assets/channelC/support-dark.webp'
 import supportLight from '@/assets/channelC/support-light.webp'
 import type { ChannelCAction } from '@/features/channelC/rewards'
+import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import shop from '@/assets/officialB/shop.svg'
+import officialNews from '@/assets/officialB/news.svg'
 
-defineProps<{
+const props = defineProps<{
+  official?: boolean
   banners: LobbyBanner[]
   bannerLoaded: boolean
   clubName: string
   refreshBanner: RefreshLobbyBanner
 }>()
-defineEmits<{ action: [action: ChannelCAction] }>()
+defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
+const { officialLink } = useOfficialWebsite()
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
 const gameStore = useGameStore()
 const avatar = computed(() => user.userInfo?.user?.avatar || defaultAvatar)
-const homeLogo = computed(() => user.channelDefaultClub?.home_logo || '')
-const actions: Array<{ key: ChannelCAction; label: string; dark: string; light: string }> = [
+const homeLogo = computed(() =>
+  props.official ? officialLink.value?.lobby_icon || '' : user.channelDefaultClub?.home_logo || '',
+)
+const logoLabel = computed(() =>
+  props.official ? officialLink.value?.desktop_name || 'PARTY HOLDEM' : props.clubName,
+)
+type QuickAction<K> = { key: K; label: string; dark: string; light: string }
+const actions: Array<QuickAction<ChannelCAction>> = [
   { key: 'game', label: 'UIChannelC_GameRewardShort', dark: gameDark, light: gameLight },
   { key: 'notice', label: 'UIChannelC_Announcements', dark: noticeDark, light: noticeLight },
   { key: 'recharge', label: 'UIChannelC_RechargeGift', dark: rechargeDark, light: rechargeLight },
   { key: 'invite', label: 'UIChannelC_InviteGift', dark: inviteDark, light: inviteLight },
   { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
 ]
+const visibleActions = computed<Array<QuickAction<ChannelCAction | 'news' | 'shop'>>>(() =>
+  props.official
+    ? [
+        { key: 'news', label: 'UIOfficialB_News', dark: officialNews, light: officialNews },
+        { key: 'shop', label: 'UIHappyShop_ActivityShop', dark: shop, light: shop },
+        { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
+      ]
+    : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
+)
 
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
@@ -58,7 +79,7 @@ function openAccount(path: string) {
 
 <template>
   <header class="c-header">
-    <div class="c-logo" role="img" :aria-label="homeLogo ? clubName : 'PARTY HOLDEM'">
+    <div class="c-logo" role="img" :aria-label="homeLogo ? logoLabel : 'PARTY HOLDEM'">
       <img v-if="homeLogo" class="c-logo-cms" :src="homeLogo" alt="" />
       <template v-else-if="isDark">
         <span class="c-logo-mark"><img :src="logo" alt="" /></span>
@@ -78,7 +99,7 @@ function openAccount(path: string) {
         <img :src="search" alt="" />
       </button>
       <button
-        v-if="gameStore.isRealUser"
+        v-if="gameStore.isRealUser && !official"
         type="button"
         class="c-message"
         :aria-label="t('UIMine_MsgSystemContent')"
@@ -102,9 +123,9 @@ function openAccount(path: string) {
     </div>
   </header>
   <div class="c-quick-row">
-    <div class="c-quick-actions">
+    <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
-        v-for="action in actions"
+        v-for="action in visibleActions"
         :key="action.key"
         type="button"
         @click="$emit('action', action.key)"
@@ -116,6 +137,7 @@ function openAccount(path: string) {
     <ChannelCThemeSwitch />
   </div>
   <CasinoPromoBanner
+    v-if="!official"
     class="c-banner"
     :banners="banners"
     :fallback-image="defaultBanner"
@@ -269,6 +291,19 @@ function openAccount(path: string) {
   min-width: 0;
   @include theme-light-own {
     color: rgba(0, 0, 0, 0.78);
+  }
+}
+.c-quick-actions--official {
+  width: 4.41rem;
+  gap: 0.36rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  button {
+    color: #fff;
+    font-size: 0.282rem;
+    font-weight: 500;
+    @include theme-light-own {
+      color: #000c;
+    }
   }
 }
 .c-quick-actions button > span:last-child {

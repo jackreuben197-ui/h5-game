@@ -2,8 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { postRoomcenterFriendRoomsApi, postRoomcenterInvitationRoomApi } from '@/api/roomcenter'
-import type { RoomRecord, RoomcenterFriendRoomRecord } from '@/api/models/roomcenter'
+import type { RoomRecord } from '@/api/models/roomcenter'
 import iconDiamond from '@/assets/icons/icon_diamond.png'
 import iconAddDark from '@/assets/icons/icon_add.svg'
 import iconAddLight from '@/assets/icons/icon_add_light.svg'
@@ -25,19 +24,14 @@ import iconCritical from '@/assets/icons/table_icon_critical.png'
 import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
 import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
-import { enterTable } from '@/bridge/core'
-import type { EnterTablePayload } from '@bridge-protocol'
-import LoginSession from '@/session/loginSession'
 import { useGameStore } from '@/stores/game'
-import { useRoomListStore } from '@/stores/roomList'
+import { useFriendsTableFeed } from '@/composables/useFriendsTableFeed'
 import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
-import {
-  compareRoomRecordsForDisplay,
-  isRoomParticipated,
-} from '@/utils/roomListSort'
+import { isRoomParticipated } from '@/utils/roomListSort'
 import { formatRoomLeftAndTotalByUnity } from '@/utils/time'
 import { requireRealUser } from '@/session/realUserGate'
-import { isChannelDiamondFreeMode } from '@/utils/channelPackage'
+import { isChannelDiamondFreeMode, isChannelPackageHost } from '@/utils/channelPackage'
+import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/useFriendTableEntry'
 
 const isLightTheme = computed(() => theme.value === 'light')
 const iconAdd = computed(() => (isLightTheme.value ? iconAddLight : iconAddDark))
@@ -49,16 +43,15 @@ const iconTime = computed(() => (isLightTheme.value ? iconTimeLight : iconTimeDa
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
-const roomListStore = useRoomListStore()
+const {
+  visibleRooms: friendRooms,
+  resolveRoomClub,
+  loading,
+} = useFriendsTableFeed(!isChannelPackageHost())
 const hideDiamondElements = isChannelDiamondFreeMode()
-const channelClubId = computed(() =>
-  hideDiamondElements ? Math.max(0, Math.floor(Number(userInfoStore.channelDefaultClub?.club_id) || 0)) : 0,
-)
-const channelClubRandomId = computed(() =>
-  hideDiamondElements ? Math.max(0, Math.floor(Number(userInfoStore.channelDefaultClub?.random_id) || 0)) : 0,
-)
-
-const INVITE_CODE_LENGTH = 7
+const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH
+const friendEntry = useFriendTableEntry()
+const { joinLoading, enterFriendRoom } = friendEntry
 const inviteCode = ref<string[]>(Array(INVITE_CODE_LENGTH).fill(''))
 const keypadOpen = ref(false)
 const inviteCodeValue = computed(() => inviteCode.value.join(''))
@@ -120,9 +113,6 @@ interface FriendRoomListItem {
   [key: string]: unknown
 }
 
-const apiFriendRooms = ref<FriendRoomListItem[]>([])
-const loading = ref(false)
-const joinLoading = ref(false)
 type RoomStatus = 0 | 1 | 2 | 3 | 4 | 5
 
 const displayUser = computed(() => {
@@ -199,88 +189,6 @@ function getFilterKey(gameType: number, pokerType?: number): string {
   return 'nlh'
 }
 
-function getRoomRid(room: Pick<FriendRoomListItem, 'rid'>): string {
-  return String(room.rid ?? '').trim()
-}
-
-function normalizeFriendRoomRecord(
-  record: RoomcenterFriendRoomRecord | RoomRecord,
-): FriendRoomListItem {
-  return {
-    ...record,
-    rid: record.rid,
-    name: String(record.name || '').trim(),
-    game_type: toSafeNumber(record.game_type),
-    poker_type: toSafeNumber(record.poker_type),
-    status: toSafeNumber(record.status),
-    sb: toSafeNumber(record.sb),
-    bb: toSafeNumber(record.bb),
-    seat_count: toSafeNumber(record.seat_count),
-    empty_seat: toSafeNumber(record.empty_seat),
-    roomers: toSafeNumber(record.roomers),
-    play_duration: toSafeNumber(record.play_duration),
-    play_hands_limit: toSafeNumber(record.play_hands_limit),
-    hand_num: toSafeNumber(record.hand_num),
-    private_room: toSafeNumber(record.private_room),
-    anti_cheat_type: toSafeNumber(record.anti_cheat_type),
-    start_time:
-      typeof record.start_time === 'string' || typeof record.start_time === 'number'
-        ? record.start_time
-        : null,
-    users: Array.isArray(record.users) ? record.users : [],
-    origin_type: toSafeNumber(record.origin_type),
-  }
-}
-
-function getStoreFriendRooms(records: RoomRecord[]): FriendRoomListItem[] {
-  return records
-    .filter((room) => toSafeNumber(room.origin_type) === ROOM_ORIGIN_TYPE.FRIEND)
-    .map((room) => normalizeFriendRoomRecord(room))
-}
-
-function mergeFriendRooms(
-  apiRooms: FriendRoomListItem[],
-  storeRooms: FriendRoomListItem[],
-): FriendRoomListItem[] {
-  const roomMap = new Map<string, FriendRoomListItem>()
-
-  apiRooms.forEach((room) => {
-    const rid = getRoomRid(room)
-    if (!rid) return
-    roomMap.set(rid, room)
-  })
-
-  storeRooms.forEach((room) => {
-    const rid = getRoomRid(room)
-    if (!rid) return
-    const prev = roomMap.get(rid)
-    if (!prev) {
-      roomMap.set(rid, room)
-      return
-    }
-
-    // 两个接口任意一个确认参与过都要保留；共享牌桌详情里的 0 不能覆盖
-    // friend/rooms 返回的用户态 1。
-    const participated = isParticipated(prev) || isParticipated(room)
-    roomMap.set(rid, {
-      ...prev,
-      ...room,
-      participation_status: participated ? 1 : 0,
-    })
-  })
-
-  // 与首页/俱乐部牌桌共用排序：参与过未满桌 > 新创建未满桌 >
-  // 参与过满桌 > 其他满桌，同级按创建时间倒序。
-  return Array.from(roomMap.values()).sort((a, b) =>
-    compareRoomRecordsForDisplay(a as RoomRecord, b as RoomRecord),
-  )
-}
-
-const friendRooms = computed<FriendRoomListItem[]>(() => {
-  if (!gameStore.isRealUser) return []
-  return mergeFriendRooms(apiFriendRooms.value, getStoreFriendRooms(roomListStore.records))
-})
-
 const filteredRooms = computed(() => {
   if (activeFilter.value === 'all') return friendRooms.value
   return friendRooms.value.filter((room) => {
@@ -321,59 +229,9 @@ function syncInviteCode(raw: string): void {
 }
 
 async function joinByInvitationCode(code: string): Promise<void> {
-  if (!requireRealUser(() => joinByInvitationCode(code))) return
-  if (joinLoading.value) {
-    return
-  }
-
-  if (code.length !== INVITE_CODE_LENGTH) {
-    showGameToast(t('UIFriendsTable_JoinRoomNumberWrong', code))
-    return
-  }
-
-  joinLoading.value = true
-  try {
-    const response = await postRoomcenterInvitationRoomApi({ code })
-    if (Number(response.code) !== 0) {
-      return
-    }
-
-    const invitationData = response.data || {}
-    const normalRoom = invitationData.data
-    const sngRoom = invitationData.sng_data
-    const mttRoom = invitationData.mtt_data
-
-    // 对齐 Unity JoinRoom：三者都为空视为邀请码无效。
-    if (!normalRoom && !sngRoom && !mttRoom) {
-      showGameToast(t('UIFriendsTable_JoinRoomNumberWrong', code))
-      return
-    }
-
-    // 对齐当前 H5 能力：仅处理普通朋友桌；SNG/MTT 先给出提示。
-    if (!normalRoom) {
-      showGameToast(t('UIFriendsTable_Code') + " H5 " + t('UICopyFriendRoomEnterRoom'))
-      return
-    }
-
-    if (Number(normalRoom.private_room) === 1) {
-      showGameToast(t('UIFriendsTable_CodeEnter'))
-      return
-    }
-
-    const rid = Number(normalRoom.rid)
-    if (!Number.isFinite(rid) || rid <= 0) {
-      showGameToast(t('UIFriendsTable_JoinRoomNumberWrong', code))
-      return
-    }
-
-    await enterFriendRoom(normalRoom, rid)
+  if (await friendEntry.joinByInvitationCode(code)) {
     keypadOpen.value = false
     syncInviteCode('')
-  } catch (error) {
-    const message = error instanceof Error ? error.message : t('UIFriendsTable_JoinTableGameFail')
-    showGameToast(message)
-  } finally {
-    joinLoading.value = false
   }
 }
 
@@ -404,6 +262,17 @@ async function onEnterRoom(room: FriendRoomListItem): Promise<void> {
     return
   }
 
+  if (Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB) {
+    const club = resolveRoomClub(room as RoomRecord)
+    if (!club) return
+    try {
+      await enterFriendRoom(room, Number(room.rid), club)
+    } catch (error) {
+      showGameToast(error instanceof Error ? error.message : t('UIChannelC_EnterFailed'))
+    }
+    return
+  }
+
   const tryEnter = async (): Promise<void> => {
     const code = String(room.invitation_code || '').trim()
     if (code.length === INVITE_CODE_LENGTH) {
@@ -426,32 +295,6 @@ async function onEnterRoom(room: FriendRoomListItem): Promise<void> {
   }
 
   await tryEnter()
-}
-
-async function enterFriendRoom(roomInfo: unknown, roomId: number): Promise<void> {
-  if (!requireRealUser(() => enterFriendRoom(roomInfo, roomId))) return
-
-  // 端口已缓存不等于连接已建立；等待 OPEN 后再向 Cocos 下发进桌消息。
-  const wsPort = await LoginSession.EnsureWS()
-
-  const payload: EnterTablePayload = {
-    userName: gameStore.loginNickname || gameStore.loginAccount || 'guest',
-    userId: gameStore.loginUserId || gameStore.loginAccount || '',
-    token: gameStore.sessionToken,
-    websocketPort: wsPort,
-    from: 'h5-friends-table',
-    clubId: channelClubId.value,
-    clubRandomId: channelClubRandomId.value,
-    roomId: String(roomId),
-    roomName:
-      String((roomInfo as Record<string, unknown>)?.name || '').trim() ||
-      String((roomInfo as Record<string, unknown>)?.invitation_code || '').trim() ||
-      `room_${roomId}`,
-    roomInfo,
-  }
-
-  enterTable(payload)
-  gameStore.setLastEnterTable(payload)
 }
 
 function formatBlinds(sb: number, bb?: number): string {
@@ -544,26 +387,6 @@ function getRoomSeatRatio(room: FriendRoomListItem): string {
   return `${current}/${total}`
 }
 
-async function fetchFriendRooms(): Promise<void> {
-  if (!gameStore.isRealUser) {
-    apiFriendRooms.value = []
-    return
-  }
-  loading.value = true
-  try {
-    const res = await postRoomcenterFriendRoomsApi({
-      limit: 200,
-      offset: 0,
-    })
-    if (res.code === 0 && Array.isArray(res.data?.records)) {
-      apiFriendRooms.value = res.data.records.map((room) => normalizeFriendRoomRecord(room))
-    }
-  } catch (error) {
-    console.warn('[friendsTable] fetch rooms failed:', error)
-  } finally {
-    loading.value = false
-  }
-}
 function goToMineShop(): void {
   if (!requireRealUser(goToMineShop)) return
   void router.push('/mine/shop')
@@ -580,24 +403,7 @@ onMounted(() => {
     }
     scheduleTableListScrollState()
   })
-
-  if (gameStore.isRealUser) {
-    roomListStore.bootstrapRoomList()
-    void fetchFriendRooms()
-  }
 })
-
-watch(
-  () => gameStore.isRealUser,
-  (isReal) => {
-    if (!isReal) {
-      apiFriendRooms.value = []
-      return
-    }
-    roomListStore.bootstrapRoomList()
-    void fetchFriendRooms()
-  },
-)
 
 watch(
   [() => filteredRooms.value.length, activeFilter, isLightTheme],

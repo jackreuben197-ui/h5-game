@@ -28,6 +28,7 @@ export const bridgeActionRegistry: Record<string, BridgeActionHandler> = {
   supportChat: (payload) => {
     openGlobalCustomerServiceChat({
       ...normalizeSupportChatPayload(payload.props),
+      fromTable: true,
       returnToCocosOnClose: payload.ensureVisible === true,
     })
   },

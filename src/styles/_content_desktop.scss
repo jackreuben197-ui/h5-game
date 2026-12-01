@@ -1,6 +1,62 @@
 // 已完成桌面迁移的二三级内容页。
 // 背景占满浏览器，业务内容限制在居中的 1440 × 1024 舞台内；字体固定按 1rem = 40px。
 @media (min-width: 600px) {
+  html[data-main-layout='content'] .official-news-page {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: var(--app-full-height, 100dvh);
+    overflow: hidden;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-stage {
+    width: var(--content-stage-width);
+    height: var(--content-stage-height);
+    margin-inline: auto;
+  }
+
+  html[data-main-layout='content'] .official-news-page .page-back-header {
+    min-height: 112px;
+    padding: 40px clamp(24px, 2.7778vw, 40px) 24px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .page-back-header .title {
+    font-size: 29px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-list-scroll,
+  html[data-main-layout='content'] .official-news-page .news-detail-scroll {
+    width: min(100%, 960px);
+    margin-inline: auto;
+    padding: 0 clamp(24px, 2.7778vw, 40px) 40px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-detail-scroll {
+    padding-inline: 16px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-group {
+    padding: 14px 20px 8px;
+    margin-bottom: 16px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-main {
+    min-height: 116px;
+    gap: 20px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-main-cover {
+    flex-basis: 120px;
+    width: 120px;
+    height: 90px;
+  }
+
+  html[data-main-layout='content'] .official-news-page .news-child {
+    min-height: 60px;
+  }
+}
+
+@media (min-width: 600px) {
   html[data-main-layout='content'] {
     --content-stage-width: min(100%, 1440px);
     --content-stage-height: min(var(--app-full-height, 100dvh), 1024px);

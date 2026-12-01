@@ -1,4 +1,8 @@
-import { buildChannelAgentInviteUrl } from '@/utils/channelPackage'
+import {
+  buildChannelAgentInviteUrl,
+  isTemporaryInviteHost,
+  parseInviteParamsFromLocation,
+} from '@/utils/channelPackage'
 const INVITATION_KEYS = [
   'invitation_link',
 ] as const
@@ -14,11 +18,31 @@ function readString(value: unknown): string {
 
 export function extractInvitationLink(payload: unknown, clubInviteCode?: unknown): string {
   const code = readString(clubInviteCode)
-  const inviteCode = extractTraceHash(payload) || extractInvitationCode(payload)
-  if (inviteCode) {
-    return buildChannelAgentInviteUrl(inviteCode, code || undefined)
+  let inviteCode = extractTraceHash(payload) || extractInvitationCode(payload)
+  let originalTraceHash = ''
+  const originalLink = extractInvitationValue(payload, INVITATION_KEYS)
+  if (isTemporaryInviteHost() && !inviteCode && originalLink) {
+    try {
+      const parsed = parseInviteParamsFromLocation(new URL(originalLink))
+      inviteCode = parsed.agentInviteCode || parsed.traceHash
+      originalTraceHash = parsed.traceHash
+    } catch {
+      return ''
+    }
   }
-  return extractInvitationValue(payload, INVITATION_KEYS)
+  if (inviteCode) {
+    const link = buildChannelAgentInviteUrl(inviteCode, code || undefined)
+    if (originalTraceHash && originalTraceHash !== inviteCode) {
+      const url = new URL(link)
+      const [path, query = ''] = url.hash.split('?')
+      const params = new URLSearchParams(query)
+      params.set('trace_hash', originalTraceHash)
+      url.hash = `${path}?${params}`
+      return url.toString()
+    }
+    return link
+  }
+  return originalLink
 }
 
 export function extractInvitationCode(payload: unknown): string {

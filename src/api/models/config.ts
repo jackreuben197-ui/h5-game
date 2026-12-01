@@ -173,6 +173,7 @@ export interface BeforeLoginBannerListRequestItem extends BeforeLoginConfigReque
 
 // /config/before/login/config 请求参数。
 export interface BeforeLoginConfigRequest {
+  official_channel?: string
   no_auth_api_list?: number[]
   global_config_req?: BeforeLoginConfigRequestItem
   small_blind_ante_req?: BeforeLoginConfigRequestItem
@@ -192,9 +193,17 @@ export interface BeforeLoginConfigRequest {
 
 // /config/before/login/config 响应 data。
 export interface BeforeLoginConfigData {
+  official_link?: OfficialLinkConfig
   // before login 聚合返回，结构由服务端按请求项组合。
   data?: Record<string, unknown>
   [key: string]: unknown
+}
+
+export interface OfficialLinkConfig {
+  version: 'A' | 'B'
+  desktop_name: string
+  desktop_icon: string
+  lobby_icon: string
 }
 
 // /config/maintenance 响应 data。

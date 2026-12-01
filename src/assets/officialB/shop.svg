@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="34" height="34" viewBox="0 0 34 34" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Shopping bag icon">
+<path id="Vector" d="M10 12V9.5C10 7.64348 10.7375 5.86301 12.0503 4.55025C13.363 3.2375 15.1435 2.5 17 2.5C18.8565 2.5 20.637 3.2375 21.9497 4.55025C23.2625 5.86301 24 7.64348 24 9.5V12" stroke-width="2.8" stroke-linecap="round" stroke="#69BEFF"/>
+<path id="Vector_2" d="M6.5 12H27.5L29.5 29H4.5L6.5 12Z" fill="#69BEFF"/>
+<g id="Vector_3">
+<path d="M12 17V18.5ZM22 17V18.5Z" fill="black"/>
+<path d="M12 17V18.5M22 17V18.5" stroke-width="2" stroke-linecap="round" stroke="white"/>
+</g>
+<g id="Vector_4">
+<path d="M12 21H22Z" fill="black"/>
+<path d="M12 21H22" stroke-width="1.8" stroke-linecap="round" stroke="white"/>
+</g>
+</g>
+</svg>

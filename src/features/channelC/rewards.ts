@@ -109,6 +109,15 @@ export function buildInviteRewardTiers(
       credited: creditedTargets.has(config.invite_count),
     }))
 }
+/** 仅格式化展示上限，保留接口返回的实际区间。 */
+export function formatRechargeUpperLimit(to: number): string {
+  return to > 1_000_000 ? '∞' : String(to)
+}
+
+export function formatRechargeRange(from: number, to: number): string {
+  return `${from}-${formatRechargeUpperLimit(to)}`
+}
+
 /** 钱包已经换算过金额，展示时不再次除以 100。 */
 export function toRechargeActivityTiers(
   tiers: readonly RechargeRewardTier[],

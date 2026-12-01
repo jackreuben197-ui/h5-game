@@ -124,9 +124,9 @@ export function checkIsShowForClubAndTribe(
       : includePlatform
   }
 
-  // H5 兼容：未选中俱乐部时不做俱乐部筛选，避免页面空白。
+  // 尚无有效俱乐部关系时仅保留上面已处理的平台内容，不能放行其他俱乐部或联盟。
   if (clubId <= 0) {
-    return true
+    return false
   }
 
   if (checkIsShowForClub(room, clubId)) {

@@ -5,6 +5,7 @@ import {
   type RouteRecordRaw,
 } from 'vue-router'
 import { useGameStore } from '@/stores/game'
+import { useAppConfigStore } from '@/stores/appConfig'
 import { useWalletStore } from '@/stores/wallet'
 import { useLoginModalStore } from '@/stores/loginModal'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -19,10 +20,13 @@ import {
 import { preloadMainLayoutStyles, syncMainLayout } from '@/utils/mainLayout'
 import { ensureExperienceSession } from '@/session/experienceSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
+import { createOfficialChannelGuard } from '@/features/officialLink/navigation'
+import { getEntryLocation } from '@/utils/entryLocation'
 import { clubRoutes } from './routes/club'
 import { mainRoute } from './routes/main'
 import { messageRoutes } from './routes/message'
 import { mineRoutes } from './routes/mine'
+import { officialNewsRoute } from './routes/news'
 
 const log = createLogger('[router]')
 
@@ -74,6 +78,7 @@ const router = createRouter({
     },
     ...legacyGuestRedirects,
     mainRoute,
+    officialNewsRoute,
     ...clubRoutes,
     ...messageRoutes,
     ...mineRoutes,
@@ -212,11 +217,20 @@ const router = createRouter({
   ],
 })
 
+router.beforeEach(createOfficialChannelGuard(() => getEntryLocation().href))
+
 router.beforeEach(async (to, from) => {
   const gameStore = useGameStore(pinia)
   const token = gameStore.sessionToken
   const isRealUser = gameStore.isRealUser
   const isChannelPackage = isPrivateDomainMode()
+  if (
+    !isChannelPackageHost() &&
+    useAppConfigStore(pinia).officialLink.version === 'B' &&
+    to.name === 'friendsTable'
+  ) {
+    return { name: 'official-b-friends' }
+  }
   const sectionRoutes = ['game-list', 'match-index', 'channel-c-poker', 'channel-c-mtt']
   if (isChannelPackage && sectionRoutes.includes(String(to.name))) {
     const club = useUserInfoStore(pinia).channelDefaultClub

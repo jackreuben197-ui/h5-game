@@ -27,6 +27,9 @@ const stubs: Record<string, string> = {
 }
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/utils/entryLocation') {
+      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+    }
     if (specifier === '@/utils/playerInvitation')
       return {
         url: new URL('../src/utils/playerInvitation.ts', import.meta.url).href,
@@ -181,6 +184,12 @@ test('private UC API amounts are scaled and blind-level settings keep type_ext d
   assert.equal(normalized.diamondConfig[9][210].setting[0].record_ratio, 0.5)
 })
 
+test('the invite deployment is official before the platform config loads', () => {
+  assert.equal(channelPackage.isChannelPackageHost('INVITE.AWANPTEST.COM.'), false)
+  assert.equal(channelPackage.extractInviteCodeFromSubdomain('invite.awanptest.com'), '')
+  assert.equal(channelPackage.isChannelPackageHost('club123.invite.awanptest.com'), true)
+})
+
 test('runtime platform domains drive package classification and invite URLs', () => {
   channelPackage.configurePlatformDomains({
     plat_domain_main_info:
@@ -191,6 +200,7 @@ test('runtime platform domains drive package classification and invite URLs', ()
 
   assert.equal(channelPackage.isChannelPackageHost('fanuf.maintest71.com'), false)
   assert.equal(channelPackage.isChannelPackageHost('test2-game.awanptest.com'), false)
+  assert.equal(channelPackage.isChannelPackageHost('invite.awanptest.com'), false)
   assert.equal(channelPackage.isChannelPackageHost('fbdgqp.tet982m32.com'), false)
   assert.equal(
     channelPackage.extractInviteCodeFromSubdomain('club123.fbdgqp.tet982m32.com'),

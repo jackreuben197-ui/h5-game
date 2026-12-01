@@ -402,6 +402,7 @@ function handleRecharge() {
 
 <template>
   <GameDialog
+    class="game-dialog--table-glass"
     :show="show"
     :title="props.title ?? t('UIMTTSignDialogBuyTitle')"
     :confirm-button-text="t('UICowboy_JoinGame')"

@@ -9,11 +9,15 @@ import { ensureExperienceSessionReady } from '@/session/experienceSession'
 import LoginSession from '@/session/loginSession'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useLobbyFeed } from '@/composables/useLobbyFeed'
 
 export function useChannelCNavigation(beforeNavigate = () => {}) {
   const router = useRouter()
   const game = useGameStore()
   const user = useUserInfoStore()
+  const { isOfficialVersionB } = useOfficialWebsite()
+  const { resolveRoomClub } = useLobbyFeed()
   const joiningId = ref<string | null>(null)
 
   async function joinRoom(room: RoomRecord) {
@@ -24,7 +28,7 @@ export function useChannelCNavigation(beforeNavigate = () => {}) {
         throw new Error(t('UIChannelC_SessionNotReady'))
       }
       const websocketPort = await LoginSession.EnsureWS()
-      const club = user.channelDefaultClub
+      const club = isOfficialVersionB.value ? resolveRoomClub(room) : user.channelDefaultClub
       const payload: EnterTablePayload = {
         userName: game.loginNickname || game.loginAccount || 'guest',
         userId: game.loginUserId || game.loginAccount || '',

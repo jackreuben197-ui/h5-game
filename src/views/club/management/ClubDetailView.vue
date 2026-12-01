@@ -112,7 +112,7 @@ const isChannelPackage = isPrivateDomainMode()
 const quickActions = computed<QuickActionItem[]>(() => {
   if (canManageClub.value) {
     return [
-      { id: 1, title: t('UIClub_Info_Activity'), cover: imgQuickSafety },
+      { id: 1, title: t('UIClub_AgentManager_TitleT'), cover: imgQuickSafety },
       { id: 2, title: t('UIClubTable_TableRecords'), cover: imgQuickRanking },
       { id: 3, title: t('UIClub_Info_Fue61o7s'), cover: imgQuickFund },
     ]
@@ -658,7 +658,7 @@ function goEditName(): void {
 
 function onQuickAction(actionId: number): void {
   if (actionId === 1) {
-    showFailToast(t('UIClub_InDeve'))
+    void router.push('/club/agents')
     return
   }
 

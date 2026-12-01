@@ -129,7 +129,7 @@ test('series configuration controls actual and waterfall sizes before recommenda
       [8, 'medium'],
     ],
   )
-  assert.deepEqual(recommended.map(estimateCardHeight), [212, 149, 212, 212, 212])
+  assert.deepEqual(recommended.map((card) => estimateCardHeight(card)), [212, 149, 212, 212, 212])
   assert.equal(all[0]?.kind === 'mtt' && all[0].match, records[0])
   assert.equal(Object.hasOwn(records[0]!, 'card_size'), false)
 })

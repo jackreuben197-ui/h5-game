@@ -1,4 +1,4 @@
-import { createApp, type App as VueApp } from 'vue'
+import { createApp, watch, type App as VueApp } from 'vue'
 import App from './App.vue'
 import router from './router'
 // 函数式 Toast 不会自动按模板组件注入样式，这里在入口统一引入。
@@ -33,11 +33,13 @@ import { createLogger } from './utils/logger'
 import { clearMainLayout } from './utils/mainLayout'
 import { useGameStore } from './stores/game'
 import { useUserInfoStore } from './stores/userInfo'
-import { applySafariWebAppConfig } from './utils/safariWebApp'
+import { useAppConfigStore } from './stores/appConfig'
+import { applyOfficialBranding, applySafariWebAppConfig } from './utils/safariWebApp'
 import { setupViewportZoomGuard } from './utils/viewportZoomGuard'
 import {
   cacheAgentInviteCodeIfPresent,
   isPrivateDomainMode,
+  preserveTemporaryInviteParams,
   restoreStorageFromUrl,
 } from '@/utils/channelPackage'
 import { ensureTelegramAutoLogin } from '@/api/http'
@@ -55,6 +57,7 @@ let stopWsProxyBridgeChannel: (() => void) | null = null
 let stopH5VisibilityBridgeChannel: (() => void) | null = null
 let stopCcStorageProxy: (() => void) | null = null
 let stopCurrentClubSync: (() => void) | null = null
+let stopOfficialBranding: (() => void) | null = null
 let stopNativeMenuGuard: (() => void) | null = null
 let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
@@ -167,6 +170,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
   stopNativeDragGuard = setupNativeDragGuard()
 
   try {
+    preserveTemporaryInviteParams()
     app = createApp(App)
     app.use(pinia)
     stopCurrentClubSync = initCurrentClubSync()
@@ -205,6 +209,12 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     // 启动持久化代理：Cocos 把 indexedDB/localStorage 操作经 bridge 委托给 H5，
     // h5 与 cocos 共用 user_cache_${userId} 一个 IndexedDB；localStorage 用 dzpk_cc_ 前缀隔离。
     stopCcStorageProxy = installCcStorageProxy()
+    const appConfigStore = useAppConfigStore(pinia)
+    stopOfficialBranding = watch(
+      () => appConfigStore.officialLink,
+      (officialLink) => applyOfficialBranding(officialLink),
+      { immediate: true },
+    )
     app.mount(mountTarget)
     // Vue 壳挂载后，渠道入口才请求 /default 并更新 Safari 名称、图标。
     // HomeIndexView 同时调用时会复用 store 内的同一个 in-flight 请求。
@@ -249,6 +259,8 @@ export function unmountH5App(): void {
   stopH5VisibilityBridgeChannel = null
   stopCcStorageProxy?.()
   stopCcStorageProxy = null
+  stopOfficialBranding?.()
+  stopOfficialBranding = null
   stopCurrentClubSync?.()
   stopCurrentClubSync = null
   stopNativeMenuGuard?.()

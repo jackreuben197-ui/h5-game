@@ -9,6 +9,12 @@ export const mainRoute: RouteRecordRaw = {
   redirect: '/home',
   children: [
     {
+      path: 'official/friends',
+      name: 'official-b-friends',
+      component: () => import('@/views/friendsTable/OfficialFriendsView.vue'),
+      meta: { requiresAuth: true, guestPreview: true, tabKey: 'friendsTable', desktopLayout: 'primary' },
+    },
+    {
       path: 'channel/tables',
       name: 'channel-c-poker',
       component: () => import('@/components/ChannelC/ChannelCHome.vue'),

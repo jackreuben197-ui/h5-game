@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict'
+import { registerHooks } from 'node:module'
+import test from 'node:test'
+import { effectScope } from 'vue'
+import type { RoomRecord } from '../src/api/models/roomcenter.ts'
+
+const fixture = `data:text/javascript,${encodeURIComponent(`
+  import { reactive } from ${JSON.stringify(import.meta.resolve('vue'))};
+  export const state = reactive({
+    game: { isRealUser: false, loginUserId: '1', sessionToken: 'token' },
+    rooms: { records: [], bootstrapRoomList: async () => {} },
+    user: { clubList: [{ club_id: 10, tribe_id: 100 }, { club_id: 20, tribe_id: 200 }], currentClub: { club_id: 10 }, channelDefaultClub: null },
+    app: { globalConfig: {}, clubDisplayPlatformMtt: true },
+    mtts: { records: [], mttIdMetaMap: {} },
+  });
+  export const pending = [];
+  export const postRoomcenterFriendRoomsApi = payload => new Promise(resolve => pending.push({ payload, resolve }));
+  export const useGameStore = () => state.game;
+  export const useRoomListStore = () => state.rooms;
+  export const useUserInfoStore = () => state.user;
+  export const useAppConfigStore = () => state.app;
+  export const useMttListStore = () => state.mtts;
+  export const isChannelPackageHost = () => false;
+  export const usePlatformDiamondVisibility = () => ({ value: undefined });
+  export const getLocale = () => 'en';
+  export const toIntlLocale = () => 'en-US';
+`)}`
+const files = [
+  'utils/roomVisibility', 'utils/roomListSort', 'utils/time', 'utils/mttVisibility',
+  'composables/useLobbyFeed', 'features/friendsTable/feed',
+]
+const aliases = new Map(files.map(path => [`@/${path}`, new URL(`../src/${path}.ts`, import.meta.url).href]))
+const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
+  if (specifier.startsWith('@/')) return { url: aliases.get(specifier) ?? fixture, shortCircuit: true }
+  return nextResolve(specifier, context)
+} })
+const { useFriendsTableFeed } = await import('../src/composables/useFriendsTableFeed.ts')
+const { activeFriendsTableRooms, mergeFriendsTableRooms, filterFriendsTableRooms } = await import('../src/features/friendsTable/feed.ts')
+const { state, pending } = await import(fixture)
+hooks.deregister()
+
+function room(rid: number, origin_type: number, extra = {}): RoomRecord {
+  return { rid, origin_type, game_type: 0, poker_type: 0, sb: 100, ...extra }
+}
+test.beforeEach(() => {
+  state.game.isRealUser = false
+  state.game.loginUserId = '1'
+  state.user.clubList = [{ club_id: 10, tribe_id: 100 }, { club_id: 20, tribe_id: 200 }]
+  state.rooms.records = []
+  pending.length = 0
+})
+
+test('friends page includes friend rooms and both club table types with membership changes applied immediately', () => {
+  state.game.isRealUser = true
+  state.rooms.records = [
+    room(1, 1), room(2, 2), room(3, 3, { relate_club_ids: [10], share_table: 1 }),
+    room(4, 3, { relate_club_ids: [20], share_table: 2 }), room(5, 4),
+    room(6, 3, { relate_club_ids: [999] }), room(7, 3, { relate_club_ids: [0] }),
+  ]
+  const scope = effectScope()
+  const feed = scope.run(() => useFriendsTableFeed())!
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [7, 5, 4, 3])
+  assert.equal(feed.resolveRoomClub(state.rooms.records[3])?.club_id, 20)
+  state.user.clubList.splice(1, 1)
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [7, 5, 3])
+  state.user.clubList = []
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [5])
+  state.game.isRealUser = false
+  assert.deepEqual(feed.visibleRooms.value, [])
+  scope.stop()
+})
+
+test('merging API and WS rooms deduplicates numeric/string IDs, preserves participation and excludes other origins', () => {
+  const merged = mergeFriendsTableRooms(
+    [{ rid: 9, name: 'Old', participation_status: 1 }, { rid: 0 }, { rid: 8, origin_type: 1 }],
+    [room(9, 4, { rid: '9', name: 'Live', participation_status: 0 }), room(8, 1)],
+    [room(7, 3, { share_table: 1 }), room(6, 3, { share_table: 2 })],
+  )
+  assert.deepEqual(merged.map(room => String(room.rid)), ['9', '7', '6'])
+  assert.equal(merged[0]?.name, 'Live')
+  assert.equal(merged[0]?.participation_status, 1)
+  assert.equal(merged[0]?.origin_type, 4)
+})
+
+test('account changes and disposal discard late friend-room responses without clearing the active request state', async () => {
+  state.game.isRealUser = true
+  const scope = effectScope()
+  const feed = scope.run(() => useFriendsTableFeed())!
+  assert.equal(pending.length, 1)
+  state.game.loginUserId = '2'
+  assert.equal(pending.length, 2)
+  pending[0].resolve({ code: 0, data: { records: [{ rid: 1 }] } })
+  await Promise.resolve()
+  assert.deepEqual(feed.visibleRooms.value, [])
+  assert.equal(feed.loading.value, true)
+  pending[1].resolve({ code: 0, data: { records: [{ rid: 2 }] } })
+  await Promise.resolve()
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [2])
+  assert.equal(feed.loading.value, false)
+  const refresh = feed.refresh()
+  scope.stop()
+  pending[2].resolve({ code: 0, data: { records: [{ rid: 3 }] } })
+  await refresh
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [2])
+})
+
+test('password category contains all friend tables and excludes club tables even when password protected', () => {
+  const records = [
+    room(1, 4), room(2, 4, { private_room: 1 }),
+    room(3, 3, { relate_club_ids: [10], share_table: 1 }),
+    room(4, 3, { relate_club_ids: [10, 20], share_table: 2, private_room: 1 }),
+    room(5, 3, { relate_club_ids: [0] }),
+  ]
+  assert.deepEqual(filterFriendsTableRooms(records, 'all'), records)
+  assert.deepEqual(filterFriendsTableRooms(records, 'private').map(room => room.rid), [1, 2])
+  assert.deepEqual(filterFriendsTableRooms(records, 10).map(room => room.rid), [3, 4, 5])
+  assert.deepEqual(filterFriendsTableRooms(records, 20).map(room => room.rid), [4, 5])
+  assert.deepEqual(filterFriendsTableRooms(records, 0), [])
+  assert.equal(records.length, 5)
+})
+
+test('closed rooms and unsupported games do not appear in the list or inflate club counts', () => {
+  const records = activeFriendsTableRooms([
+    room(1, 3, { relate_club_ids: [10], status: 1 }),
+    room(2, 3, { relate_club_ids: [10], status: 2 }),
+    room(3, 3, { relate_club_ids: [10], status: 3 }),
+    room(4, 3, { relate_club_ids: [10], status: 4 }),
+    room(5, 3, { relate_club_ids: [10], status: 5 }),
+    room(6, 3, { relate_club_ids: [10], game_type: 5 }),
+    room(7, 4),
+  ])
+  assert.deepEqual(records.map(room => room.rid), [1, 2, 4, 7])
+  assert.equal(filterFriendsTableRooms(records, 10).length, 3)
+})

@@ -7,14 +7,14 @@ import { type ClubInfo, useUserInfoStore } from '@/stores/userInfo'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { isMttRecordVisible } from '@/utils/mttVisibility'
-import { checkIsShowForClubAndTribe } from '@/utils/roomVisibility'
+import { checkIsShowForClubAndTribe, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 
 function toSafeInt(value: unknown): number {
   const num = Number(value)
   return Number.isFinite(num) ? Math.floor(num) : 0
 }
 
-/** 首页统计与两个专区共享可见范围：官网汇总已加入俱乐部，渠道使用入口俱乐部。 */
+/** 官网大厅仅平台/联盟内容；好友桌另取俱乐部桌。渠道仍使用入口俱乐部的原有范围。 */
 export function useLobbyFeed() {
   const appConfigStore = useAppConfigStore()
   const mttListStore = useMttListStore()
@@ -30,7 +30,7 @@ export function useLobbyFeed() {
       return [userInfoStore.channelDefaultClub ?? userInfoStore.currentClub]
     }
     const clubs = userInfoStore.clubList.filter((club) => toSafeInt(club.club_id) > 0)
-    // 未加入俱乐部时沿用原有无俱乐部规则，展示接口已授权返回的游客内容。
+    // 未加入俱乐部时仅展示平台内容，不借用缓存的当前俱乐部扩大可见范围。
     return clubs.length ? clubs : [null]
   })
 
@@ -44,14 +44,29 @@ export function useLobbyFeed() {
     )
   }
 
+  function isLobbyOrigin(origin: unknown): boolean {
+    return isChannelPackage.value ||
+      toSafeInt(origin) === ROOM_ORIGIN_TYPE.PLATFORM ||
+      toSafeInt(origin) === ROOM_ORIGIN_TYPE.UNION
+  }
+
   // 在原始列表上筛选一次，同一联盟经多个俱乐部可见时也只展示一份。
   const visibleRooms = computed(() =>
     roomListStore.records.filter((room) =>
+      isLobbyOrigin(room.origin_type) &&
+      visibilityClubs.value.some((club) => isRoomVisibleForClub(room, club)),
+    ),
+  )
+  // 创建时的类型 3（外部）和 5（内部）在列表中均返回 origin_type=3。
+  const visibleClubRooms = computed(() =>
+    roomListStore.records.filter((room) =>
+      toSafeInt(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB &&
       visibilityClubs.value.some((club) => isRoomVisibleForClub(room, club)),
     ),
   )
   const visibleMatches = computed(() =>
     mttListStore.records.filter((record) =>
+      isLobbyOrigin(mttListStore.mttIdMetaMap[toSafeInt(record.match_id)]?.origin_type ?? record.origin_type) &&
       visibilityClubs.value.some((club) =>
         isMttRecordVisible(
           record,
@@ -75,5 +90,5 @@ export function useLobbyFeed() {
     return currentClub ?? clubs.find((club) => isRoomVisibleForClub(room, club)) ?? null
   }
 
-  return { visibleRooms, visibleMatches, resolveRoomClub }
+  return { visibleRooms, visibleClubRooms, visibleMatches, resolveRoomClub }
 }

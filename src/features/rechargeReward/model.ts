@@ -13,7 +13,7 @@ export interface RechargeRewardNotification {
   orderCategory: number
   orderType: number
   rewards: RechargeRewardItem[]
-  /** 133 的 reward_recharge_amount 已由服务端换算并四舍五入为整数 UC，直接展示。 */
+  /** 133 的 reward_gold 表示实际奖励 UC；reward_recharge_amount 仅用于服务端匹配档位。 */
   rewardGold?: number
 }
 
@@ -144,6 +144,8 @@ export function normalizeRechargeRewardNotification(
   if (!isRecord(value)) return null
 
   const rewardSource = firstPresent(
+    value.rewardPropsList,
+    value.reward_props,
     value.rewards,
     value.rewardsList,
     value.reward_list,
@@ -164,8 +166,6 @@ export function normalizeRechargeRewardNotification(
     Math.floor(
       toNumber(
         firstPresent(
-          value.rewardRechargeAmount,
-          value.reward_recharge_amount,
           value.rewardGold,
           value.reward_gold,
           value.rewardTribeGold,

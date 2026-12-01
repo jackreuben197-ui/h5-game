@@ -77,6 +77,7 @@ interface GlobalChatContext {
   tribeId: number
   supportUserId: number
   orderMessage: MatchSupportOrderMessagePayload | null
+  fromTable: boolean
   returnToCocosOnClose: boolean
 }
 
@@ -86,6 +87,7 @@ const chatContext = ref<GlobalChatContext>({
   tribeId: 0,
   supportUserId: 0,
   orderMessage: null,
+  fromTable: false,
   returnToCocosOnClose: false,
 })
 
@@ -286,6 +288,7 @@ function applyContext(payload: OpenGlobalCustomerServiceChatPayload): void {
     tribeId: toSafeInt(payload.tribeId),
     supportUserId: toSafeInt(payload.supportUserId),
     orderMessage: payload.orderMessage ? { ...payload.orderMessage } : null,
+    fromTable: payload.fromTable === true,
     returnToCocosOnClose: payload.returnToCocosOnClose === true,
   }
 }
@@ -716,6 +719,7 @@ function openPanelByFloat(): void {
   chatContext.value.tribeId = 0
   chatContext.value.supportUserId = 0
   chatContext.value.orderMessage = null
+  chatContext.value.fromTable = false
   chatContext.value.returnToCocosOnClose = false
   requestedClubMissing.value = false
   activeChannel.value = null

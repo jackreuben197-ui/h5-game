@@ -90,7 +90,9 @@ export async function postMiscArtiCleIdApi(
   pathParams: Record<string, string | number> = {},
 ): Promise<ApiResponse<MiscArtiCleIdResponseData>> {
   const endpoint = formatPath('/misc/article/{id}', pathParams)
-  const response = await http.post<ApiResponse<MiscArtiCleIdResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<MiscArtiCleIdResponseData>>(endpoint, payload, {
+    allowGuestAccount: true,
+  })
   return response.data
 }
 
@@ -117,7 +119,10 @@ export async function postMiscArtiClenumSetApi(
   payload: MiscArtiClenumSetRequest = {} as MiscArtiClenumSetRequest,
 ): Promise<ApiResponse<MiscArtiClenumSetResponseData>> {
   const endpoint = '/misc/article/num/set'
-  const response = await http.post<ApiResponse<MiscArtiClenumSetResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<MiscArtiClenumSetResponseData>>(endpoint, payload, {
+    allowGuestAccount: true,
+    suppressBusinessToast: true,
+  })
   return response.data
 }
 
@@ -126,7 +131,9 @@ export async function postMiscArtiClePushListApi(
   payload: MiscArtiClePushListRequest = {} as MiscArtiClePushListRequest,
 ): Promise<ApiResponse<MiscArtiClePushListResponseData>> {
   const endpoint = '/misc/article/push/list'
-  const response = await http.post<ApiResponse<MiscArtiClePushListResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<MiscArtiClePushListResponseData>>(endpoint, payload, {
+    allowGuestAccount: true,
+  })
   return response.data
 }
 

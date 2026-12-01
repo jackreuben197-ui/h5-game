@@ -11,8 +11,13 @@ const hooks = registerHooks({
     return nextResolve(specifier, context)
   },
 })
-const { buildGameRewardGroups, buildInviteRewardTiers, toRechargeActivityTiers, rewardProgress } =
-  await import('../src/features/channelC/rewards.ts')
+const {
+  buildGameRewardGroups,
+  buildInviteRewardTiers,
+  toRechargeActivityTiers,
+  formatRechargeRange,
+  rewardProgress,
+} = await import('../src/features/channelC/rewards.ts')
 hooks.deregister()
 const gameRewardGroups = buildGameRewardGroups(
   Object.values(POKER_SMALL_BLINDS_BY_LEVEL)
@@ -132,4 +137,16 @@ test('recharge presentation retains normalized amounts and server metadata', () 
   assert.equal(rewardProgress(-1, 10), 0)
   assert.equal(rewardProgress(1, 0), 0)
   assert.equal(rewardProgress(NaN, 10), 0)
+})
+
+test('recharge ranges show infinity only above one million without changing configured amounts', () => {
+  assert.equal(formatRechargeRange(200, 300), '200-300')
+  assert.equal(formatRechargeRange(401, 999_999), '401-999999')
+  assert.equal(formatRechargeRange(401, 1_000_000), '401-1000000')
+  assert.equal(formatRechargeRange(401, 1_000_001), '401-∞')
+  const tiers = toRechargeActivityTiers([
+    { startAmount: 401, endAmount: 9_999_999, rewardGold: 20, rewards: [] },
+  ])
+  assert.equal(formatRechargeRange(tiers[0]!.from, tiers[0]!.to), '401-∞')
+  assert.equal(tiers[0]!.to, 9_999_999)
 })

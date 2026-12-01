@@ -7,6 +7,8 @@ import { useAppConfigStore } from '@/stores/appConfig'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
 import { checkIsShowForClubAndTribe } from '@/utils/roomVisibility'
 import { filterVisibleMttRecords } from '@/utils/mttVisibility'
+import { useLobbyFeed } from '@/composables/useLobbyFeed'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 export function useChannelCFeed() {
   const rooms = useRoomListStore()
@@ -15,12 +17,17 @@ export function useChannelCFeed() {
   const app = useAppConfigStore()
   const casino = useCasinoStore()
   const diamond = usePlatformDiamondVisibility()
+  const officialFeed = useLobbyFeed()
+  const { isOfficialVersionB } = useOfficialWebsite()
   const club = computed(() => user.channelDefaultClub)
   const clubId = computed(() => Number(club.value?.club_id) || 0)
   const tribeId = computed(
     () => Number((club.value as Record<string, unknown> | null)?.tribe_id) || 0,
   )
   const visibleRooms = computed(() => {
+    if (isOfficialVersionB.value) {
+      return officialFeed.visibleRooms.value.filter((room) => Number(room.game_type) < 5)
+    }
     if (!clubId.value) return []
     return rooms.records.filter(
       (room) =>
@@ -29,6 +36,7 @@ export function useChannelCFeed() {
     )
   })
   const visibleMatches = computed(() => {
+    if (isOfficialVersionB.value) return officialFeed.visibleMatches.value
     if (!clubId.value) return []
     return filterVisibleMttRecords(
       mtts.records,

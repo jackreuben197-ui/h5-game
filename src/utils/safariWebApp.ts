@@ -77,6 +77,19 @@ export function resolveSafariWebAppConfig(
   }
 }
 
+let officialBranding = { label: '', iconUrl: '' }
+
+export function applyOfficialBranding(
+  link: { desktop_name?: string; desktop_icon?: string } | null | undefined,
+): void {
+  officialBranding = {
+    label: normalizedText(link?.desktop_name),
+    iconUrl: normalizedHttpUrl(link?.desktop_icon),
+  }
+  if (typeof document === 'undefined' || isClubLinkContext()) return
+  applySafariWebAppConfig(null)
+}
+
 export function applySafariWebAppConfig(club?: OrgClubSearchInfoData | null): void {
   if (typeof document === 'undefined') {
     return
@@ -127,8 +140,9 @@ export function applySafariWebAppConfig(club?: OrgClubSearchInfoData | null): vo
     updateWebManifest(label, iconUrl, true)
   } else {
     const homeShortcut = resolveHomeShortcutConfig()
-    const label = homeShortcut?.label || OFFICIAL_WEB_NAME
-    const iconUrl = homeShortcut?.iconUrl || OFFICIAL_WEB_ICON
+    const label = homeShortcut?.label || officialBranding.label || OFFICIAL_WEB_NAME
+    const iconUrl = homeShortcut?.iconUrl || officialBranding.iconUrl || OFFICIAL_WEB_ICON
+    const isCustom = Boolean(homeShortcut || officialBranding.label || officialBranding.iconUrl)
 
     document.title = label
     ensureMeta('apple-mobile-web-app-title')?.setAttribute('content', label)
@@ -152,7 +166,7 @@ export function applySafariWebAppConfig(club?: OrgClubSearchInfoData | null): vo
       clearHomeShortcutCache()
     }
 
-    updateWebManifest(label, iconUrl, Boolean(homeShortcut))
+    updateWebManifest(label, iconUrl, isCustom)
   }
 }
 

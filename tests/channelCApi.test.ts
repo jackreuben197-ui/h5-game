@@ -9,9 +9,9 @@ const stubUrl = moduleUrl(`
   export default { async post(...args) { state.calls.push(args); return { data: { code: 0, data: state.data } }; } };
   export const forwardUserClubToCocos = () => {};
   export const forwardUserInfoToCocos = () => {};
-  export const useGameStore = () => ({});
+  export const useGameStore = () => ({ sessionToken: 'api-account' });
   export const pinia = {};
-  export const useUserInfoStore = () => ({});
+  export const useUserInfoStore = () => ({ setClubList() {} });
   export const writeClubListCache = () => {};
   export const isExperienceUserInfo = () => false;
 `)
@@ -39,8 +39,22 @@ const hooks = registerHooks({
 const misc = await import('../src/api/misc.ts')
 const cmsext = await import('../src/api/cmsext.ts')
 const user = await import('../src/api/user.ts')
+const org = await import('../src/api/org.ts')
 const { state } = await import(stubUrl)
 hooks.deregister()
+
+test('invited membership requests retain their captured account token and omit club headers when applying', async () => {
+  state.calls = []
+  state.data = []
+  await org.postOrgClubJoinApi({ club_id: 97 }, 'api-account')
+  await user.getUserClubApi('api-account')
+  assert.equal(state.calls[0][0], '/org/club/user/join/apply')
+  assert.deepEqual(state.calls[0][1], { club_id: 97 })
+  assert.equal(state.calls[0][2].xClub, false)
+  assert.equal(state.calls[0][2].authToken, 'api-account')
+  assert.equal(state.calls[1][0], '/org/club/user_club')
+  assert.equal(state.calls[1][2].authToken, 'api-account')
+})
 
 test('existing extension-service room APIs preserve nested responses and send new fields at the body root', async () => {
   state.calls = []

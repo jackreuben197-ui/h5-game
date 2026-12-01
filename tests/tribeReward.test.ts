@@ -111,7 +111,7 @@ test('queued reward descriptions follow recharge source and the server activity 
   enqueueReward(state, { ...receipt('hand'), rewardKind: 1 }, remember, false)
   enqueueReward(state, { ...receipt('invite'), rewardKind: 2 }, remember, false)
   showNextReward(state, true)
-  assert.equal(rewardReceiptSourceKey(state.current!), 'UIChannelC_GameReward')
+  assert.equal(rewardReceiptSourceKey(state.current!), 'UIChannelC_DailyGameReward')
   state.current = null
   showNextReward(state, true)
   assert.equal(rewardReceiptSourceKey(state.current!), 'UIChannelC_InviteTitle')

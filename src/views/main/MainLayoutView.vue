@@ -22,6 +22,7 @@ import { localStore } from '@/utils/localStore'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isPrivateDomainMode } from '@/utils/channelPackage'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 defineOptions({ name: 'MainLayoutView' })
 
@@ -32,6 +33,7 @@ const appConfigStore = useAppConfigStore()
 const userInfoStore = useUserInfoStore()
 const { setLocale } = useTextI18n()
 const { isVersionB, isVersionC } = useChannelBottomMenu()
+const { isOfficialVersionB } = useOfficialWebsite()
 
 // 主容器背景图：全页面共用一张底图，首页使用 main_bg2.png。
 const LIGHT_THEME_TABS: ReadonlyArray<MainTabKey> = [
@@ -65,12 +67,16 @@ const isOwnRoute = computed(() => route.matched[0]?.path === '/')
 const isHomeMenu = computed(() => route.name === 'lobby')
 const isSearchRoute = computed(() => route.name === 'channel-c-search')
 const hideBottomMenu = computed(
-  () => isSearchRoute.value || (isVersionC.value && route.name === 'message'),
+  () =>
+    isSearchRoute.value ||
+    (isVersionC.value && route.name === 'message') ||
+    (isOfficialVersionB.value && route.name === 'club'),
 )
 const isChannelCPage = computed(
   () =>
     isSearchRoute.value ||
-    (isVersionC.value && (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
+    ((isVersionC.value || isOfficialVersionB.value) &&
+      (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
 )
 const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
 const isGuestPreview = computed(() => !gameStore.isRealUser)
@@ -364,7 +370,6 @@ watch(
 .main-layout--search .main-layout-content {
   padding-top: var(--app-content-safe-area-top, env(safe-area-inset-top));
 }
-
 .main-layout--without-tabs .main-layout-content {
   padding-bottom: env(safe-area-inset-bottom);
 }

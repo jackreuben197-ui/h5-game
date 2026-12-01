@@ -386,11 +386,17 @@ CMS / 扩展服务协作时，牌桌新展示字段在请求 body 顶层，原�
 | `sb` / `prop_value` | 分单位，只在展示归一化时除以 100 一次 |
 | `prop_name` | 服务端多语言名称 ID，先解析公共名称模板，再回退语言包 / 原文 |
 
+`hand_reward` 的 `current_count`、`completed`、`earned`、`rewarded`、`delivered` 均以每手牌结算时的 UTC+0 日期为统计周期；`hand_count` 是每日目标。每档每日发奖一次，00:00 重新开始，未完成手数不结转。H5 在 UTC 跨日、页面恢复及已有奖励通知到达时查询实际进度，隐藏过期的对局快照，不自行构造今日 0 手或累加进度。详见 [每日对局奖励前后端对接](daily-hand-rewards.md)。
+
+首充和日常充值的档位均包含起始、结束值，可留空档但不能重叠或共用边界。服务端按单笔购买 UC 向下取整后匹配（如 300.5 UC 按 300 匹配），超过最高档结束金额仍按最高档发奖。H5 仅当结束值大于 1000000 时显示 `∞`，等于 1000000 时显示数字；保留接口返回的实际区间，不在前端重新判断奖励，弹窗不再显示区间描述文案。
+
 ### 3.3 活动奖励通知
 
 订阅 `155 / Code.MSG_S_TRIBE_ACTIVITY_REWARD`，使用共享包正式 `ServerMessageTribeActivityReward` 解码：`order_no`、`tribe_id`、`club_id`、`reward_kind`、`tier`、`reward_gold`、`reward_props`。
 
 `reward_kind=1` 为对局，2 为邀新；未知类型使用通用到账标题，旧 133 沿用充值来源。保留 `reward_kind/tier`，按 `order_no` 去重；155 可补全同单旧 133 正在展示或排队的内容。旧订单成功通知继续负责关闭支付弹窗。
+
+133 的 `reward_recharge_amount` 是用于匹配档位的单笔购买 UC 向下取整值，不能作为奖励展示；`reward_gold` 才是实际奖励 UC，`reward_props` 仍为奖励道具。无奖励的成功充值仍关闭支付弹窗。
 
 H5 不可见时活动通知排队，回到大厅后展示；旧充值通知保留牌局中不补弹的行为。登出 / 切号清空队列，活动通知刷新同俱乐部或同联盟的已打开活动页，不在前端发奖或累加钱包。
 

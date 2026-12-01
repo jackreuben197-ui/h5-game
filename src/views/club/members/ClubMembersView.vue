@@ -29,6 +29,7 @@ import icSearch from '@/assets/icons/ic_search.svg'
 import backspaceIcon from '@/assets/icons/backspace_figma.svg'
 import icUserShadow from '@/assets/icons/ic_user_shadow.png'
 import icJackpotChecked from '@/assets/icons/ic_jackpot_checked.svg'
+import imgMemberAgent from '@/assets/icons/club_member_agent.svg'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useGameStore } from '@/stores/game'
 import { USER_STORE_CLUB_MANAGE } from '@/utils/indexedDB'
@@ -42,6 +43,10 @@ const backgroundStyle = computed(() => ({
   '--club-members-bg-dark': `url(${mainBgUrl})`,
   '--club-members-bg-light': `url(${mainBgLightUrl})`,
 }))
+
+const props = withDefaults(defineProps<{ agentManagement?: boolean }>(), {
+  agentManagement: false,
+})
 
 type TabKey = 'account' | 'record'
 type MemberRole = string
@@ -230,7 +235,7 @@ function fundSummaryCacheKey(): string {
 }
 
 function fundMembersCacheKey(): string {
-  return `${fundClubId()}_fund_members`
+  return `${fundClubId()}_${props.agentManagement ? 'management' : 'fund'}_members`
 }
 
 function fundRecordsCacheKey(): string {
@@ -287,6 +292,9 @@ const availableFundAssetTabs = computed<FundAssetTab[]>(() => {
 const members = ref<MemberItem[]>([])
 
 const memberTotalText = computed(() => {
+  if (props.agentManagement) {
+    return String(clubMemberTotal.value ?? membersTotal.value)
+  }
   const cachedTotal = toSafeNumber(userInfoStore.currentClub?.club_members)
   const total = clubMemberTotal.value ?? (cachedTotal || members.value.length)
   const upperLimit = toSafeNumber(userInfoStore.currentClub?.upper_limit)
@@ -1043,6 +1051,7 @@ async function fetchMembers(reset = false, silent = false): Promise<void> {
       club_id: currentClub?.club_id,
       club_random_id: currentClub?.random_id,
       search: searchAtStart,
+      ...(props.agentManagement ? { user_type: 0 } : {}),
       sort_type: 8,
       order_type: 2,
       gold_type: 1,
@@ -1074,10 +1083,12 @@ async function fetchMembers(reset = false, silent = false): Promise<void> {
     membersTotal.value = total
     memberListTotalGold.value = toSafeNumber(response.data.total_info?.total_gold)
 
-    // 只有未筛选的列表总数才代表俱乐部真实人数，搜索结果不能覆盖页头人数。
+    // 未搜索时保留本页总数；当前角色可见的成员数不能覆盖俱乐部总人数。
     if (reset && !searchAtStart) {
       clubMemberTotal.value = total
-      userInfoStore.syncCurrentClubFields({ club_members: total })
+      if (!props.agentManagement) {
+        userInfoStore.syncCurrentClubFields({ club_members: total })
+      }
     }
 
     if (hasValidTotal) {
@@ -1549,9 +1560,13 @@ onMounted(() => {
     const hit = await restoreFundCache()
     await Promise.all([
       fetchMembers(true, hit.members),
-      fetchClubGoldSummary(hit.summary),
-      fetchRecordRows(true, hit.records),
-      refreshClubCapacity(),
+      ...(props.agentManagement
+        ? []
+        : [
+            fetchClubGoldSummary(hit.summary),
+            fetchRecordRows(true, hit.records),
+            refreshClubCapacity(),
+          ]),
     ])
   })()
 })
@@ -1559,7 +1574,11 @@ onMounted(() => {
 
 <template>
   <div class="page-shell club-members-desktop-page club-members-bg" :style="backgroundStyle">
-    <HeaderBack :title="t('UIGuildMemberDetailspermissions005')">
+    <HeaderBack
+      :title="
+        t(props.agentManagement ? 'UIClub_AgentManager_TitleT' : 'UIGuildMemberDetailspermissions005')
+      "
+    >
       <template #right>
         <p class="member-total">
           {{ t('UIClub_Text27') }} <span>{{ memberTotalText }}</span>
@@ -1567,7 +1586,7 @@ onMounted(() => {
       </template>
     </HeaderBack>
     <div class="club-members">
-      <nav class="member-tabs" :aria-label="t('UIClub_Fund3')">
+      <nav v-if="!props.agentManagement" class="member-tabs" :aria-label="t('UIClub_Fund3')">
         <button
           type="button"
           class="tab-btn"
@@ -1586,8 +1605,8 @@ onMounted(() => {
         </button>
       </nav>
 
-      <template v-if="activeTab === 'account'">
-        <section class="summary-card">
+      <template v-if="props.agentManagement || activeTab === 'account'">
+        <section v-if="!props.agentManagement" class="summary-card">
           <div class="summary-grid summary-grid--top">
             <div v-for="item in summaryTop" :key="item.label" class="summary-item">
               <p class="summary-label">{{ item.label }}</p>
@@ -1630,8 +1649,15 @@ onMounted(() => {
           :aria-label="t('UIGuild_MemberList')"
           @scroll="onMembersScroll"
         >
-          <article v-for="member in members" :key="member.id" class="member-card">
-            <span class="role-badge" :class="roleClass(member.role)">{{ member.role }}</span>
+          <article
+            v-for="member in members"
+            :key="member.id"
+            class="member-card"
+            :class="{ 'member-card--management': props.agentManagement }"
+          >
+            <span class="role-badge" :class="roleClass(member.role)">
+              {{ member.identityType === 'agent' ? t('UIGuild_FilterButtonVip') : member.role }}
+            </span>
 
             <div class="member-main" @click="openMemberDetail(member)">
               <div class="member-left">
@@ -1651,13 +1677,24 @@ onMounted(() => {
                 </div>
               </div>
 
-              <p v-if="!hideDiamondElements" class="member-diamond">
+              <div v-if="props.agentManagement" class="member-agent">
+                <div class="member-agent-label">
+                  <img :src="imgMemberAgent" alt="" aria-hidden="true" />
+                  <span>{{ t('UIClub_Agent2') }}</span>
+                </div>
+                <p class="member-agent-name" :title="member.agentName">{{ member.agentName }}</p>
+              </div>
+              <p v-else-if="!hideDiamondElements" class="member-diamond">
                 <img :src="imgDiamond" alt="" aria-hidden="true" />
                 <span>{{ member.diamond }}</span>
               </p>
             </div>
 
-            <div class="member-data-strip" @click="openFundSheet(member)">
+            <div
+              v-if="!props.agentManagement"
+              class="member-data-strip"
+              @click="openFundSheet(member)"
+            >
               <div class="data-item">
                 <p class="data-label">
                   <img :src="imgChips" alt="" aria-hidden="true" />
@@ -2729,6 +2766,97 @@ onMounted(() => {
   object-fit: contain;
 }
 
+.member-card--management {
+  .member-main {
+    justify-content: flex-start;
+    gap: 1.4527rem;
+  }
+
+  .member-left {
+    flex: 0 1 4.50378rem;
+  }
+
+  .member-avatar {
+    flex-shrink: 0;
+    height: 1.04236rem;
+  }
+
+  .member-base {
+    flex: 1;
+  }
+
+  .member-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 0.83;
+  }
+
+  .id-pill {
+    border-radius: 0.11232rem;
+    background: rgba(255, 255, 255, 0.4);
+  }
+
+  .member-id-row {
+    font-family: var(--font-family-sf);
+    font-weight: 590;
+  }
+
+  .role-badge {
+    top: -0.09394rem;
+    left: -0.0065rem;
+    min-height: 0;
+    padding: 0.10885rem 0.14843rem;
+    border-radius: 0.26667rem;
+    font-family: 'PingFang SC', var(--font-family-sans);
+    font-weight: 500;
+    line-height: 0.21333rem;
+    box-shadow:
+      0.01424rem 0.01424rem 0.03563rem rgba(0, 0, 0, 0.4),
+      inset -0.00357rem -0.00357rem 0.00357rem rgba(0, 0, 0, 0.9),
+      inset 0.00357rem 0.00357rem 0.00357rem #fff;
+  }
+}
+
+.member-agent {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.11653rem;
+  min-width: 0;
+  color: #fff;
+  font-size: 0.25704rem;
+  line-height: 0.83;
+}
+
+.member-agent-label {
+  display: flex;
+  align-items: center;
+  gap: 0.08545rem;
+  white-space: nowrap;
+
+  img {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  span {
+    opacity: 0.7;
+    font-weight: 300;
+  }
+}
+
+.member-agent-name {
+  margin: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  font-family: 'Noto Sans SC', var(--font-family-sans);
+}
+
 .member-data-strip {
   margin-top: 0.16064rem;
   padding: 0.11824rem 0.58277rem;
@@ -3226,8 +3354,13 @@ onMounted(() => {
 
     .member-name,
     .member-diamond,
+    .member-agent,
     .member-id-row {
       color: #222;
+    }
+
+    .member-agent-label img {
+      filter: brightness(0.15);
     }
 
     .id-pill {

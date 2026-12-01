@@ -21,8 +21,11 @@ const tiers = computed(() => props.groups[level.value] ?? [])
 </script>
 
 <template>
-  <ChannelCRewardFrame v-model:show="show" :title="t('UIChannelC_GameReward')">
-    <p class="c-reward-intro">{{ t('UIChannelC_RewardIntro') }}</p>
+  <ChannelCRewardFrame v-model:show="show" :title="t('UIChannelC_DailyGameReward')">
+    <div class="c-game-reward-rules">
+      <p class="c-reward-intro">{{ t('UIChannelC_RewardIntro') }}</p>
+      <p class="c-game-reward-reset">{{ t('UIChannelC_DailyRewardReset') }}</p>
+    </div>
     <div class="c-reward-tabs" role="tablist" :aria-label="t('adaptation20006')">
       <button
         v-for="(key, index) in levels"
@@ -96,6 +99,19 @@ const tiers = computed(() => props.groups[level.value] ?? [])
 
 <style scoped lang="scss">
 @use './reward-common' as *;
+.c-game-reward-rules {
+  margin-bottom: r(9.7);
+}
+.c-game-reward-rules .c-reward-intro {
+  margin-bottom: r(3);
+}
+.c-game-reward-reset {
+  margin: 0;
+  color: #bcdbd1;
+  text-align: center;
+  font-size: r(9);
+  line-height: 1.5;
+}
 .c-reward-tabs {
   margin: 0 r(6.07) r(7.58);
 }

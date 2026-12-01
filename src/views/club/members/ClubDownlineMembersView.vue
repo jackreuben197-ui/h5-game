@@ -17,6 +17,7 @@ import imgBalance from '@/assets/icons/icon_credit_chip.png'
 import imgSearch from '@/assets/icons/club_search.svg'
 import imgInfo from '@/assets/icons/tips.svg'
 import { extractInvitationLink } from '@/utils/clubInvitation'
+import { isTemporaryInviteHost, resolveChannelClubInviteFields } from '@/utils/channelPackage'
 import { appendInvitationRandomId } from '@/utils/playerInvitation'
 import { saveQrCodeImage } from '@/utils/qrcode'
 import { formatUC } from '@/utils/roomVisibility'
@@ -227,9 +228,15 @@ async function loadInvitationLink() {
     return
   }
 
+  const temporaryClubCode = isTemporaryInviteHost()
+    ? resolveChannelClubInviteFields(currentClub, userInfoStore.channelDefaultClub).clubInviteCode
+    : undefined
   const cached = userInfoStore.getClubAgentInvitation(currentClub.random_id)
   if (cached) {
-    invitationLink.value = appendInvitationRandomId(cached, userInfoStore.userInfo?.user?.un_id)
+    const link = isTemporaryInviteHost()
+      ? extractInvitationLink({ invitation_link: cached }, temporaryClubCode)
+      : cached
+    invitationLink.value = appendInvitationRandomId(link, userInfoStore.userInfo?.user?.un_id)
     return
   }
 
@@ -247,7 +254,10 @@ async function loadInvitationLink() {
       return
     }
 
-    const link = extractInvitationLink(response.data, currentClub.invitation_code)
+    const link = extractInvitationLink(
+      response.data,
+      temporaryClubCode || currentClub.invitation_code,
+    )
     const finalLink = appendInvitationRandomId(link, userInfoStore.userInfo?.user?.un_id)
 
     invitationLink.value = finalLink

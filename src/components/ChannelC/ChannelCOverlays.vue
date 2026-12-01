@@ -2,10 +2,13 @@
 import { computed, ref, watch } from 'vue'
 import { requireRealUser } from '@/session/realUserGate'
 import { useGameStore } from '@/stores/game'
+import { useUserInfoStore } from '@/stores/userInfo'
+import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useTribeRewardStore } from '@/stores/tribeReward'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
 import ClubNoticeDialog from '@/components/Club/ClubNoticeDialog.vue'
 import { useClubNoticePopup } from '@/composables/useClubNoticePopup'
+import { useDailyHandRewardRefresh } from '@/composables/useDailyHandRewardRefresh'
 import type { ChannelCAction, RewardKind } from '@/features/channelC/rewards'
 import ChannelCGameRewards from './ChannelCGameRewards.vue'
 import ChannelCRechargeRewards from './ChannelCRechargeRewards.vue'
@@ -21,6 +24,7 @@ const props = defineProps<{
 const active = ref<RewardKind | null>(null)
 const rewards = useTribeRewardStore()
 const game = useGameStore()
+const user = useUserInfoStore()
 const showGame = computed({
   get: () => active.value === 'game',
   set: (value) => {
@@ -42,6 +46,7 @@ const showInvite = computed({
 const { show: showNotice, notices, open: openNotice } = useClubNoticePopup()
 
 function open(action: ChannelCAction) {
+  if (!isChannelCActionVisible(action, user.channelDefaultClub)) return
   if (action === 'notice') {
     void openNotice(props.clubId, props.announcement)
   } else if (action === 'support') {
@@ -55,9 +60,17 @@ function open(action: ChannelCAction) {
   }
 }
 
+watch(
+  () => active.value && isChannelCActionVisible(active.value, user.channelDefaultClub),
+  (visible) => {
+    if (!visible) active.value = null
+  },
+)
+
 function loadRewards(force = false) {
   if (active.value && game.isRealUser) void rewards.load(props.clubId, force)
 }
+useDailyHandRewardRefresh(() => showGame.value, () => loadRewards(true))
 watch([active, () => props.clubId, () => game.sessionToken, () => game.loginUserId], () =>
   loadRewards(),
 )

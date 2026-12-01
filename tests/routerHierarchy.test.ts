@@ -40,6 +40,7 @@ test('module route hierarchy keeps public paths and names stable', () => {
   const cases = [
     ['/home', 'lobby'],
     ['/club', 'club'],
+    ['/club/agents', 'club-agents'],
     ['/club/member/42/agent-profit', 'club-member-agent-profit'],
     ['/club/jackpot/pool-reward/reward-records', 'club-jackpot-pool-reward-reward-records'],
     ['/message/detail', 'message-detail'],
@@ -60,6 +61,12 @@ test('legacy guest home path still lands on the lobby', async () => {
   await router.push('/guest/home?invite_code=abc')
   assert.equal(router.currentRoute.value.name, 'lobby')
   assert.equal(router.currentRoute.value.query.invite_code, 'abc')
+})
+
+test('agent management opens the member list in its dedicated mode', () => {
+  const agentRoute = router.resolve('/club/agents').matched.at(-1)!
+  assert.deepEqual(agentRoute.props.default, { agentManagement: true })
+  assert.equal(router.resolve('/club/member/42').name, 'club-member-detail')
 })
 
 test('first-level tabs and content pages keep their desktop layouts', () => {

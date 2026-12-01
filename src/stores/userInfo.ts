@@ -14,6 +14,7 @@ import {
   isOfficialPackageHost,
   isPlatformQrCodeHost,
   isPrivateDomainMode,
+  isTemporaryInviteHost,
   resolveAgentInviteCode,
   resolveInviteCode,
   resolveUrlClubId,
@@ -97,6 +98,7 @@ function normalizeDefaultClub(club: OrgClubSearchInfoData | undefined): ClubInfo
 // - 有 in-flight 请求时并发调用共享同一个 promise
 let channelDefaultClubLoaded = false
 let channelDefaultClubInFlight: Promise<ClubInfo | null> | null = null
+let temporaryInviteContext = ''
 
 export const useUserInfoStore = defineStore('h5-userInfo-store', {
   state: (): UserInfoState => ({
@@ -244,6 +246,21 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
     async ensureChannelDefaultClub(): Promise<ClubInfo | null> {
       const hostname =
         typeof window === 'undefined' ? '' : window.location.hostname.trim().toLowerCase()
+      const temporaryContext = isTemporaryInviteHost(hostname)
+        ? `${hostname}:${resolveInviteCode(hostname)}`
+        : ''
+      if (temporaryContext && temporaryContext !== temporaryInviteContext) {
+        temporaryInviteContext = temporaryContext
+        channelDefaultClubLoaded = false
+        channelDefaultClubInFlight = null
+        this.channelDefaultClub = null
+        this.currentClubId = ''
+      }
+      const isCurrentContext = () =>
+        !temporaryContext ||
+        (temporaryInviteContext === temporaryContext &&
+          isTemporaryInviteHost() &&
+          `${hostname}:${resolveInviteCode()}` === temporaryContext)
       // 普通本地开发且无俱乐部 URL 参数时无需请求渠道俱乐部；但渠道包模拟或带参数链接必须正常初始化。
       if (hostname === 'localhost' && !isChannelPackageHost(hostname) && !hasClubLinkParams()) {
         this.channelDefaultClub = null
@@ -264,6 +281,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       channelDefaultClubInFlight = (async () => {
         try {
           await useAppConfigStore().ensurePlatformDomainsReady()
+          if (!isCurrentContext()) return null
 
           // “邀请码.二维码域名”必须按邀请码查询，不能当成俱乐部独立 CNAME 域名。
           const channelInviteCode = extractInviteCodeFromSubdomain(hostname)
@@ -303,6 +321,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
                   : {}
 
           const response = await postOrgClubDefaultApi(payload)
+          if (!isCurrentContext()) return null
           if (Number(response.code) !== 0) {
             throw new Error(String(response.msg || '渠道俱乐部加载失败'))
           }
@@ -344,11 +363,12 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
           return club
         } catch (error) {
           console.warn('[userInfo] ensureChannelDefaultClub failed:', error)
+          if (!isCurrentContext()) return null
           this.isChannelDefaultClubResolved = true
           applySafariWebAppConfig(this.channelDefaultClub)
           return this.channelDefaultClub
         } finally {
-          channelDefaultClubInFlight = null
+          if (isCurrentContext()) channelDefaultClubInFlight = null
         }
       })()
 
@@ -459,6 +479,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       this.clubAgentInvitations = {}
       channelDefaultClubLoaded = false
       channelDefaultClubInFlight = null
+      temporaryInviteContext = ''
     },
     clearPrivateInfo(): void {
       // 游客预览仍需保留渠道俱乐部的公开资料，只清真实账号维度的数据。

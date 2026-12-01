@@ -45,6 +45,12 @@ const stubs: Record<string, string> = {
 }
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === '@/utils/entryLocation') {
+      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+    }
+    if (specifier === '@/features/officialLink/config') {
+      return { url: new URL('../src/features/officialLink/config.ts', import.meta.url).href, shortCircuit: true }
+    }
     return stubs[specifier]
       ? { url: stubs[specifier], shortCircuit: true }
       : nextResolve(specifier, context)

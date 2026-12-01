@@ -929,12 +929,13 @@ export async function postOrgClubUserInfoApi(
 // 对齐 cocos WebOrgClubJoin.API
 export async function postOrgClubJoinApi(
   payload: OrgClubJoinRequest = {} as OrgClubJoinRequest,
-  options: Partial<HttpRequestConfigExt> = {},
+  options: Partial<HttpRequestConfigExt> | string = {},
 ): Promise<ApiResponse<OrgClubJoinResponseData>> {
   const endpoint = '/org/club/user/join/apply'
+  const extraOptions = typeof options === 'string' ? (options ? { authToken: options } : {}) : options
   const requestOptions = {
     xClub: false,
-    ...options,
+    ...extraOptions,
   } as HttpRequestConfigExt
   const response = await http.post<ApiResponse<OrgClubJoinResponseData>>(
     endpoint,

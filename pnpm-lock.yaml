@@ -18,8 +18,8 @@ importers:
         specifier: git+ssh://git@github.com/jackreuben197-ui/h5-cc-bridge.git#dev_merge_1002
         version: https://codeload.github.com/jackreuben197-ui/h5-cc-bridge/tar.gz/11736ea1ad5ac724d42cbef78cd56004d91cde94
       '@silenthill/h5-cc-i18n':
-        specifier: github:jackreuben197-ui/h5-cc-i18n#dev_merge_1113
-        version: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/849c2ee56cee290b9532f3d9ecbac25061a5f23f
+        specifier: github:jackreuben197-ui/h5-cc-i18n#dev_merge_1201
+        version: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/d8bd97ecc4d5af4e38f3c9850165079410648ef3
       '@vueuse/core':
         specifier: ^14.2.1
         version: 14.2.1(vue@3.5.32(typescript@6.0.2))
@@ -1064,8 +1064,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-arb68xdqzvMuXQeST8pnE+iveyNVzC9Gq2Jdtrss+XSTzUd2e66fTHAU1E3Vnz0jmdbfkhJ8mzcbDFIF4onduQ==, tarball: https://codeload.github.com/jackreuben197-ui/h5-cc-bridge/tar.gz/11736ea1ad5ac724d42cbef78cd56004d91cde94}
     version: 0.1.0
 
-  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/849c2ee56cee290b9532f3d9ecbac25061a5f23f':
-    resolution: {gitHosted: true, tarball: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/849c2ee56cee290b9532f3d9ecbac25061a5f23f}
+  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/d8bd97ecc4d5af4e38f3c9850165079410648ef3':
+    resolution: {gitHosted: true, tarball: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/d8bd97ecc4d5af4e38f3c9850165079410648ef3}
     version: 1.0.0
 
   '@tybys/wasm-util@0.10.1':
@@ -3497,7 +3497,7 @@ snapshots:
 
   '@silenthill/h5-cc-bridge@https://codeload.github.com/jackreuben197-ui/h5-cc-bridge/tar.gz/11736ea1ad5ac724d42cbef78cd56004d91cde94': {}
 
-  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/849c2ee56cee290b9532f3d9ecbac25061a5f23f': {}
+  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/d8bd97ecc4d5af4e38f3c9850165079410648ef3': {}
 
   '@tybys/wasm-util@0.10.1':
     dependencies:

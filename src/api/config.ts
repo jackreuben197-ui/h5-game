@@ -1,4 +1,6 @@
 import http, { type HttpRequestOptionsExt } from '@/api/http'
+import { readOfficialChannel } from '@/features/officialLink/config'
+import { getEntryLocation } from '@/utils/entryLocation'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   BaseConfigCombineData,
@@ -76,9 +78,10 @@ export async function postBaseConfigCombineApi(
 export async function postBeforeLoginConfigApi(
   payload: BeforeLoginConfigRequest,
 ): Promise<ApiResponse<BeforeLoginConfigData>> {
+  const channel = readOfficialChannel(getEntryLocation().href)
   const response = await http.post<ApiResponse<BeforeLoginConfigData>>(
     '/config/before/login/config',
-    payload,
+    { ...payload, ...(channel ? { official_channel: channel } : {}) },
   )
   return response.data
 }

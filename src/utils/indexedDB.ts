@@ -120,7 +120,7 @@ export async function replacePublicCacheEntries<T>(
 // 新增 store：① 加常量 ② 加进 UserCacheStoreName union 与 USER_CACHE_STORES
 // ③ 把 USER_CACHE_DB_VERSION + 1（旧用户下次 open 会触发 onupgradeneeded 补建 store）。
 const USER_CACHE_DB_PREFIX = 'user_cache_'
-const USER_CACHE_DB_VERSION = 9
+const USER_CACHE_DB_VERSION = 10
 
 export const USER_STORE_CLUB_LIST = 'club_list'
 // 生涯单一 store：战绩(record)与数据(data)合用一个 object store，
@@ -149,6 +149,8 @@ export const USER_STORE_CLUB_MANAGE = 'club_manage'
 // 审核（同意/拒绝）不止发生在消息页：GlobalMessageTodoNotice 悬浮窗和 MSG_S_TODO_LIST
 // WS 推送也会让 credit/uc 数据过期，这两处也需要经 messageCenterCache 的失效函数同步。
 export const USER_STORE_MESSAGE = 'message'
+// 平台资讯按语言缓存累计推送组及分页状态，返回列表时先展示缓存再静默更新。
+export const USER_STORE_OFFICIAL_NEWS = 'official_news'
 
 // cocos 通过 bridge 写入的 store；与 h5 自己的 store 同库不同名，
 // h5 对 bridge 收到的 store 必须做白名单校验，未列入这里的请求一律忽略。
@@ -174,6 +176,7 @@ export type UserCacheStoreName =
   | typeof USER_STORE_H5_REPLAY
   | typeof USER_STORE_CLUB_MANAGE
   | typeof USER_STORE_MESSAGE
+  | typeof USER_STORE_OFFICIAL_NEWS
   | CcCacheStoreName
 
 const USER_CACHE_STORES: UserCacheStoreName[] = [
@@ -183,6 +186,7 @@ const USER_CACHE_STORES: UserCacheStoreName[] = [
   USER_STORE_H5_REPLAY,
   USER_STORE_CLUB_MANAGE,
   USER_STORE_MESSAGE,
+  USER_STORE_OFFICIAL_NEWS,
   ...CC_CACHE_STORES,
 ]
 

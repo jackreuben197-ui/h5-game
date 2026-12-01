@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { useTheme } from '@/composables/useTheme'
 import FriendTableInviteDialog from './FriendTableInviteDialog.vue'
@@ -21,6 +21,7 @@ import clubBackgroundLight from '@/assets/officialB/friends/current/club-bg-ligh
 
 const router = useRouter()
 const { isLight } = useTheme()
+const hasLongLabels = computed(() => ['en', 'pt'].includes(getLocale()))
 const artwork = computed(() => isLight.value
   ? { createBack: createBackLight, createFront: createFrontLight, createBackground: createBackgroundLight, joinBackground: joinBackgroundLight, clubBackground: clubBackgroundLight }
   : { createBack, createFront, createBackground, joinBackground, clubBackground })
@@ -44,10 +45,10 @@ function openClubs(join = false): void {
 </script>
 
 <template>
-  <section class="friend-entry-grid" :aria-label="t('UILanding_Table2')">
+  <section class="friend-entry-grid" :class="{ 'friend-entry-grid--long-labels': hasLongLabels }" :aria-label="t('UILanding_Table2')">
     <button type="button" class="friend-entry-card friend-entry-card--create" :style="cardBackground(artwork.createBackground)" @click="createTable">
       <strong>{{ t('UIFriendsTable_Round') }}</strong>
-      <span>{{ t('UIFriendsTable_Text') }}</span>
+      <span :title="t('UIFriendsTable_Text')">{{ t('UIFriendsTable_Text') }}</span>
       <span class="friend-create-art" aria-hidden="true">
         <img class="friend-create-back" :src="artwork.createBack" alt="" />
         <img class="friend-create-front" :src="artwork.createFront" alt="" />
@@ -55,14 +56,14 @@ function openClubs(join = false): void {
     </button>
     <button type="button" class="friend-entry-card friend-entry-card--join" :style="cardBackground(artwork.joinBackground)" @click="joinTable">
       <strong>{{ t('UIFriendsTable_JoinTableGame') }}</strong>
-      <span>{{ t('UIDialogInvitationCodeTitle') }}</span>
+      <span :title="t('UIDialogInvitationCodeTitle')">{{ t('UIDialogInvitationCodeTitle') }}</span>
       <img :src="joinTableArt" alt="" />
     </button>
     <div class="friend-entry-card friend-entry-card--club" :style="cardBackground(artwork.clubBackground)">
       <button type="button" class="friend-club-link" @click="openClubs()">
         <strong>{{ t('UIClub_Info') }}</strong>
         <img class="friend-club-arrow" :src="clubArrow" alt="" />
-        <span>{{ t('UIOfficialB_PlayWithFriends') }}</span>
+        <span :title="t('UIOfficialB_PlayWithFriends')">{{ t('UIOfficialB_PlayWithFriends') }}</span>
         <img :src="clubArt" alt="" />
       </button>
       <div class="friend-club-actions">
@@ -96,9 +97,10 @@ function openClubs(join = false): void {
   background-color: transparent;
   background-repeat: no-repeat;
   background-size: 100% 100%;
+  font-family: inherit;
   cursor: pointer;
-  strong { position: absolute; top: calc(10 * var(--entry-unit)); left: calc(12 * var(--entry-unit)); font-size: calc(16 * var(--entry-unit)); line-height: calc(22 * var(--entry-unit)); font-weight: 900; }
-  span { position: absolute; top: calc(36 * var(--entry-unit)); left: calc(12 * var(--entry-unit)); font-size: calc(12 * var(--entry-unit)); line-height: calc(16 * var(--entry-unit)); font-weight: 500; opacity: 0.88; }
+  strong { position: absolute; top: calc(10 * var(--entry-unit)); left: calc(12 * var(--entry-unit)); font-size: calc(18 * var(--entry-unit)); line-height: calc(24 * var(--entry-unit)); font-weight: 900; }
+  span { position: absolute; top: calc(36 * var(--entry-unit)); left: calc(12 * var(--entry-unit)); max-width: calc(100 * var(--entry-unit)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(13 * var(--entry-unit)); line-height: calc(18 * var(--entry-unit)); font-weight: 700; opacity: 0.88; }
   img { position: absolute; left: calc(114 * var(--entry-unit)); top: calc(5 * var(--entry-unit)); width: calc(58 * var(--entry-unit)); height: calc(58 * var(--entry-unit)); object-fit: contain; }
 }
 .friend-entry-card--create { left: 0; top: 0; width: 51.5598%; height: 45.5752%; }
@@ -138,8 +140,9 @@ function openClubs(join = false): void {
   text-align: left;
   cursor: pointer;
   strong, span { left: calc(18.56 * var(--entry-unit)); }
+  span { max-width: calc(81 * var(--entry-unit)); }
   img { top: calc(37 * var(--entry-unit)); left: calc(99.56 * var(--entry-unit)); width: calc(62 * var(--entry-unit)); height: calc(62 * var(--entry-unit)); }
-  .friend-club-arrow { left: calc(79.56 * var(--entry-unit)); top: calc(14 * var(--entry-unit)); width: calc(6.4 * var(--entry-unit)); height: calc(10.2 * var(--entry-unit)); }
+  .friend-club-arrow { left: calc(85.56 * var(--entry-unit)); top: calc(17 * var(--entry-unit)); width: calc(6.4 * var(--entry-unit)); height: calc(10.2 * var(--entry-unit)); }
 }
 .friend-club-actions {
   position: absolute;
@@ -155,11 +158,24 @@ function openClubs(join = false): void {
     padding: 0;
     background: #ffffff2e;
     color: #fff;
-    font-size: calc(12 * var(--entry-unit));
-    line-height: calc(16 * var(--entry-unit));
+    font-size: calc(14 * var(--entry-unit));
+    line-height: calc(20 * var(--entry-unit));
     font-weight: 700;
     cursor: pointer;
     &:last-child { background: #fff1dbf5; color: #694335; }
+  }
+}
+.friend-entry-grid--long-labels {
+  .friend-entry-card--create, .friend-entry-card--join {
+    strong {
+      top: calc(7 * var(--entry-unit));
+      max-width: calc(102 * var(--entry-unit));
+      max-height: calc(36 * var(--entry-unit));
+      overflow: hidden;
+      font-size: calc(17 * var(--entry-unit));
+      line-height: calc(18 * var(--entry-unit));
+    }
+    > span:not(.friend-create-art) { top: calc(45 * var(--entry-unit)); font-size: calc(12 * var(--entry-unit)); line-height: calc(16 * var(--entry-unit)); }
   }
 }
 .friend-entry-grid {
@@ -175,7 +191,6 @@ function openClubs(join = false): void {
     }
     .friend-club-link {
       span { color: #e5eff8; opacity: 1; }
-      .friend-club-arrow { left: calc(73.56 * var(--entry-unit)); top: calc(16 * var(--entry-unit)); }
     }
     .friend-club-actions button {
       background: #eaf2fa;

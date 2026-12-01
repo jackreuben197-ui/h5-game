@@ -89,7 +89,7 @@ const mttOptions = [
   gap: 0.128rem;
   min-width: 0;
   margin: 0 -0.256rem;
-  padding: 0.25rem 0.256rem;
+  padding: 0 0.256rem 0.25rem;
   background: transparent;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);

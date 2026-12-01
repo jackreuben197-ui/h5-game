@@ -2,7 +2,22 @@ import type { RoomRecord } from '@/api/models/roomcenter'
 import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 
 export function friendTableCreatorName(room: RoomRecord): string {
-  return String(room.creator_nickname || room.creator_name || '').trim()
+  const nickname = String(room.creator_nickname || '').trim()
+  const name = String(room.creator_name || '').trim()
+  if (nickname || name) return nickname || name
+
+  // 旧列表和 WS 不含创建者字段，默认桌名仍保留创建者：昵称的牌桌/牌局。
+  const roomName = String(room.name || '').trim()
+  const defaultName = roomName.match(/^(.+?)(?:的牌桌|的牌局|'s table| - Mesa)(?:-\d+)?$/)
+    ?? roomName.match(/^(?:Game of |Jogo de )(.+?)(?:-\d+)?$/)
+  if (defaultName) return defaultName[1]!.trim()
+
+  // 一键开桌由服务端生成“昵称-序号”，不能把序号当作创建者名字。
+  const origin = Number(room.origin_type)
+  if (origin === ROOM_ORIGIN_TYPE.FRIEND || origin === ROOM_ORIGIN_TYPE.CLUB) {
+    return roomName.match(/^(.+)-[1-9]\d*$/)?.[1]?.trim() || ''
+  }
+  return ''
 }
 
 export function friendTableScope(
@@ -17,7 +32,7 @@ export function friendTableScope(
   return { name: String(room.club_name || owner?.club_name || ''), avatar: String(room.club_logo || owner?.logo || '') }
 }
 
-/** 两种来源均按创建者命名；旧接口未提供创建者时保留服务端牌桌名。 */
+/** 两种来源均按创建者命名；无法识别创建者的自定义名称保留原文。 */
 export function friendTableDisplayName(room: RoomRecord, formatName: (creator: string) => string): string {
   const creator = friendTableCreatorName(room)
   return creator ? formatName(creator) : String(room.name || '').trim()

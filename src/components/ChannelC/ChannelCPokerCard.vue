@@ -20,7 +20,13 @@ import audio from '@/assets/icons/icon_audio.png'
 import video from '@/assets/icons/icon_video.png'
 import { t } from '@/i18n'
 
-const props = defineProps<{ room: RoomRecord; now: number; desktopIconUrl?: string; joining?: boolean; official?: boolean }>()
+const props = defineProps<{
+  room: RoomRecord
+  now: number
+  desktopIconUrl?: string
+  joining?: boolean
+  official?: boolean
+}>()
 defineEmits<{ join: [room: RoomRecord] }>()
 const platformIconUrl = resolveSafariWebAppConfig(null).iconUrl
 const desktopIcon = computed(
@@ -43,18 +49,30 @@ const seatCount = computed(() => Math.max(2, Number(props.room.seat_count) || 8)
 const timeText = computed(() => getRoomTimeText(props.room, props.now))
 const buyIn = computed(() => formatUC(getRoomBuyIn(props.room)))
 const splitStakes = computed(() => props.official && getRoomBuyIn(props.room) / 100 >= 1000)
-const media = computed(() => Number(props.room.anti_cheat_type) === 3
-  ? { icon: video, label: 'UIRoom_RealVedio' }
-  : Number(props.room.anti_cheat_type) === 2 ? { icon: audio, label: 'UIRoom_RealVoice' } : null)
+const media = computed(() =>
+  Number(props.room.anti_cheat_type) === 3
+    ? { icon: video, label: 'UIRoom_RealVedio' }
+    : Number(props.room.anti_cheat_type) === 2
+      ? { icon: audio, label: 'UIRoom_RealVoice' }
+      : null,
+)
 const specialModes = computed(() =>
   [
-    { show: Number(props.room.mushroom_mode) > 0, label: 'OpCodeString_ROOMMUSHFEE', icon: mushroom },
+    {
+      show: Number(props.room.mushroom_mode) > 0,
+      label: 'OpCodeString_ROOMMUSHFEE',
+      icon: mushroom,
+    },
     {
       show: Number(props.room.squid_on) === 1 || Number(props.room.squid_base) > 0,
       label: 'OpCodeString_ROOMSQUIDFEE',
       icon: squid,
     },
-    { show: Number(props.room.critical_hit) === 1, label: 'OpCodeString_ROOMCHITFEE', icon: critical },
+    {
+      show: Number(props.room.critical_hit) === 1,
+      label: 'OpCodeString_ROOMCHITFEE',
+      icon: critical,
+    },
     { show: Number(props.room.limit_bet_type) === 2, label: 'AOF', icon: aof },
   ].filter((mode) => mode.show),
 )
@@ -83,7 +101,9 @@ function fallbackDesktopIcon(event: Event) {
         <span v-if="isRoomParticipated(room)" class="c-participation">
           {{ t('UIFriendsTable_Text3') }}
         </span>
-        <span v-if="official && media" class="c-media-icon"><img :src="media.icon" :alt="t(media.label)" /></span>
+        <span v-if="official && media" class="c-media-icon">
+          <img :src="media.icon" :alt="t(media.label)" />
+        </span>
       </div>
       <div class="c-table-label">
         <div v-if="specialModes.length" class="c-special-modes">
@@ -183,7 +203,9 @@ function fallbackDesktopIcon(event: Event) {
     color: inherit;
     line-height: 1.3;
   }
-  .c-stakes-divider { display: none; }
+  .c-stakes-divider {
+    display: none;
+  }
   .c-buy-in {
     overflow: visible;
     white-space: normal;
@@ -195,8 +217,13 @@ function fallbackDesktopIcon(event: Event) {
     align-items: flex-start;
     gap: 0.03rem;
   }
-  .c-join { width: 1.28rem; }
-  .c-uc-icon { width: 0.265rem; height: 0.265rem; }
+  .c-join {
+    width: 1.28rem;
+  }
+  .c-uc-icon {
+    width: 0.265rem;
+    height: 0.265rem;
+  }
 }
 
 .c-table-art {
@@ -269,14 +296,14 @@ function fallbackDesktopIcon(event: Event) {
   align-items: center;
   justify-content: center;
   gap: 0.01rem;
-  font-size: 0.205rem;
+  font-size: 0.24rem;
   color: #fff;
   text-align: center;
   line-height: 1;
   text-shadow: 0 1px 3px #0005;
 }
 .c-table-label strong {
-  font-size: 0.205rem;
+  font-size: 0.22rem;
   letter-spacing: 0.012rem;
 }
 
@@ -286,11 +313,11 @@ function fallbackDesktopIcon(event: Event) {
   max-width: 100%;
   flex-wrap: nowrap;
   gap: 0.04rem;
-  font-size: 0.16rem;
+  font-size: 0.24rem;
 }
 
 .c-table-time {
-  font-size: 0.182rem;
+  font-size: 0.22rem;
   line-height: 1.1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

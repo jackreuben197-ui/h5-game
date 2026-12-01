@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { formatUC, getRoomPlayerCount, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { getRoomTimeText } from '@/features/channelC/pokerCard'
-import { friendTableDisplayName, isExternalClubTable } from '@/features/friendsTable/presentation'
+import { friendTableCreatorName, friendTableDisplayName, isExternalClubTable } from '@/features/friendsTable/presentation'
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { useTheme } from '@/composables/useTheme'
 import { getLocale, t } from '@/i18n'
@@ -22,6 +22,7 @@ const duration = computed(() => getRoomTimeText(props.room, props.now))
 const seats = computed(() => `${getRoomPlayerCount(props.room)}/${Math.max(2, Number(props.room.seat_count) || 9)}`)
 const isClub = computed(() => Number(props.room.origin_type) === ROOM_ORIGIN_TYPE.CLUB)
 const fallbackAvatar = computed(() => isClub.value ? defaultClubLogo : defaultAvatar)
+const ownerName = computed(() => props.scopeName.trim() || friendTableCreatorName(props.room))
 const displayName = computed(() => friendTableDisplayName(props.room, creator => t('UICreaterTableDefaultName', creator)) || t('UIFriendsTable_CurrentTable'))
 const showUnionCoin = computed(() => isExternalClubTable(props.room))
 const participated = computed(() => isRoomParticipated(props.room))
@@ -40,7 +41,7 @@ function onAvatarError(event: Event): void {
     <template v-if="isLight">
       <span class="light-table-header">
         <img class="light-table-avatar" :class="{ 'light-table-avatar--club': isClub }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
-        <span class="light-table-scope">{{ scopeName }}</span>
+        <span class="light-table-scope" :title="ownerName">{{ ownerName }}</span>
         <GameTypeBadge variant="label" :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
       </span>
       <span class="friend-table-name">{{ displayName }}</span>
@@ -63,8 +64,11 @@ function onAvatarError(event: Event): void {
       <GameTypeBadge class="friend-table-game" :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
       <span class="friend-table-details">
         <span class="friend-table-summary">
-          <span>{{ blinds }}</span>
-          <span class="friend-table-scope">{{ scopeName }}</span>
+          <span class="friend-table-owner">
+            <img class="friend-table-avatar" :class="{ 'friend-table-avatar--club': isClub }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
+            <span class="friend-table-scope" :title="ownerName">{{ ownerName }}</span>
+          </span>
+          <span class="friend-table-blinds">{{ blinds }}</span>
         </span>
         <span class="friend-table-name">{{ displayName }}</span>
         <span class="friend-table-footer">
@@ -92,20 +96,29 @@ function onAvatarError(event: Event): void {
   border-radius: 4.026rem;
   background: #ffffff26;
   color: #f9f9f9;
+  font-family: inherit;
+  font-size: 0.3733rem;
+  font-weight: 600;
+  line-height: 0.5333rem;
   text-align: left;
   cursor: pointer;
   &:disabled { opacity: 0.65; cursor: wait; }
 }
 .friend-table-game { position: absolute; left: -0.228rem; top: 50%; transform: translateY(-50%); }
-.friend-table-details { display: flex; flex: 1; flex-direction: column; gap: 0.0886rem; min-width: 0; font-size: 0.3467rem; font-weight: 500; line-height: 0.4533rem; }
-.friend-table-summary { display: flex; gap: 0.1333rem; min-width: 0; }
+.friend-table-game :deep(.type-card-title) { font-size: 0.2667rem; font-weight: 700; line-height: 0.3733rem; }
+.friend-table-details { display: flex; flex: 1; flex-direction: column; gap: 0.1067rem; min-width: 0; }
+.friend-table-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.1333rem; min-width: 0; font-weight: 700; }
+.friend-table-owner { display: flex; flex: 1; align-items: center; gap: 0.16rem; min-width: 0; }
+.friend-table-avatar { flex: none; width: 0.7467rem; height: 0.7467rem; border-radius: 50%; object-fit: cover; }
+.friend-table-avatar--club { border-radius: 0.16rem; }
+.friend-table-blinds { flex: none; }
 .friend-table-scope, .friend-table-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.friend-table-name { font-size: 0.3733rem; line-height: 0.5067rem; }
+.friend-table-name { font-size: 0.4rem; font-weight: 700; line-height: 0.56rem; }
 .friend-table-duration { display: flex; align-items: center; gap: 0.141rem; letter-spacing: 0.0139rem; :deep(svg) { width: 0.3824rem; height: 0.3824rem; } }
 .friend-table-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 0.12rem; }
 .friend-table-currency, .friend-table-media { flex: none; width: 0.395rem; height: 0.395rem; object-fit: contain; }
-.friend-table-participated { padding: 0.053rem 0.16rem; border-radius: 0.5rem; background: #0000003d; font-size: 0.23rem; line-height: 1.4; }
-.friend-table-seats { display: flex; flex: none; align-items: center; justify-content: center; gap: 0.0805rem; min-width: 1.263rem; border-radius: 3.22rem; background: #8d8d8d0d; font-size: 0.3467rem; line-height: 0.5314rem; :deep(svg) { width: 0.4533rem; height: 0.3173rem; } }
+.friend-table-participated { padding: 0.053rem 0.16rem; border-radius: 0.5rem; background: #0000003d; font-size: 0.2933rem; font-weight: 700; line-height: 1.4; }
+.friend-table-seats { display: flex; flex: none; align-items: center; justify-content: center; gap: 0.0805rem; min-width: 1.263rem; border-radius: 3.22rem; background: #8d8d8d0d; font-size: 0.3733rem; font-weight: 700; line-height: 0.5333rem; :deep(svg) { width: 0.4533rem; height: 0.3173rem; } }
 .friend-table-row--light {
   flex-direction: column;
   align-items: stretch;
@@ -116,16 +129,12 @@ function onAvatarError(event: Event): void {
   border-radius: 0.2933rem;
   background: #fff;
   color: #17191b;
-  font-family: inherit;
-  font-size: 0.3467rem;
-  font-weight: 500;
-  line-height: 0.4533rem;
   .friend-table-name { margin-top: 0.16rem; }
 }
-.light-table-header { display: flex; align-items: center; gap: 0.08rem; min-width: 0; height: 0.5333rem; }
-.light-table-avatar { flex: none; width: 0.5333rem; height: 0.5333rem; border-radius: 50%; object-fit: cover; }
-.light-table-avatar--club { border-radius: 0.1333rem; }
-.light-table-scope { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.light-table-header { display: flex; align-items: center; gap: 0.16rem; min-width: 0; min-height: 0.7467rem; }
+.light-table-avatar { flex: none; width: 0.7467rem; height: 0.7467rem; border-radius: 50%; object-fit: cover; }
+.light-table-avatar--club { border-radius: 0.16rem; }
+.light-table-scope { flex: 1; min-width: 0; overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .light-table-metrics { display: flex; align-items: center; gap: 0.1867rem; min-width: 0; margin-top: 0.1867rem; color: #24282d; }
 .friend-table-row--participated .light-table-metrics { padding-right: 0.64rem; }
 .light-table-pill {
@@ -175,6 +184,7 @@ function onAvatarError(event: Event): void {
     transform: rotate(-45deg);
     color: #1762af;
     font-size: 0.2933rem;
+    font-weight: 700;
     line-height: 0.4rem;
     white-space: nowrap;
   }

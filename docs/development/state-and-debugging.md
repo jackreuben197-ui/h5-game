@@ -348,6 +348,7 @@ H5 与 Cocos 共用同一个 `user_cache_${uid}`，cocos 通过 bridge 把读写
 | Store                     | 写入方  | Key                | 数据                  | 调用方                                                       |
 | ------------------------- | ------- | ------------------ | --------------------- | ------------------------------------------------------------ |
 | `club_list`               | H5      | `clubId`           | `ClubInfo`            | `src/utils/userClubListCache.ts`                             |
+| `official_news`           | H5      | 服务端语言码       | 资讯推送组、offset、finished | `src/composables/useOfficialNews.ts`                     |
 | `table_user_base_info`    | Cocos   | `userRandomId`     | `CacheRecord<info>`   | `pokerqueen/assets/script/tools/PlayerInfoCacheDB.ts`        |
 | `table_user_data_info`    | Cocos   | 复合（含 game/poker/origin/gold type） | `CacheRecord<stats>` | 同上                                                         |
 | `game_replays`            | Cocos   | `userId_roomId_handNum` 或 `userId_m{matchId}_handNum` | 牌谱 | `pokerqueen/assets/script/tools/ReplayCacheDB.ts`            |

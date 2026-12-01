@@ -12,7 +12,7 @@ import mainBgLightUrl from '@/assets/images/main_bg_light.png'
 const route = useRoute()
 const router = useRouter()
 const news = useOfficialNews()
-const { groups, loading, refreshing, finished, error } = news
+const { groups, loading, refreshing, revalidating, finished, error } = news
 const articleId = computed(() => Number(route.params.id) || 0)
 const selectedGroup = computed(() => groups.value.find(group =>
   [group.main, ...group.children].some(article => article.id === articleId.value)))
@@ -65,7 +65,7 @@ function dateLabel(group: NewsGroup): string {
           <van-list
             :loading="loading"
             :finished="finished"
-            :disabled="!!articleId || refreshing"
+            :disabled="!!articleId || refreshing || revalidating"
             :error="!!error"
             :error-text="error"
             :loading-text="t('UIChannelC_Loading')"
@@ -75,7 +75,7 @@ function dateLabel(group: NewsGroup): string {
             <article v-for="group in groups" :key="group.key" class="news-card news-group">
               <time v-if="group.publishedAt" :datetime="group.publishedAt" class="news-date">{{ dateLabel(group) }}</time>
               <button class="news-main" type="button" @click="openArticle(group.main)">
-                <van-image class="news-main-cover" :src="group.main.cover" fit="cover" radius="0.24rem" />
+                <van-image class="news-main-cover" :src="group.main.cover" :show-loading="false" fit="cover" radius="0.24rem" />
                 <span class="news-main-title">{{ group.main.title }}</span>
               </button>
               <button
@@ -85,7 +85,7 @@ function dateLabel(group: NewsGroup): string {
                 type="button"
                 @click="openArticle(article)"
               >
-                <van-image class="news-child-cover" :src="article.cover" fit="cover" radius="0.16rem" />
+                <van-image class="news-child-cover" :src="article.cover" :show-loading="false" fit="cover" radius="0.16rem" />
                 <span>{{ article.title }}</span>
               </button>
             </article>

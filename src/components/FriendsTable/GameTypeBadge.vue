@@ -70,9 +70,9 @@ const label = computed(() => props.gameType === 6 ? t('Mahjong_Name') : t({ nlh:
     background: transparent;
     color: #1762af;
     font-family: inherit;
-    font-size: 0.2667rem;
-    font-weight: 500;
-    line-height: 0.3733rem;
+    font-size: 0.2933rem;
+    font-weight: 700;
+    line-height: 0.4rem;
     text-shadow: none;
   }
 }

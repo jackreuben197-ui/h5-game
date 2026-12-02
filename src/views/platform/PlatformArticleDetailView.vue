@@ -100,15 +100,6 @@ onMounted(() => {
 
 :root[data-theme='light'] .platform-article-detail {
   color: #1f2429;
-
-  :deep(.back-trigger),
-  :deep(.back-icon) {
-    color: #000;
-  }
-
-  :deep(.page-back-header .title) {
-    text-shadow: none;
-  }
 }
 
 :root[data-theme='light'] .platform-article-detail__empty,

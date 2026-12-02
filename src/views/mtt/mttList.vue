@@ -91,6 +91,7 @@ function handleOpenCustomerService() {
 
     <div class="room-list-stage mtt-list-stage">
       <HeaderBack
+        dark-bg
         :title="t('UIHomeMttArea')"
         show-back
         extra-padding

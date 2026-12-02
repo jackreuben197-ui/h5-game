@@ -153,7 +153,7 @@ function persistAreaRows(rows: RegisterAreaRecord[]): void {
 
 <template>
   <div class="phone-area-page">
-    <HeaderBack :title="resolveI18nText('UILogin_AreaCode', t('UILogin_No2'))" @back="emit('back', $event)" />
+    <HeaderBack dark-bg :title="resolveI18nText('UILogin_AreaCode', t('UILogin_No2'))" @back="emit('back', $event)" />
 
     <div class="search-wrap">
       <input

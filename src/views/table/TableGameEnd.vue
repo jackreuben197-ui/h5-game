@@ -191,7 +191,7 @@ onMounted(() => {
 
 <template>
   <div class="main-bg">
-    <HeaderBack :title="t('UITexasGameEnd')" :extra-padding="true" @back="handleBack">
+    <HeaderBack dark-bg :title="t('UITexasGameEnd')" :extra-padding="true" @back="handleBack">
       <template #right>
         <TopActionButton :name="t('OpCodeString_ROOMINSURFEE')" large />
       </template>

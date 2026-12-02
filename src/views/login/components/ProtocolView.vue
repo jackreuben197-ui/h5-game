@@ -236,7 +236,7 @@ function resolveArticleVersion(article: unknown): string {
 
 <template>
   <div class="protocol-page" :style="backgroundStyle">
-    <HeaderBack :title="pageTitle" @back="emit('back', $event)" />
+    <HeaderBack dark-bg :title="pageTitle" @back="emit('back', $event)" />
 
     <div class="content-wrap">
       <section class="content-card">

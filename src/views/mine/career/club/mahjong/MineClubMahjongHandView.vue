@@ -112,7 +112,7 @@ onMounted(() => {
 
 <template>
   <div class="page-shell record-hand-page" :style="backgroundStyle">
-    <HeaderBack :title="title" />
+    <HeaderBack dark-bg :title="title" />
 
     <div class="content-wrap">
       <section class="glass-card overview-card">

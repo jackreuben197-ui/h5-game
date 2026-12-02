@@ -264,7 +264,7 @@ onMounted(() => {
 
 <template>
   <div class="page-shell cowboy-page" :style="backgroundStyle">
-    <HeaderBack :title="title" extra-padding />
+    <HeaderBack dark-bg :title="title" extra-padding />
 
     <div class="content-wrap">
       <section class="glass-card stats-card">

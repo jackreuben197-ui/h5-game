@@ -128,15 +128,6 @@ function dateLabel(group: NewsGroup): string {
     --van-empty-description-color: var(--van-text-color-2);
     color: #152a3c;
     background: radial-gradient(ellipse at 0 0, #dceeff 0, transparent 65%), #f3f4f6;
-
-    :deep(.back-trigger),
-    :deep(.back-icon) {
-      color: #000;
-    }
-
-    :deep(.page-back-header .title) {
-      text-shadow: none;
-    }
   }
 }
 

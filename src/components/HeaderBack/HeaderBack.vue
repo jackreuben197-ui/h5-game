@@ -6,12 +6,14 @@ interface Props {
   title?: string
   showBack?: boolean
   extraPadding?: boolean
+  darkBg?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   title: '',
   showBack: true,
   extraPadding: false,
+  darkBg: false,
 })
 
 const emit = defineEmits<{
@@ -59,7 +61,11 @@ function handleBack(event: MouseEvent): void {
 <template>
   <div
     class="page-back-header"
-    :class="{ 'extra-padding': props.extraPadding, 'page-back-header--title-only': isTitleOnly }"
+    :class="{
+      'extra-padding': props.extraPadding,
+      'page-back-header--title-only': isTitleOnly,
+      'page-back-header--dark-bg': props.darkBg,
+    }"
   >
     <button v-if="props.showBack" class="back-trigger" type="button" @click="handleBack">
       <svg xmlns="http://www.w3.org/2000/svg" class="back-icon" viewBox="0 0 7 12" fill="none">
@@ -124,7 +130,7 @@ function handleBack(event: MouseEvent): void {
   padding: 0 0.25rem;
   gap: 0.4rem;
 
-  @include theme-light {
+  @include theme-light-own {
     color: #000;
   }
 }
@@ -148,7 +154,7 @@ function handleBack(event: MouseEvent): void {
   height: 0.31rem;
   color: rgba(255, 255, 255, 0.95);
 
-  @include theme-light {
+  @include theme-light-own {
     color: rgba(0, 0, 0, 0.95);
   }
 }
@@ -160,8 +166,24 @@ function handleBack(event: MouseEvent): void {
   line-height: 120%;
   text-shadow: 0 0.22rem 0.5rem rgba(0, 0, 0, 0.35);
 
-  @include theme-light {
+  @include theme-light-own {
     text-shadow: none;
+  }
+}
+
+.page-back-header--dark-bg {
+  @include theme-light-own {
+    .back-trigger {
+      color: #fff;
+    }
+
+    .back-icon {
+      color: rgba(255, 255, 255, 0.95);
+    }
+
+    .title {
+      text-shadow: 0 0.22rem 0.5rem rgba(0, 0, 0, 0.35);
+    }
   }
 }
 

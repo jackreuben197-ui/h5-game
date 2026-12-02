@@ -208,7 +208,7 @@ onMounted(() => {
 <template>
   <div class="page-shell sub-bg unbind-agent-desktop-page">
     <div class="sub-page">
-      <HeaderBack :title="t('UIGuild_MemberDetails_UnBindVip')" />
+      <HeaderBack dark-bg :title="t('UIGuild_MemberDetails_UnBindVip')" />
 
       <section class="cards">
         <article class="glass card">

@@ -521,7 +521,7 @@ onMounted(async () => {
 
 <template>
   <div class="page-shell downline-page downline-desktop-page" :style="backgroundStyle">
-    <HeaderBack :title="t('UIGuild_MemberDetails_VipOffLine')" />
+    <HeaderBack dark-bg :title="t('UIGuild_MemberDetails_VipOffLine')" />
 
     <div v-loading="loading" class="content">
       <div v-if="false" class="invite-row">

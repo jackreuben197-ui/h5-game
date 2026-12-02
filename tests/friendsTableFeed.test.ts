@@ -24,7 +24,7 @@ const fixture = `data:text/javascript,${encodeURIComponent(`
   export const usePlatformDiamondVisibility = () => ({ value: undefined });
 `)}`
 const files = [
-  'utils/roomVisibility', 'utils/roomListSort', 'utils/time', 'utils/mttVisibility',
+  'utils/roomVisibility', 'utils/roomListSort', 'utils/time', 'utils/mttVisibility', 'utils/lobbyDisplayFields',
   'composables/useLobbyFeed', 'features/friendsTable/feed',
 ]
 const aliases = new Map(files.map(path => [`@/${path}`, new URL(`../src/${path}.ts`, import.meta.url).href]))
@@ -78,6 +78,30 @@ test('merging API and WS rooms deduplicates numeric/string IDs, preserves partic
   assert.equal(merged[0]?.name, 'Live')
   assert.equal(merged[0]?.participation_status, 1)
   assert.equal(merged[0]?.origin_type, 4)
+})
+
+test('live records without creator fields preserve the name and avatar from the friend-room API', () => {
+  for (const fields of [{}, { creator_name: undefined, creator_avatar: undefined }]) {
+    const merged = mergeFriendsTableRooms(
+      [{ rid: 9, creator_name: '小林', creator_avatar: '/lin.png' }],
+      [room(9, 4, fields)],
+      [],
+    )
+    assert.equal(merged[0]?.creator_name, '小林')
+    assert.equal(merged[0]?.creator_avatar, '/lin.png')
+  }
+})
+
+test('server creator updates and explicit clears replace old friend-room fields by room ID', () => {
+  for (const fields of [{ creator_name: '新昵称', creator_avatar: '/new.png' }, { creator_name: '', creator_avatar: '' }]) {
+    const merged = mergeFriendsTableRooms(
+      [{ rid: 9, creator_name: '旧昵称', creator_avatar: '/old.png' }],
+      [room(9, 4, fields)],
+      [],
+    )
+    assert.equal(merged[0]?.creator_name, fields.creator_name)
+    assert.equal(merged[0]?.creator_avatar, fields.creator_avatar)
+  }
 })
 
 test('account changes and disposal discard late friend-room responses without clearing the active request state', async () => {

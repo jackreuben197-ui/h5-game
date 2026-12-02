@@ -463,7 +463,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <nav class="bottom-tab" :class="{ 'bottom-tab--channel-c': isVersionC || isOfficialVersionB }" :aria-label="t('UITabbar_Text')">
+  <nav
+    class="bottom-tab"
+    :class="{
+      'bottom-tab--channel-c': isVersionC || isOfficialVersionB,
+      'bottom-tab--official-a': !isChannelPackage && !isOfficialVersionB,
+    }"
+    :aria-label="t('UITabbar_Text')"
+  >
     <svg
       ref="svgRef"
       class="tabbar-svg"
@@ -760,6 +767,11 @@ onBeforeUnmount(() => {
   .tabbar-stroke {
     stroke: transparent;
   }
+}
+
+.bottom-tab--official-a .tab-button.is-active {
+  // 官网 A 深浅主题统一蓝色；官网 B 沿用上方的深白浅蓝。
+  color: #69beff;
 }
 
 .tab-icon-mask--mini-game {

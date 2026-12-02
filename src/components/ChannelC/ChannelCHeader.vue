@@ -33,7 +33,7 @@ const props = defineProps<{
   refreshBanner: RefreshLobbyBanner
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
-const { officialLink } = useOfficialWebsite()
+const { officialLink, isOfficialActivityEnabled } = useOfficialWebsite()
 const logo = computed(() => props.official
   ? officialLink.value?.lobby_icon || defaultLogo
   : user.channelDefaultClub?.home_logo || defaultLogo)
@@ -49,12 +49,13 @@ const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
   { key: 'invite', label: 'UIChannelC_InviteGift', icon: invite },
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
-const visibleActions = computed<Array<{ key: ChannelCAction | 'news' | 'shop'; label: string; icon: string }>>(() => props.official
-  ? [
-      { key: 'notice', label: 'UIChannelC_Announcements', icon: notice },
-      { key: 'shop', label: 'UIHappyShop_ActivityShop', icon: shop },
-      { key: 'support', label: 'UIChannelC_Support', icon: support },
-    ]
+const officialActions: Array<{ key: ChannelCAction | 'news' | 'shop'; label: string; icon: string }> = [
+  { key: 'notice', label: 'UIChannelC_Announcements', icon: notice },
+  { key: 'shop', label: 'UIHappyShop_ActivityShop', icon: shop },
+  { key: 'support', label: 'UIChannelC_Support', icon: support },
+]
+const visibleActions = computed(() => props.official
+  ? officialActions.filter(action => action.key !== 'notice' || isOfficialActivityEnabled.value)
   : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)))
 
 function openAccount(path: string) {

@@ -20,6 +20,7 @@ async function load() {
   }
 }
 watch(show, (value) => { if (value) void load() }, { immediate: true })
+watch(() => activity.value.activity_switch, (value) => { if (value === 2) show.value = false })
 </script>
 
 <template>

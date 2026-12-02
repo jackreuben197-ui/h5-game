@@ -1,4 +1,4 @@
-import type { RoomDisplayFields, MttDisplayFields } from '@/utils/lobbyDisplayFields'
+import type { RoomCreatorFields, RoomDisplayFields, MttDisplayFields } from '@/utils/lobbyDisplayFields'
 import type { MttRegistrationGps } from '@/utils/mttRegistration'
 
 // /roomcenter/groups 请求参数。
@@ -100,7 +100,7 @@ export interface RoomcenterRoomsRequest {
 }
 
 // /roomcenter/rooms 单项。
-export interface RoomcenterRoomsRecord extends RoomDisplayFields {
+export interface RoomcenterRoomsRecord extends RoomDisplayFields, RoomCreatorFields {
   // 房间 id。
   rid?: number
   // 房间名称。
@@ -271,7 +271,7 @@ export interface RoomcenterFriendRoomsRequest {
 }
 
 // /roomcenter/friend/rooms 单项（cocos 未声明完整字段）。
-export interface RoomcenterFriendRoomRecord extends RoomDisplayFields {
+export interface RoomcenterFriendRoomRecord extends RoomDisplayFields, RoomCreatorFields {
   rid?: number
   name?: string
   room_type?: number
@@ -326,7 +326,7 @@ export interface RoomcenterInvitationRoomRequest {
 }
 
 // /roomcenter/invitation/room 普通房间数据（对应 Unity HttpRoomInvitationProtocol.Data）。
-export interface RoomcenterInvitationRoomRecord extends RoomDisplayFields {
+export interface RoomcenterInvitationRoomRecord extends RoomDisplayFields, RoomCreatorFields {
   rid?: number
   room_type?: number
   play_duration?: number
@@ -359,7 +359,7 @@ export interface RoomcenterRoomInfoRequest {
 }
 
 // /roomcenter/room/info 房间信息（cocos 未声明完整字段）。
-export interface RoomcenterRoomInfoRoom extends RoomDisplayFields {
+export interface RoomcenterRoomInfoRoom extends RoomDisplayFields, RoomCreatorFields {
   [key: string]: unknown
 }
 
@@ -912,7 +912,7 @@ export interface RoomUser {
 }
 
 // 牌桌详情结构（字段来自旧版 roomList 页面）。
-export interface RoomRecord {
+export interface RoomRecord extends RoomCreatorFields {
   /** 服务端热门推荐标记：数字 1 推荐；缺省不进入热门推荐。 */
   is_top?: number
   room_intro?: string
@@ -998,7 +998,7 @@ export interface RoomcenterGuestContrastRoomsRequest {
 }
 
 // /roomcenter/user/contrast/rooms 单条变化字段（精简结构）。
-export interface RoomcenterUserContrastRoomInfo {
+export interface RoomcenterUserContrastRoomInfo extends RoomCreatorFields {
   is_top?: number
   room_intro?: string
   room_features?: string

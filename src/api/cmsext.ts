@@ -1,5 +1,5 @@
 import { promoteRoomDisplayFields } from '@/utils/lobbyDisplayFields'
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   CmsExtActivityClubAddRequest,
@@ -264,10 +264,11 @@ export async function postCmsExtHotUpdateTemplateListApi(
 
 // 对齐 cocos WebCmsExtImServiceLink.API
 export async function postCmsExtImServiceLinkApi(
-  payload: CmsExtImServiceLinkRequest = {} as CmsExtImServiceLinkRequest
+  payload: CmsExtImServiceLinkRequest = {} as CmsExtImServiceLinkRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<CmsExtImServiceLinkResponseData>> {
   const endpoint = '/cmsext/im/service/link'
-  const response = await http.post<ApiResponse<CmsExtImServiceLinkResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<CmsExtImServiceLinkResponseData>>(endpoint, payload, options)
   return response.data
 }
 

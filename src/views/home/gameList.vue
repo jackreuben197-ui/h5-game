@@ -23,7 +23,7 @@ import { useGameStore } from '@/stores/game'
 import { useRoomListStore } from '@/stores/roomList'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { localStore } from '@/utils/localStore'
-import { getRoomPlayerCount } from '@/utils/roomVisibility'
+import { formatUC, getRoomPlayerCount } from '@/utils/roomVisibility'
 import serviceIcon from '@/assets/icons/icon_server.png'
 import walletIcon from '@/assets/icons/icon_wallet.png'
 import gameType6Plus from '@/assets/icons/game_type_6+.png'
@@ -374,30 +374,10 @@ function getGameIconImage(gameType: number, pokerType: number): string {
 }
 
 function formatBlind(sb: number): string {
-  // 对齐 Unity：房间盲注服务端单位是“分”，展示时统一 /100。
+  // 服务端单位是“分”；盲注按完整数值展示，不做千位缩写。
   const smallBlind = Number(sb) || 0
   const bigBlind = smallBlind * 2
-  return `${formatBlindChipByUnity(smallBlind)} / ${formatBlindChipByUnity(bigBlind)}`
-}
-
-function formatBlindChipByUnity(rawValue: number): string {
-  const safeRaw = Number(rawValue) || 0
-  // 对齐 LanguageUtility.GetFormatLongNumberThousand：
-  // 原值 >= 100000 时，先 /1000 再进入 /100 格式化，最终得到 xk。
-  if (safeRaw >= 100000) {
-    return `${formatBlindChipBaseByUnity(safeRaw / 1000)}k`
-  }
-  return formatBlindChipBaseByUnity(safeRaw)
-}
-
-function formatBlindChipBaseByUnity(rawValue: number): string {
-  const displayValue = rawValue / 100
-  if (!Number.isFinite(displayValue)) {
-    return '0'
-  }
-
-  // 对齐 C# 的 "0.##"：最多保留 2 位小数并去掉尾随 0。
-  return displayValue.toFixed(2).replace(/\.?0+$/, '')
+  return `${formatUC(smallBlind)} / ${formatUC(bigBlind)}`
 }
 
 function toSafeInt(value: unknown): number {

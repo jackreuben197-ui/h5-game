@@ -3,8 +3,10 @@ import GuestAuthActions from '@/components/GuestAuthActions.vue'
 import { ref } from 'vue'
 import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
 import { t } from '@/i18n'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const showActivity = ref(false)
+const { isOfficialActivityEnabled } = useOfficialWebsite()
 
 withDefaults(defineProps<{ standalone?: boolean; official?: boolean }>(), {
   standalone: false,
@@ -15,7 +17,7 @@ withDefaults(defineProps<{ standalone?: boolean; official?: boolean }>(), {
 <template>
   <div class="home-top-bar" :class="{ 'home-top-bar--standalone': standalone }">
     <span class="home-top-bar__logo">POKER</span>
-    <button v-if="official" class="activity-entry" type="button" @click="showActivity = true">
+    <button v-if="official && isOfficialActivityEnabled" class="activity-entry" type="button" @click="showActivity = true">
       <img src="@/assets/channelC/announcement.svg" alt="" />
       {{ t('UIChannelC_Announcements') }}
     </button>

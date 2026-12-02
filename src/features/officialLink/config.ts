@@ -26,7 +26,7 @@ export function officialActivityCacheKey(href: string): string {
 }
 
 export type OfficialActivityConfig = Pick<OfficialLinkConfig,
-  'tribe_id' | 'activity_title' | 'activity_content' | 'activity_links'>
+  'tribe_id' | 'activity_title' | 'activity_content' | 'activity_links' | 'activity_switch'>
 
 export function normalizeOfficialActivity(value: unknown): OfficialActivityConfig {
   const source = value && typeof value === 'object' ? value as Record<string, unknown> : {}
@@ -34,6 +34,7 @@ export function normalizeOfficialActivity(value: unknown): OfficialActivityConfi
   const bound = Number.isSafeInteger(tribeId) && tribeId > 0
   return {
     tribe_id: bound ? tribeId : 0,
+    activity_switch: Number(source.activity_switch) === 2 ? 2 : 1,
     activity_title: bound && typeof source.activity_title === 'string' ? source.activity_title : '',
     activity_content: bound && typeof source.activity_content === 'string' ? source.activity_content : '',
     activity_links: bound && Array.isArray(source.activity_links)
@@ -46,11 +47,17 @@ export function normalizeOfficialActivity(value: unknown): OfficialActivityConfi
 export function normalizeOfficialLink(value: unknown): OfficialLinkConfig {
   const source = value && typeof value === 'object' ? value as Record<string, unknown> : {}
   const config = source.version === 'A' || source.version === 'B' ? source : {}
+  const activity = normalizeOfficialActivity(source)
+  const supportUserId = Number(source.support_user_id)
   return {
     version: config.version === 'B' ? 'B' : 'A',
     desktop_name: typeof config.desktop_name === 'string' ? config.desktop_name.trim() : '',
     desktop_icon: imageUrl(config.desktop_icon),
     lobby_icon: config.version === 'B' ? imageUrl(config.lobby_icon) : '',
-    ...normalizeOfficialActivity(source),
+    ...activity,
+    support_im_rid: activity.tribe_id > 0 && typeof source.support_im_rid === 'string'
+      ? source.support_im_rid.trim() : '',
+    support_user_id: activity.tribe_id > 0 && Number.isSafeInteger(supportUserId) && supportUserId > 0
+      ? supportUserId : 0,
   }
 }

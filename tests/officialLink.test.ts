@@ -156,7 +156,7 @@ async function withOfficialLocation(href: string, run: (location: { href: string
 }
 
 const cachedActivity = (title: string, tribe_id = 10001) => ({
-  tribe_id, activity_title: title, activity_content: 'Body', activity_links: ['https://example.com/event'],
+  tribe_id, activity_title: title, activity_content: 'Body', activity_links: ['https://example.com/event'], activity_switch: 1,
 })
 
 test('announcement cache isolates origin and channel while sharing normal route navigation', () => {
@@ -256,5 +256,64 @@ test('switching links restores only the matching announcement and rejects late r
     location.href = 'https://play.example.com/#/?channel=Absent'
     await app.restoreOfficialActivityCache()
     assert.equal(app.officialLink.activity_title, '')
+  })
+})
+
+test('A and B default to enabled, honor the activity switch and retain hidden announcement content', () => {
+  for (const version of ['A', 'B']) {
+    const source = { version, ...cachedActivity('Retained announcement') }
+    assert.equal(normalizeOfficialLink({ ...source, activity_switch: undefined }).activity_switch, 1)
+    const disabled = normalizeOfficialLink({ ...source, activity_switch: 2 })
+    assert.equal(disabled.activity_switch, 2)
+    assert.equal(disabled.activity_title, 'Retained announcement')
+    assert.equal(disabled.activity_links.length, 1)
+  }
+})
+
+test('support belongs to the official internal alliance ID and never survives an unbound or absent configuration', () => {
+  for (const version of ['A', 'B']) {
+    const source = { version, tribe_id: 10001, support_im_rid: ' help10001 ', support_user_id: 302 }
+    const config = normalizeOfficialLink(source)
+    assert.equal(config.tribe_id, 10001)
+    assert.equal(config.support_im_rid, 'help10001')
+    assert.equal(config.support_user_id, 302)
+    assert.equal(normalizeOfficialLink({ ...source, tribe_id: 0 }).support_im_rid, '')
+    assert.equal(normalizeOfficialLink({ ...source, tribe_id: 0 }).support_user_id, 0)
+    assert.equal(normalizeOfficialLink({ ...source, support_user_id: -1 }).support_user_id, 0)
+    assert.equal(normalizeOfficialLink({ version }).support_im_rid, '')
+  }
+})
+
+test('activity cache restores disabled state and a server refresh re-enables the same announcement', async () => {
+  await withOfficialLocation('https://play.example.com/#/?channel=Switch', async () => {
+    const key = officialActivityCacheKey(location.href)
+    state.activityCache.set(key, { ...cachedActivity('Retained'), activity_switch: 2 })
+    setActivePinia(createPinia())
+    const app = useAppConfigStore()
+    const website = useOfficialWebsite()
+    await app.restoreOfficialActivityCache()
+    assert.equal(website.isOfficialActivityEnabled.value, false)
+    assert.equal(app.officialLink.activity_title, 'Retained')
+    state.response = { code: 0, data: { official_link: { version: 'B', ...cachedActivity('Retained') } } }
+    await app.ensureGuestGlobalConfig(true, true)
+    assert.equal(website.isOfficialActivityEnabled.value, true)
+    assert.equal(state.activityCache.get(key).activity_switch, 1)
+    assert.equal(app.officialLink.activity_title, 'Retained')
+  })
+})
+
+test('switching official URLs clears the previous alliance support before restoring an announcement', async () => {
+  await withOfficialLocation('https://play.example.com/#/?channel=Support1', async location => {
+    setActivePinia(createPinia())
+    const app = useAppConfigStore()
+    state.response = { code: 0, data: { official_link: { version: 'B', ...cachedActivity('First'), support_im_rid: 'help1', support_user_id: 302 } } }
+    await app.ensureGuestGlobalConfig(true, true)
+    assert.equal(app.officialLink.support_im_rid, 'help1')
+    location.href = 'https://play.example.com/#/?channel=Support2'
+    state.activityCache.set(officialActivityCacheKey(location.href), cachedActivity('Other', 10002))
+    await app.restoreOfficialActivityCache()
+    assert.equal(app.officialLink.tribe_id, 10002)
+    assert.equal(app.officialLink.support_im_rid, '')
+    assert.equal(app.officialLink.support_user_id, 0)
   })
 })

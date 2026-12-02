@@ -1,3 +1,16 @@
+/** HTTP 房间记录直接携带创建者资料；缺字段保留缓存，空字符串清空缓存。 */
+export interface RoomCreatorFields {
+  creator_name?: string
+  creator_avatar?: string
+}
+
+export function roomCreatorPatch(record: RoomCreatorFields): RoomCreatorFields {
+  return {
+    ...(record.creator_name !== undefined ? { creator_name: record.creator_name } : {}),
+    ...(record.creator_avatar !== undefined ? { creator_avatar: record.creator_avatar } : {}),
+  }
+}
+
 /** 新字段可清空；undefined 仅表示旧协议未声明字段，不能覆盖已缓存数据。 */
 export interface RoomDisplayFields {
   is_top?: number

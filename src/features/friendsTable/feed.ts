@@ -1,6 +1,7 @@
 import type { RoomRecord, RoomcenterFriendRoomRecord } from '@/api/models/roomcenter'
 import { checkIsShowForClub, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { isRoomParticipated, sortRoomRecordsForDisplay } from '@/utils/roomListSort'
+import { roomCreatorPatch } from '@/utils/lobbyDisplayFields'
 
 export type FriendsTableFilter = 'all' | 'private' | number
 
@@ -34,6 +35,8 @@ export function mergeFriendsTableRooms(
     rooms.set(rid, {
       ...previous,
       ...room,
+      ...roomCreatorPatch(previous ?? {}),
+      ...roomCreatorPatch(room),
       participation_status: isRoomParticipated(room) || (previous && isRoomParticipated(previous)) ? 1 : 0,
     })
   }

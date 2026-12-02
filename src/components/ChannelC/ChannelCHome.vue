@@ -39,6 +39,7 @@ import ChannelCCasinoShortcuts from './ChannelCCasinoShortcuts.vue'
 import LiveWinsTicker, { type LiveWinItem } from '@/components/LiveWinsTicker.vue'
 import CasinoView from '@/views/home/CasinoView.vue'
 import { useLiveWins, useLiveWinsPolling } from '@/composables/useLiveWins'
+import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -57,6 +58,7 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const { officialLink } = useOfficialWebsite()
+const showActivity = ref(false)
 const section = computed<ChannelCSection>(() =>
   props.official
     ? route.query.section === 'poker'
@@ -76,7 +78,7 @@ function changeSection(value: string) {
 }
 function handleAction(action: ChannelCAction | 'news' | 'shop') {
   if (props.official) {
-    if (action === 'news') void router.push('/official/news')
+    if (action === 'notice') showActivity.value = true
     else if (action === 'shop') void router.push({ name: 'mine-shop' })
     else if (action === 'support') openGlobalCustomerServiceChat({ imServiceType: 2 })
     return
@@ -358,6 +360,7 @@ watch(
         </button>
       </div>
     </Transition>
+    <OfficialActivityDialog v-if="official" v-model:show="showActivity" />
     <ChannelCOverlays
       v-if="section === 'home' && !official"
       ref="overlays"
@@ -387,6 +390,7 @@ watch(
     color: #fff;
     font: inherit;
     font-size: 0.36rem;
+    font-weight: 500;
     line-height: 1;
     opacity: 0.7;
     cursor: pointer;

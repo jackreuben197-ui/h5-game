@@ -2,16 +2,25 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import test from 'node:test'
 import { createPinia, setActivePinia } from 'pinia'
-import { normalizeOfficialLink, readOfficialChannel } from '../src/features/officialLink/config.ts'
+import { normalizeOfficialLink, officialActivityCacheKey, readOfficialChannel } from '../src/features/officialLink/config.ts'
 import { getEntryLocation } from '../src/utils/entryLocation.ts'
 
 const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
-  export const state = { response: { code: 0, data: {} }, calls: [], channel: false, writes: [] };
-  export default { async post(...args) { state.calls.push(args); return { data: state.response }; } };
+  export const state = { response: { code: 0, data: {} }, calls: [], channel: false, writes: [], activityWrites: [], activityCache: new Map(), readActivity: null };
+  export default { async post(...args) { state.calls.push(args); return { data: typeof state.response === 'function' ? await state.response() : state.response }; } };
   export const PUBLIC_STORE_APP_CONFIG = 'app';
   export const PUBLIC_STORE_DIAMOND_CONFIG = 'diamond';
   export const PUBLIC_STORE_UC_CONFIG = 'uc';
-  export async function readPublicCache() { return null; }
+  export const PUBLIC_STORE_OFFICIAL_ACTIVITY = 'activity';
+  export async function readPublicCache(store, key) {
+    if (store !== 'activity') return null;
+    return state.readActivity ? state.readActivity(key) : state.activityCache.get(key) ?? null;
+  }
+  export async function writePublicCache(store, value, key) {
+    const copy = structuredClone(value);
+    state.activityWrites.push({ store, key, value: copy });
+    state.activityCache.set(key, copy);
+  }
   export async function readPublicCacheEntries() { return []; }
   export async function replacePublicCacheEntries(...args) { state.writes.push(args); }
   export const localStore = { getItem: (_key, fallback) => fallback, removeItem() {} };
@@ -40,7 +49,6 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
 const { postBeforeLoginConfigApi } = await import('../src/api/config.ts')
 const { useAppConfigStore } = await import('../src/stores/appConfig.ts')
 const { useOfficialWebsite } = await import('../src/composables/useOfficialWebsite.ts')
-const channelPackage = await import('../src/utils/channelPackage.ts')
 const { state } = await import(fixtureUrl)
 hooks.deregister()
 
@@ -62,28 +70,25 @@ test('normalizes A/B branding, rejects script image URLs, and clears invalid con
   assert.deepEqual(normalizeOfficialLink({ version: 'invalid', ...{ desktop_name: 'stale' } }), normalizeOfficialLink(null))
 })
 
-test('the temporary entry uses the custom main domain and its channel regardless of the browser URL', async () => {
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'window')
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { location: { href: 'https://play.example.com/?channel=aB3x9Q#/home' } } })
+test('each official URL sends its own channel without a hardcoded development override', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  const location = { href: 'https://play.example.com/?channel=aB3x9Q#/home' }
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: location })
   try {
-    channelPackage.configurePlatformDomains({
-      plat_domain_main_info: JSON.stringify({ data: [{ id: 6, domain: 'dahh.chdas12.com', domain_type: 2, status: 'active' }] }),
-      plat_domain_qrcode_info: JSON.stringify({ data: [] }),
-    })
-    assert.equal(getEntryLocation().hostname, 'dahh.chdas12.com')
-    assert.equal(getEntryLocation().href, 'https://dahh.chdas12.com/#/?channel=0HbQqG')
-    assert.equal(channelPackage.isChannelPackageHost(), false)
-    assert.equal(channelPackage.resolveInviteCode(), '')
-    const payload = { no_auth_api_list: [1], global_config_req: { last_update_time: 0 } }
+    assert.equal(getEntryLocation().hostname, 'play.example.com')
+    const payload = { global_config_req: { last_update_time: 0 } }
     await postBeforeLoginConfigApi(payload)
-    assert.deepEqual(state.calls.at(-1)?.slice(0, 2), ['/config/before/login/config', { ...payload, official_channel: '0HbQqG' }])
+    assert.deepEqual(state.calls.at(-1)?.slice(0, 2), ['/config/before/login/config', { ...payload, official_channel: 'aB3x9Q' }])
     assert.equal('official_channel' in payload, false)
-    window.location.href = 'https://play.example.com/#/home'
+    location.href = 'https://other.example.com/#/?channel=New123'
     await postBeforeLoginConfigApi(payload)
-    assert.deepEqual(state.calls.at(-1)?.[1], { ...payload, official_channel: '0HbQqG' })
+    assert.equal(state.calls.at(-1)?.[1].official_channel, 'New123')
+    location.href = 'https://play.example.com/#/home'
+    await postBeforeLoginConfigApi(payload)
+    assert.deepEqual(state.calls.at(-1)?.[1], payload)
   } finally {
-    if (previous) Object.defineProperty(globalThis, 'window', previous)
-    else Reflect.deleteProperty(globalThis, 'window')
+    if (previous) Object.defineProperty(globalThis, 'location', previous)
+    else Reflect.deleteProperty(globalThis, 'location')
   }
 })
 
@@ -108,4 +113,148 @@ test('brand selection uses the same public response and never leaks through pers
   assert.equal(JSON.stringify(state.writes).includes('Galaxy'), false)
   setActivePinia(createPinia())
   assert.deepEqual(useAppConfigStore().officialLink, normalizeOfficialLink(null))
+})
+
+test('normalizes alliance activity, preserves link order and clears unbound or absent data', () => {
+  const activity = { tribe_id: 10001, activity_title: 'Weekend', activity_content: 'Line 1\nLine 2', activity_links: ['https://example.com/2', 'javascript:alert(1)', 'http://example.com/1'] }
+  for (const version of ['A', 'B']) {
+    const config = normalizeOfficialLink({ version, ...activity })
+    assert.equal(config.tribe_id, 10001)
+    assert.equal(config.activity_content, activity.activity_content)
+    assert.deepEqual(config.activity_links, ['https://example.com/2', 'http://example.com/1'])
+    assert.deepEqual(normalizeOfficialLink({ version, ...activity, activity_links: null }).activity_links, [])
+    assert.equal(normalizeOfficialLink({ version, ...activity, tribe_id: 0 }).activity_title, '')
+  }
+})
+
+test('refresh picks up a rebound alliance and an intentional announcement clear', async () => {
+  setActivePinia(createPinia())
+  const app = useAppConfigStore()
+  for (const tribe_id of [10001, 10002]) {
+    state.response = { code: 0, data: { official_link: { version: 'A', tribe_id, activity_title: String(tribe_id), activity_content: 'Body', activity_links: ['https://example.com'] } } }
+    assert.equal(await app.ensureGuestGlobalConfig(true), true)
+    assert.equal(app.officialLink.activity_title, String(tribe_id))
+  }
+  state.response = { code: 0, data: { official_link: { version: 'A', tribe_id: 10002, activity_title: '', activity_content: '', activity_links: null } } }
+  await app.ensureGuestGlobalConfig(true)
+  assert.equal(app.officialLink.activity_title, '')
+  assert.equal(app.officialLink.activity_content, '')
+  assert.deepEqual(app.officialLink.activity_links, [])
+  state.response = { code: 90003, data: {} }
+  assert.equal(await app.ensureGuestGlobalConfig(true), false)
+})
+
+
+async function withOfficialLocation(href: string, run: (location: { href: string }) => Promise<void>) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  const location = { href }
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: location })
+  try { await run(location) } finally {
+    if (previous) Object.defineProperty(globalThis, 'location', previous)
+    else Reflect.deleteProperty(globalThis, 'location')
+  }
+}
+
+const cachedActivity = (title: string, tribe_id = 10001) => ({
+  tribe_id, activity_title: title, activity_content: 'Body', activity_links: ['https://example.com/event'],
+})
+
+test('announcement cache isolates origin and channel while sharing normal route navigation', () => {
+  const key = officialActivityCacheKey('https://play.example.com/#/?channel=First1')
+  assert.equal(key, officialActivityCacheKey('https://play.example.com/#/home?channel=First1&section=mtt'))
+  assert.notEqual(key, officialActivityCacheKey('https://play.example.com/#/?channel=Other2'))
+  assert.notEqual(key, officialActivityCacheKey('https://other.example.com/#/?channel=First1'))
+  assert.notEqual(key, officialActivityCacheKey('https://play.example.com/#/home'))
+})
+
+test('a fresh app restores the announcement without restoring cached A/B branding', async () => {
+  await withOfficialLocation('https://play.example.com/#/?channel=Cache1', async () => {
+    state.activityCache.clear()
+    setActivePinia(createPinia())
+    state.response = { code: 0, data: { official_link: { version: 'B', desktop_name: 'Private Brand', ...cachedActivity('Cached event') } } }
+    await useAppConfigStore().ensureGuestGlobalConfig(true)
+    setActivePinia(createPinia())
+    const app = useAppConfigStore()
+    await app.restoreOfficialActivityCache()
+    assert.equal(app.officialLink.activity_title, 'Cached event')
+    assert.equal(app.officialLink.version, 'A')
+    assert.equal(app.officialLink.desktop_name, '')
+    assert.equal(app.officialLinkReady, false)
+    const snapshot = state.activityCache.get(officialActivityCacheKey(location.href))
+    assert.deepEqual(snapshot, cachedActivity('Cached event'))
+  })
+})
+
+test('silent refresh keeps cached content visible, applies a rebound alliance and caches an intentional clear', async () => {
+  await withOfficialLocation('https://play.example.com/#/?channel=Cache2', async () => {
+    const key = officialActivityCacheKey(location.href)
+    state.activityCache.set(key, cachedActivity('Cached event'))
+    setActivePinia(createPinia())
+    const app = useAppConfigStore()
+    await app.restoreOfficialActivityCache()
+    let finish: (value: unknown) => void = () => {}
+    state.response = () => new Promise((resolve) => { finish = resolve })
+    const refreshing = app.ensureGuestGlobalConfig(true, true)
+    assert.equal(app.officialLink.activity_title, 'Cached event')
+    assert.deepEqual(state.calls.at(-1)?.[2], { suppressBusinessToast: true, suppressErrorToast: true })
+    finish({ code: 0, data: { official_link: { version: 'A', ...cachedActivity('New alliance event', 10002) } } })
+    assert.equal(await refreshing, true)
+    assert.equal(app.officialLink.activity_title, 'New alliance event')
+    assert.equal(state.activityCache.get(key).tribe_id, 10002)
+    state.response = { code: 90003, data: {} }
+    assert.equal(await app.ensureGuestGlobalConfig(true, true), false)
+    assert.equal(app.officialLink.activity_title, 'New alliance event')
+    state.response = { code: 0, data: { official_link: { version: 'A', tribe_id: 10002, activity_title: '', activity_content: '', activity_links: null } } }
+    await app.ensureGuestGlobalConfig(true, true)
+    assert.equal(app.officialLink.activity_title, '')
+    assert.deepEqual(state.activityCache.get(key).activity_links, [])
+    setActivePinia(createPinia())
+    const reopened = useAppConfigStore()
+    await reopened.restoreOfficialActivityCache()
+    assert.equal(reopened.officialLink.activity_content, '')
+    assert.deepEqual(reopened.officialLink.activity_links, [])
+  })
+})
+
+test('late disk reads never overwrite a fresh server announcement', async () => {
+  await withOfficialLocation('https://play.example.com/#/?channel=Cache3', async () => {
+    setActivePinia(createPinia())
+    const app = useAppConfigStore()
+    let finish: (value: unknown) => void = () => {}
+    state.readActivity = () => new Promise((resolve) => { finish = resolve })
+    try {
+      const restoring = app.restoreOfficialActivityCache()
+      state.response = { code: 0, data: { official_link: { version: 'A', ...cachedActivity('Fresh event') } } }
+      await app.ensureGuestGlobalConfig(true, true)
+      finish(cachedActivity('Stale event'))
+      await restoring
+      assert.equal(app.officialLink.activity_title, 'Fresh event')
+    } finally { state.readActivity = null }
+  })
+})
+
+test('switching links restores only the matching announcement and rejects late responses from another link', async () => {
+  await withOfficialLocation('https://play.example.com/#/?channel=Cache4', async (location) => {
+    const oldHref = location.href
+    const oldKey = officialActivityCacheKey(oldHref)
+    const newHref = 'https://play.example.com/#/?channel=Cache5'
+    state.activityCache.set(oldKey, cachedActivity('First event'))
+    state.activityCache.set(officialActivityCacheKey(newHref), cachedActivity('Second event', 10002))
+    setActivePinia(createPinia())
+    const app = useAppConfigStore()
+    await app.restoreOfficialActivityCache()
+    let finish: (value: unknown) => void = () => {}
+    state.response = () => new Promise((resolve) => { finish = resolve })
+    const oldRequest = app.ensureGuestGlobalConfig(true, true)
+    location.href = newHref
+    await app.restoreOfficialActivityCache()
+    assert.equal(app.officialLink.activity_title, 'Second event')
+    finish({ code: 0, data: { official_link: { version: 'A', ...cachedActivity('Late first event') } } })
+    assert.equal(await oldRequest, false)
+    assert.equal(app.officialLink.activity_title, 'Second event')
+    assert.equal(state.activityCache.get(oldKey).activity_title, 'First event')
+    location.href = 'https://play.example.com/#/?channel=Absent'
+    await app.restoreOfficialActivityCache()
+    assert.equal(app.officialLink.activity_title, '')
+  })
 })

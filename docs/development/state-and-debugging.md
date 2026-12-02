@@ -110,6 +110,8 @@ onUnmounted(() => {
 - **按"用户 → 俱乐部"分层扩展**：后续要缓存某 club 的成员列表、房间列表等不需要重新设计存储结构。
 - **H5 与 Cocos 共用一份库**：cocos 不再开自己的 `cc_cache_user_*`，所有持久化经 bridge 委托给 H5（详见 [Bridge 持久化代理](../../src/bridge/README.md#10-持久化代理storage-bridge)）。
 
+官网 A/B 活动公告保存到公共库 `public_cache.official_activity`，按访问 `origin + official_channel` 分桶，仅缓存联盟 ID、标题、正文及链接，不缓存 A/B 版本和品牌配置。打开弹窗先展示内存或本地公告，并行请求最新配置；刷新不显示加载或失败提示，失败时保留旧内容。服务端清空公告或链接改绑后，以成功响应覆盖当前内容和对应缓存；迟到的缓存读取或其他链接的响应不得覆盖当前公告。
+
 ### 2.2 整体布局
 
 ```
@@ -117,7 +119,8 @@ onUnmounted(() => {
 ├── public_cache                  ← 全用户共享（多语言模板、全局配置等）
 │   ├── multi_language_template
 │   ├── app_config
-│   └── diamond_config
+│   ├── diamond_config
+│   └── official_activity           ← 按 origin + official_channel 隔离的官网公告
 │
 ├── user_cache_1001               ← 用户 1001 的私有 db（H5 + Cocos 共用）
 │   ├── club_list                 ← h5 自己的：用户 1001 的俱乐部列表
@@ -348,6 +351,7 @@ H5 与 Cocos 共用同一个 `user_cache_${uid}`，cocos 通过 bridge 把读写
 | Store                     | 写入方  | Key                | 数据                  | 调用方                                                       |
 | ------------------------- | ------- | ------------------ | --------------------- | ------------------------------------------------------------ |
 | `club_list`               | H5      | `clubId`           | `ClubInfo`            | `src/utils/userClubListCache.ts`                             |
+| `official_news`           | H5      | 服务端语言码       | 资讯推送组、offset、finished | `src/composables/useOfficialNews.ts`                     |
 | `table_user_base_info`    | Cocos   | `userRandomId`     | `CacheRecord<info>`   | `pokerqueen/assets/script/tools/PlayerInfoCacheDB.ts`        |
 | `table_user_data_info`    | Cocos   | 复合（含 game/poker/origin/gold type） | `CacheRecord<stats>` | 同上                                                         |
 | `game_replays`            | Cocos   | `userId_roomId_handNum` 或 `userId_m{matchId}_handNum` | 牌谱 | `pokerqueen/assets/script/tools/ReplayCacheDB.ts`            |

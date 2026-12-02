@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
+import { useTheme } from '@/composables/useTheme'
 import { t } from '@/i18n'
 import backspaceIcon from '@/assets/icons/backspace_figma.svg'
 import inviteBackspaceDark from '@/assets/officialB/friends/entries/backspace-dark.svg'
 import inviteBackspaceLight from '@/assets/officialB/friends/entries/backspace-light.svg'
-import { useTheme } from '@/composables/useTheme'
 
 interface Props {
   open?: boolean
@@ -995,4 +995,5 @@ function onKeydown(event: KeyboardEvent): void {
     }
   }
 }
+
 </style>

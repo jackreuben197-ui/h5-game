@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { useTheme } from '@/composables/useTheme'
 import FriendTableInviteDialog from './FriendTableInviteDialog.vue'
@@ -24,6 +24,7 @@ import clubArrowLight from '@/assets/officialB/friends/entries/club-arrow-light.
 
 const router = useRouter()
 const { isLight } = useTheme()
+const hasLongLabels = computed(() => !['cn', 'zh'].includes(getLocale()))
 const artwork = computed(() => isLight.value
   ? { createArt: createArtLight, joinArt: joinArtLight, clubCrown: clubCrownLight, clubBadge: clubStackLight, createBg: createBgLight, joinBg: joinBgLight, clubBg: clubBgLight, clubArrow: clubArrowLight }
   : { createArt: createArtDark, joinArt: joinArtDark, clubCrown: clubCrownDark, clubBadge: clubEmblemDark, createBg: createBgDark, joinBg: joinBgDark, clubBg: clubBgDark, clubArrow: clubArrowDark })
@@ -47,15 +48,15 @@ function openClubs(join = false): void {
 </script>
 
 <template>
-  <section class="friend-entry-grid" :class="{ 'friend-entry-grid--light': isLight }" :aria-label="t('UILanding_Table2')">
+  <section class="friend-entry-grid" :class="{ 'friend-entry-grid--light': isLight, 'friend-entry-grid--long-labels': hasLongLabels }" :aria-label="t('UILanding_Table2')">
     <button type="button" class="friend-entry-card friend-entry-card--create" :style="cardBackground(artwork.createBg)" @click="createTable">
-      <strong>{{ t('UIFriendsTable_Round') }}</strong>
-      <span>{{ t('UIFriendsTable_Text') }}</span>
+      <strong :title="t('UIFriendsTable_Round')">{{ t('UIFriendsTable_Round') }}</strong>
+      <span :title="t('UIFriendsTable_Text')">{{ t('UIFriendsTable_Text') }}</span>
       <img class="friend-entry-art" :src="artwork.createArt" alt="" />
     </button>
     <button type="button" class="friend-entry-card friend-entry-card--join" :style="cardBackground(artwork.joinBg)" @click="joinTable">
-      <strong>{{ t('UIFriendsTable_JoinTableGame') }}</strong>
-      <span>{{ t('UIDialogInvitationCodeTitle') }}</span>
+      <strong :title="t('UIFriendsTable_JoinTableGame')">{{ t('UIFriendsTable_JoinTableGame') }}</strong>
+      <span :title="t('UIDialogInvitationCodeTitle')">{{ t('UIDialogInvitationCodeTitle') }}</span>
       <img class="friend-entry-art" :src="artwork.joinArt" alt="" />
     </button>
     <div class="friend-entry-card friend-entry-card--club" :style="cardBackground(artwork.clubBg)">
@@ -102,6 +103,7 @@ function openClubs(join = false): void {
   background-color: transparent;
   background-repeat: no-repeat;
   background-size: 100% 100%;
+  font-family: inherit;
   cursor: pointer;
   > strong,
   > span {
@@ -220,10 +222,8 @@ function openClubs(join = false): void {
     backdrop-filter: blur(7.128px);
     -webkit-backdrop-filter: blur(7.128px);
     box-shadow:
-      0.89px 1.113px 1.781px rgba(0, 0, 0, 0.25),
-      inset 0 0 2.226px #000,
-      inset 0.308px 0.308px 2.226px #000,
-      inset 0 0 4.452px 1.558px rgba(242, 242, 242, 0.9);
+      inset 0 0 4.452px 1.558px rgba(242, 242, 242, 0.9),
+      0.89px 1.113px 1.781px rgba(0, 0, 0, 0.25);
     color: #fff;
     font-family: inherit;
     font-size: u(12.3);
@@ -296,6 +296,29 @@ function openClubs(join = false): void {
       font-weight: 500;
       line-height: u(20);
       &:last-child { width: u(67.373); background: #ff9233; color: #fff; }
+    }
+  }
+}
+.friend-entry-grid--long-labels {
+  .friend-entry-card--create,
+  .friend-entry-card--join {
+    > strong {
+      top: u(7);
+      display: -webkit-box;
+      max-width: u(98);
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      font-size: u(15);
+      line-height: u(17);
+    }
+    > span { top: u(44); font-size: u(10); line-height: u(14); }
+  }
+  &.friend-entry-grid--light {
+    .friend-entry-card--create,
+    .friend-entry-card--join {
+      > strong { top: u(9); font-size: u(15); line-height: u(18); }
+      > span { top: u(49); font-size: u(10.5); line-height: u(15); }
     }
   }
 }

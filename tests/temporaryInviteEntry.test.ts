@@ -132,56 +132,95 @@ test('temporary invitation context survives route changes and authentication con
   assert.equal(channel.isChannelPackageHost(), false)
 })
 
-test('Vue hash-history navigation preserves the temporary club and never resurrects consumed agent params', async () => {
-  const { createWebHashHistory } = await import('vue-router')
-  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
-  const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location')
-  const previousHistory = Object.getOwnPropertyDescriptor(globalThis, 'history')
-  window.location.href = channel.buildChannelAgentInviteUrl('AgentCode', 'ClubCode', undefined, 123456)
-  const browser = window as any
-  browser.scrollX = browser.scrollY = 0
-  browser.addEventListener = browser.removeEventListener = () => {}
-  browser.history = {
-    length: 1, state: {},
-    replaceState(state: unknown, _title: string, href?: string) {
-      this.state = state
-      if (href) window.location.href = new URL(href, window.location.href).href
-    },
-    pushState(state: unknown, title: string, href: string) {
-      this.replaceState(state, title, href)
-      this.length++
-    },
-  }
-  Object.defineProperty(globalThis, 'location', { configurable: true, value: window.location })
-  Object.defineProperty(globalThis, 'history', { configurable: true, value: browser.history })
-  Object.defineProperty(globalThis, 'document', {
-    configurable: true,
-    value: { querySelector: () => null, addEventListener() {}, removeEventListener() {} },
-  })
-  const routerHistory = createWebHashHistory()
-  try {
-    // The real router module creates its history before mountH5App pins the invitation parameters.
-    channel.preserveTemporaryInviteParams()
-    routerHistory.push('/mine')
-    assert.equal(channel.isChannelPackageHost(), true)
-    assert.equal(channel.resolveInviteCode(), 'ClubCode')
-    assert.equal(channel.resolveAgentInviteCode(), 'AgentCode')
-    channel.clearAgentInviteCodeCache()
-    routerHistory.replace('/home')
-    assert.equal(channel.resolveInviteCode(), 'ClubCode')
-    assert.equal(channel.resolveAgentInviteCode(), '')
-    assert.equal(channel.resolveTraceHash(), '')
-    assert.equal(channel.resolveInviterRandomId('AgentCode'), undefined)
-  } finally {
-    routerHistory.destroy()
-    for (const [key, descriptor] of [
-      ['document', previousDocument], ['location', previousLocation], ['history', previousHistory],
-    ] as const) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
-      else Reflect.deleteProperty(globalThis, key)
+for (const entry of [
+  {
+    name: 'a club invite in the hash',
+    href: 'https://invite.awanptest.com/#/home?invite_code=ksGuBmMk',
+    inviteCode: 'ksGuBmMk',
+    agentInviteCode: '',
+    hash: '#/home',
+  },
+  {
+    name: 'an agent invite with unrelated route parameters',
+    href: 'https://invite.awanptest.com/#/home?invite_code=ClubCode&mode=register&i=AgentCode&trace_hash=BindingHash&random_id=123456&source=qr',
+    inviteCode: 'ClubCode',
+    agentInviteCode: 'AgentCode',
+    hash: '#/home?source=qr',
+  },
+  {
+    name: 'an already duplicated club invite',
+    href: 'https://invite.awanptest.com/?invite_code=ClubCode#/home?invite_code=ClubCode&source=qr',
+    inviteCode: 'ClubCode',
+    agentInviteCode: '',
+    hash: '#/home?source=qr',
+  },
+]) {
+  test(`Vue initial navigation and later routes retain only one invitation context: ${entry.name}`, async () => {
+    const { createRouter, createWebHashHistory } = await import('vue-router')
+    const previousDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    const previousLocation = Object.getOwnPropertyDescriptor(globalThis, 'location')
+    const previousHistory = Object.getOwnPropertyDescriptor(globalThis, 'history')
+    window.location.href = entry.href
+    const browser = window as any
+    browser.scrollX = browser.scrollY = 0
+    browser.addEventListener = browser.removeEventListener = () => {}
+    browser.history = {
+      length: 1, state: {},
+      replaceState(state: unknown, _title: string, href?: string) {
+        this.state = state
+        if (href) window.location.href = new URL(href, window.location.href).href
+      },
+      pushState(state: unknown, title: string, href: string) {
+        this.replaceState(state, title, href)
+        this.length++
+      },
     }
-  }
-})
+    Object.defineProperty(globalThis, 'location', { configurable: true, value: window.location })
+    Object.defineProperty(globalThis, 'history', { configurable: true, value: browser.history })
+    Object.defineProperty(globalThis, 'document', {
+      configurable: true,
+      value: { querySelector: () => null, addEventListener() {}, removeEventListener() {} },
+    })
+    channel.preserveTemporaryInviteParams()
+    const routerHistory = createWebHashHistory()
+    try {
+      const router = createRouter({
+        history: routerHistory,
+        routes: [{ path: '/:pathMatch(.*)*', component: {} }],
+      })
+      await router.replace(routerHistory.location)
+      assert.equal(window.location.hash, entry.hash)
+      assert.equal(router.currentRoute.value.fullPath, entry.hash.slice(1))
+      assert.equal(new URL(window.location.href).searchParams.get('invite_code'), entry.inviteCode)
+      assert.equal(channel.resolveAgentInviteCode(), entry.agentInviteCode)
+      if (entry.agentInviteCode) {
+        assert.equal(channel.resolveTraceHash(), 'BindingHash')
+        assert.equal(channel.resolveInviterRandomId(entry.agentInviteCode), 123456)
+        assert.equal(channel.shouldOpenRegisterMode(), true)
+      }
+      await router.push('/mine?source=qr')
+      assert.equal(window.location.hash, '#/mine?source=qr')
+      assert.equal(channel.isChannelPackageHost(), true)
+      assert.equal(channel.resolveInviteCode(), entry.inviteCode)
+      assert.equal(channel.resolveAgentInviteCode(), entry.agentInviteCode)
+      channel.clearAgentInviteCodeCache()
+      await router.replace('/home')
+      assert.equal(window.location.hash, '#/home')
+      assert.equal(channel.resolveInviteCode(), entry.inviteCode)
+      assert.equal(channel.resolveAgentInviteCode(), '')
+      assert.equal(channel.resolveTraceHash(), '')
+      assert.equal(channel.resolveInviterRandomId(entry.agentInviteCode || entry.inviteCode), undefined)
+    } finally {
+      routerHistory.destroy()
+      for (const [key, descriptor] of [
+        ['document', previousDocument], ['location', previousLocation], ['history', previousHistory],
+      ] as const) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+        else Reflect.deleteProperty(globalThis, key)
+      }
+    }
+  })
+}
 
 test('a temporary player invite does not inherit an agent cached by a different club', () => {
   storage.set('AGENT_INVITE_CODE', 'PreviousAgent')

@@ -77,11 +77,13 @@ export async function postBaseConfigCombineApi(
 // 对齐 cocos WebConfigBeforeLoginConfig.API。
 export async function postBeforeLoginConfigApi(
   payload: BeforeLoginConfigRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<BeforeLoginConfigData>> {
   const channel = readOfficialChannel(getEntryLocation().href)
   const response = await http.post<ApiResponse<BeforeLoginConfigData>>(
     '/config/before/login/config',
     { ...payload, ...(channel ? { official_channel: channel } : {}) },
+    options,
   )
   return response.data
 }

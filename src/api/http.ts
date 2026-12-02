@@ -24,6 +24,7 @@ const http = axios.create({
 
 export interface HttpRequestOptionsExt extends AxiosRequestConfig {
   suppressBusinessToast?: boolean
+  suppressErrorToast?: boolean
   suppressBusinessCodes?: number[]
   suppressAuthRedirect?: boolean
   allowGuestAccount?: boolean
@@ -33,6 +34,7 @@ export interface HttpRequestOptionsExt extends AxiosRequestConfig {
 
 export interface HttpRequestConfigExt extends InternalAxiosRequestConfig {
   suppressBusinessToast?: boolean
+  suppressErrorToast?: boolean
   suppressBusinessCodes?: number[]
   suppressAuthRedirect?: boolean
   allowGuestAccount?: boolean
@@ -316,6 +318,8 @@ http.interceptors.response.use(
     ) {
       return Promise.reject(error)
     }
+
+    if (requestConfig?.suppressErrorToast) return Promise.reject(error)
 
     const backendMessage = error.response?.data?.message
     if (backendMessage && /user have apply/i.test(backendMessage)) {

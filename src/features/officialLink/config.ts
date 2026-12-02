@@ -20,6 +20,28 @@ function imageUrl(value: unknown): string {
   }
 }
 
+export function officialActivityCacheKey(href: string): string {
+  const url = new URL(href)
+  return JSON.stringify([url.origin, readOfficialChannel(href)])
+}
+
+export type OfficialActivityConfig = Pick<OfficialLinkConfig,
+  'tribe_id' | 'activity_title' | 'activity_content' | 'activity_links'>
+
+export function normalizeOfficialActivity(value: unknown): OfficialActivityConfig {
+  const source = value && typeof value === 'object' ? value as Record<string, unknown> : {}
+  const tribeId = Number(source.tribe_id)
+  const bound = Number.isSafeInteger(tribeId) && tribeId > 0
+  return {
+    tribe_id: bound ? tribeId : 0,
+    activity_title: bound && typeof source.activity_title === 'string' ? source.activity_title : '',
+    activity_content: bound && typeof source.activity_content === 'string' ? source.activity_content : '',
+    activity_links: bound && Array.isArray(source.activity_links)
+      ? source.activity_links.filter((link): link is string => typeof link === 'string' && !!imageUrl(link))
+      : [],
+  }
+}
+
 /** This config belongs to the current URL only; never restore it from a shared domain cache. */
 export function normalizeOfficialLink(value: unknown): OfficialLinkConfig {
   const source = value && typeof value === 'object' ? value as Record<string, unknown> : {}
@@ -29,5 +51,6 @@ export function normalizeOfficialLink(value: unknown): OfficialLinkConfig {
     desktop_name: typeof config.desktop_name === 'string' ? config.desktop_name.trim() : '',
     desktop_icon: imageUrl(config.desktop_icon),
     lobby_icon: config.version === 'B' ? imageUrl(config.lobby_icon) : '',
+    ...normalizeOfficialActivity(source),
   }
 }

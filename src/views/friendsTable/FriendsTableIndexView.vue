@@ -15,13 +15,11 @@ import iconPeopleDark from '@/assets/icons/icon_people.png'
 import iconPeopleLight from '@/assets/icons/icon_people_light.png'
 import iconTimeDark from '@/assets/icons/icon_time.png'
 import iconTimeLight from '@/assets/icons/icon_time_light.png'
-import iconNlh from '@/assets/icons/game_type_nlh.svg'
-import iconPlo from '@/assets/icons/game_type_plo.svg'
-import iconSixPlus from '@/assets/icons/game_type_6+.svg'
 import iconMushroom from '@/assets/icons/table_icon_mushroom.png'
 import iconSquid from '@/assets/icons/table_icon_squid.png'
 import iconCritical from '@/assets/icons/table_icon_critical.png'
 import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
+import GameTypeBadge from '@/components/FriendsTable/GameTypeBadge.vue'
 import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
 import { useGameStore } from '@/stores/game'
@@ -164,21 +162,6 @@ function isShortPokerType(pokerType: unknown): boolean {
   const v = toSafeNumber(pokerType)
   // 朋友桌口径：2=6+短牌，0=德州/奥马哈长牌。
   return v === 2
-}
-
-function getGameTypeName(gameType: number, pokerType?: number): string {
-  if (isShortPokerType(pokerType)) return t('PokerType_2')
-  if (gameType === 6) return t('Mahjong_Name')
-  if (gameType === 0) return t('adaptation10022')
-  if (gameType >= 1 && gameType <= 3) return t('adaptation10009')
-  return t('adaptation10022')
-}
-
-function getGameTypeIcon(gameType: number, pokerType?: number): string {
-  if (isShortPokerType(pokerType)) return iconSixPlus
-  if (gameType === 0) return iconNlh
-  if (gameType >= 1 && gameType <= 3) return iconPlo
-  return iconNlh
 }
 
 function getFilterKey(gameType: number, pokerType?: number): string {
@@ -523,18 +506,11 @@ watch(
             @click="onEnterRoom(room)"
           >
             <!-- 左侧游戏图标 -->
-            <div class="table-card-left">
-              <div class="type-card">
-                <img
-                  class="type-card-icon"
-                  :src="getGameTypeIcon(Number(room.game_type), Number(room.poker_type))"
-                  alt=""
-                />
-              </div>
-              <span class="type-card-title">
-                {{ getGameTypeName(Number(room.game_type), Number(room.poker_type)) }}
-              </span>
-            </div>
+            <GameTypeBadge
+              class="table-card-left"
+              :game-type="Number(room.game_type)"
+              :poker-type="Number(room.poker_type)"
+            />
 
             <!-- 中间信息 -->
             <div class="table-card-info">
@@ -718,6 +694,8 @@ watch(
   pointer-events: none;
 
   @include theme-light-own {
+    height: auto;
+    aspect-ratio: 375 / 698;
     opacity: 1;
   }
 }
@@ -889,6 +867,10 @@ watch(
 .table-section {
   margin-top: 0.6rem;
   align-items: stretch;
+
+  @include theme-light-own {
+    position: relative;
+  }
 }
 
 .table-header {
@@ -903,10 +885,6 @@ watch(
     height: 0.5px;
     margin-top: 0.2rem;
     background: rgba(249, 249, 249, 0.5);
-
-    @include theme-light-own {
-      background: rgba(0, 0, 0, 0.16);
-    }
   }
 
   .table-header-center {
@@ -973,6 +951,7 @@ watch(
 
   @include theme-light-own {
     color: rgba(0, 0, 0, 0.54);
+    opacity: 0.7;
   }
 
   &.active {
@@ -983,6 +962,7 @@ watch(
     @include theme-light-own {
       color: var(--c-brand);
       border-bottom-color: var(--c-brand);
+      opacity: 1;
     }
   }
 }
@@ -1009,8 +989,9 @@ watch(
   transition: opacity 0.2s;
 
   @include theme-light-own {
+    padding-right: 0.47rem;
     background: #fff;
-    border-color: #000;
+    border-color: rgba(0, 0, 0, 0.08);
   }
 
   &:active {
@@ -1020,55 +1001,7 @@ watch(
 
 /* σ╖ªΣ╛ºµ╕╕µêÅσ¢╛µáç */
 .table-card-left {
-  position: relative;
-  flex-shrink: 0;
-  width: 1.54rem;
-  height: 1.71rem;
   transform: translateX(-0.4rem);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  .type-card {
-    width: 1.54rem;
-    height: 1.71rem;
-    border-radius: 0.44rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    backdrop-filter: blur(10px);
-    background: rgba($color: #fff, $alpha: 0.3);
-    border: 0.5px solid rgba(255, 255, 255, 1);
-
-    @include theme-light-own {
-      background: #fff;
-      border-color: rgba(255, 255, 255, 0.78);
-      box-shadow: 0 0.027rem 0.4rem rgba(0, 0, 0, 0.25);
-    }
-  }
-
-  .type-card-icon {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-
-  .type-card-title {
-    position: absolute;
-    bottom: 0.15rem;
-    left: 50%;
-    transform: translateX(-50%);
-    padding: 0.05rem 0.15rem;
-    background: rgba(9, 9, 9, 0.19);
-    border-radius: 3rem;
-    font-size: 0.21rem;
-    font-family: 'SF Pro', sans-serif;
-    font-weight: 590;
-    color: #fff;
-    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
-    white-space: nowrap;
-  }
 }
 
 /* Σ╕¡Θù┤Σ┐íµü» */
@@ -1137,6 +1070,7 @@ watch(
   line-height: 1;
 
   @include theme-light-own {
+    gap: 0.14rem;
     color: #000;
   }
 
@@ -1145,6 +1079,10 @@ watch(
     height: 0.382rem;
     color: currentColor;
     opacity: 0.51;
+
+    @include theme-light-own {
+      opacity: 1;
+    }
   }
 }
 
@@ -1219,7 +1157,7 @@ watch(
 
   @include theme-light-own {
     color: #000;
-    background: rgba(97, 74, 246, 0.05);
+    background: rgba(5, 194, 151, 0.05);
     border-color: var(--c-brand);
     box-shadow: none;
   }

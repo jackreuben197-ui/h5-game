@@ -58,13 +58,21 @@ const showParticipation = computed(() => isRoomParticipated(props.room))
 const buyIn = computed(() => formatUC(getRoomBuyIn(props.room)))
 const specialModes = computed(() =>
   [
-    { show: Number(props.room.mushroom_mode) > 0, label: 'OpCodeString_ROOMMUSHFEE', icon: mushroom },
+    {
+      show: Number(props.room.mushroom_mode) > 0,
+      label: 'OpCodeString_ROOMMUSHFEE',
+      icon: mushroom,
+    },
     {
       show: Number(props.room.squid_on) === 1 || Number(props.room.squid_base) > 0,
       label: 'OpCodeString_ROOMSQUIDFEE',
       icon: squid,
     },
-    { show: Number(props.room.critical_hit) === 1, label: 'OpCodeString_ROOMCHITFEE', icon: critical },
+    {
+      show: Number(props.room.critical_hit) === 1,
+      label: 'OpCodeString_ROOMCHITFEE',
+      icon: critical,
+    },
     { show: Number(props.room.limit_bet_type) === 2, label: 'AOF', icon: aof },
   ].filter((mode) => mode.show),
 )

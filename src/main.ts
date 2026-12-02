@@ -39,7 +39,6 @@ import { setupViewportZoomGuard } from './utils/viewportZoomGuard'
 import {
   cacheAgentInviteCodeIfPresent,
   isPrivateDomainMode,
-  preserveTemporaryInviteParams,
   restoreStorageFromUrl,
 } from '@/utils/channelPackage'
 import { ensureTelegramAutoLogin } from '@/api/http'
@@ -170,7 +169,6 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
   stopNativeDragGuard = setupNativeDragGuard()
 
   try {
-    preserveTemporaryInviteParams()
     app = createApp(App)
     app.use(pinia)
     stopCurrentClubSync = initCurrentClubSync()

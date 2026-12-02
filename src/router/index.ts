@@ -16,6 +16,7 @@ import {
   isChannelDiamondFreeMode,
   isChannelPackageHost,
   isPrivateDomainMode,
+  preserveTemporaryInviteParams,
 } from '@/utils/channelPackage'
 import { preloadMainLayoutStyles, syncMainLayout } from '@/utils/mainLayout'
 import { ensureExperienceSession } from '@/session/experienceSession'
@@ -54,6 +55,9 @@ function preloadWalletPriceList(to: RouteLocationNormalized): true {
   })
   return true
 }
+
+// 必须在路由记录初始地址前整理参数，避免首次导航把旧的 hash query 写回。
+preserveTemporaryInviteParams()
 
 const router = createRouter({
   history: createWebHashHistory(),

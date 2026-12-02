@@ -63,7 +63,7 @@ const actions: Array<QuickAction<ChannelCAction>> = [
 const visibleActions = computed<Array<QuickAction<ChannelCAction | 'news' | 'shop'>>>(() =>
   props.official
     ? [
-        { key: 'news', label: 'UIOfficialB_News', dark: noticeDark, light: noticeLight },
+        { key: 'notice', label: 'UIChannelC_Announcements', dark: noticeDark, light: noticeLight },
         { key: 'shop', label: 'UIHappyShop_ActivityShop', dark: shopGlass, light: shopGlass },
         { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
       ]

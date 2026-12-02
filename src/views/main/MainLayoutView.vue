@@ -46,6 +46,9 @@ const LIGHT_THEME_TABS: ReadonlyArray<MainTabKey> = [
 
 const backgroundStyle = computed(() => {
   const tabKey = route.meta.tabKey as MainTabKey | undefined
+  if (theme.value === 'light' && route.name === 'friendsTable') {
+    return { backgroundImage: 'none', backgroundColor: '#f3f4f6' }
+  }
   if (theme.value === 'light' && tabKey && LIGHT_THEME_TABS.includes(tabKey)) {
     return { backgroundImage: `url(${mainBgLightUrl})` }
   }

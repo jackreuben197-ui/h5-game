@@ -104,7 +104,8 @@ Bridge action / payload 类型统一从 `@bridge-protocol` 导入：
 内部/外部桌在列表接口中均为 `origin_type=3`，由 `share_table` 区分，不按币种筛除。
 快速组局和七位邀请码进桌继续使用原流程；点击“俱乐部”入口进入 `/club` 展示俱乐部列表，
 保留创建/加入俱乐部入口。平台资讯 `/official/news` 按 Unity 的推送组展示发布日期、主文章和子文章，
-使用 `/misc/article/push/list`（`types=[1]`）分页加载并支持下拉刷新；每组 `article_list` 的第一篇为主文章，
+使用 `/misc/article/push/list`（`types=[1]`）分页加载并支持下拉刷新；列表按账号和语言缓存累计推送组与分页状态，
+重新进入时先展示缓存并静默更新，下拉刷新失败保留原列表，退出账号或切换语言时隔离数据。每组 `article_list` 的第一篇为主文章，
 其余为子文章，保持服务端顺序。点击任一文章进入 `/official/news/:id`，读取文章详情并上报一次阅读增量；
 详情优先读取 CMS `content` 中的完整 HTML，兼容 `content_ex`，保留段落、表格、图片、视频及编辑器排版。
 游客可阅读；列表和详情均不显示大厅底部导航。

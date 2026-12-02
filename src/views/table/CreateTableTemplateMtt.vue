@@ -278,7 +278,7 @@ function syncRouteParamsToFormState(): void {
   if (!formState.name) {
     const nickname = gameStore.loginNickname || gameStore.loginAccount || ''
     if (nickname) {
-      formState.name = (nickname) + t('UITable_OfTable')
+      formState.name = t('UICreaterTableDefaultName', nickname)
     }
   }
 }

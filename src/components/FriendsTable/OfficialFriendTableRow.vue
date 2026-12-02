@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { formatUC, getRoomPlayerCount, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { getRoomTimeText } from '@/features/channelC/pokerCard'
-import { friendTableDisplayName, isExternalClubTable } from '@/features/friendsTable/presentation'
+import { friendTableCreatorName, friendTableDisplayName, isExternalClubTable } from '@/features/friendsTable/presentation'
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { useTheme } from '@/composables/useTheme'
 import { getLocale, t } from '@/i18n'
@@ -23,6 +23,7 @@ const duration = computed(() => getRoomTimeText(props.room, props.now))
 const seats = computed(() => `${getRoomPlayerCount(props.room)}/${Math.max(2, Number(props.room.seat_count) || 9)}`)
 const isClub = computed(() => Number(props.room.origin_type) === ROOM_ORIGIN_TYPE.CLUB)
 const fallbackAvatar = computed(() => isClub.value ? defaultClubLogo : defaultAvatar)
+const ownerName = computed(() => props.scopeName.trim() || friendTableCreatorName(props.room))
 const displayName = computed(() => friendTableDisplayName(props.room, creator => t('UICreaterTableDefaultName', creator)) || t('UIFriendsTable_CurrentTable'))
 const showUnionCoin = computed(() => isExternalClubTable(props.room))
 const participated = computed(() => isRoomParticipated(props.room))
@@ -42,7 +43,7 @@ function onAvatarError(event: Event): void {
     <template v-if="isLight">
       <span class="light-table-header">
         <img class="light-table-avatar" :class="{ 'light-table-avatar--club': isClub }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
-        <span class="light-table-scope">{{ scopeName }}</span>
+        <span class="light-table-scope" :title="ownerName">{{ ownerName }}</span>
         <GameTypeBadge variant="label" :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
       </span>
       <span class="friend-table-name">{{ displayName }}</span>
@@ -66,7 +67,7 @@ function onAvatarError(event: Event): void {
       <span class="friend-table-details">
         <span class="friend-table-summary">
           <span>{{ blinds }}</span>
-          <span class="friend-table-scope">{{ scopeName }}</span>
+          <span class="friend-table-scope" :title="ownerName">{{ ownerName }}</span>
         </span>
         <span class="friend-table-name">{{ displayName }}</span>
         <span class="friend-table-footer">

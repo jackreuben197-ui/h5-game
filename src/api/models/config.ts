@@ -199,6 +199,10 @@ export interface OfficialLinkConfig {
   desktop_name: string
   desktop_icon: string
   lobby_icon: string
+  tribe_id: number
+  activity_title: string
+  activity_content: string
+  activity_links: string[]
 }
 
 // /config/maintenance 响应 data。

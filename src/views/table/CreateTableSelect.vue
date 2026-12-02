@@ -9,6 +9,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { t } from '@/i18n'
 import { useGameStore } from '@/stores/game'
 import { requireRealUser } from '@/session/realUserGate'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 interface GameTypeItem {
   key: string
@@ -20,6 +21,7 @@ const router = useRouter()
 const route = useRoute()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
+const { isOfficialVersionB } = useOfficialWebsite()
 const selectedKey = ref('')
 const originType = computed(() => {
   const v = Number(route.query.origin_type)
@@ -88,7 +90,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-shell room-list-page club-table-create-page">
+  <div
+    class="page-shell room-list-page club-table-create-page"
+    :class="{ 'club-table-create-page--official-b': isOfficialVersionB }"
+  >
     <div class="club-table-create-overlay"></div>
 
     <div class="room-list-stage club-table-create-stage">
@@ -158,6 +163,14 @@ onMounted(() => {
   padding-right: 0;
   padding-top: calc(var(--app-top-padding) + env(safe-area-inset-top) + 0.2rem);
   padding-bottom: 0;
+}
+
+@media (max-width: 599px) {
+  .club-table-create-page--official-b :deep(.page-back-header) {
+    // 与一级页面的 0.4rem 顶部留白和 0.8rem 标题栏保持一致。
+    min-height: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 1.2rem);
+    padding-top: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 0.4rem);
+  }
 }
 
 .club-table-create-body {

@@ -410,7 +410,7 @@ watch(
 </script>
 
 <template>
-  <div class="page-shell club-index">
+  <div class="page-shell club-index" :class="{ 'club-index--official-b': isOfficialVersionB }">
     <HeaderBack
       v-if="isOfficialVersionB"
       :title="t('UIClub_Info')"
@@ -613,6 +613,15 @@ watch(
   gap: 0.24rem;
   color: var(--c-text);
   // padding-top: calc(var(--app-top-padding) + env(safe-area-inset-top));
+}
+
+@media (max-width: 599px) {
+  .club-index--official-b :deep(.page-back-header) {
+    // 外层 MainLayout 已提供安全区和顶部留白，标题栏不再重复叠加。
+    min-height: 0.8rem;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
 }
 
 .search-row {

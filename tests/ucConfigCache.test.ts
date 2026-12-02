@@ -9,6 +9,8 @@ const indexedDbMockUrl = moduleUrl(`
   export const PUBLIC_STORE_APP_CONFIG = 'app_config';
   export const PUBLIC_STORE_DIAMOND_CONFIG = 'diamond_config';
   export const PUBLIC_STORE_UC_CONFIG = 'uc_config';
+  export const PUBLIC_STORE_OFFICIAL_ACTIVITY = 'official_activity';
+  export async function writePublicCache() {}
   export async function readPublicCache() { return null; }
   export async function readPublicCacheEntries() { return []; }
   export async function replacePublicCacheEntries(store, entries) {

@@ -1,5 +1,10 @@
 import { defineStore } from 'pinia'
-import { normalizeOfficialLink, readOfficialChannel } from '@/features/officialLink/config'
+import {
+  normalizeOfficialActivity,
+  normalizeOfficialLink,
+  officialActivityCacheKey,
+  readOfficialChannel,
+} from '@/features/officialLink/config'
 import { getEntryLocation } from '@/utils/entryLocation'
 import type { PrivateUcFeeType } from '@bridge-protocol'
 import { postBeforeLoginConfigApi, postGlobalConfigApi } from '@/api/config'
@@ -17,9 +22,11 @@ import {
   PUBLIC_STORE_APP_CONFIG,
   PUBLIC_STORE_DIAMOND_CONFIG,
   PUBLIC_STORE_UC_CONFIG,
+  PUBLIC_STORE_OFFICIAL_ACTIVITY,
   readPublicCache,
   readPublicCacheEntries,
   replacePublicCacheEntries,
+  writePublicCache,
 } from '@/utils/indexedDB'
 import { localStore } from '@/utils/localStore'
 import {
@@ -34,6 +41,7 @@ import {
 interface AppConfigState {
   officialLink: OfficialLinkConfig
   officialLinkReady: boolean
+  officialActivityKey: string
   globalConfig: GlobalConfigData | null
   platformDomainsReady: boolean
   diamondConfig: DiamondConfigMap | null
@@ -41,7 +49,8 @@ interface AppConfigState {
   privateUcMttRecordFeeConfig: MttRecordFeeConfig | null
 }
 
-let guestGlobalConfigPromise: Promise<void> | null = null
+let guestGlobalConfigPromise: Promise<boolean> | null = null
+let guestGlobalConfigRequestKey = ''
 let globalConfigRefreshPromise: Promise<boolean> | null = null
 let globalConfigRefreshSessionKey = ''
 let globalConfigLoadedSessionKey = ''
@@ -109,6 +118,7 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
   state: (): AppConfigState => ({
     officialLink: normalizeOfficialLink(null),
     officialLinkReady: !readOfficialChannel(getEntryLocation().href),
+    officialActivityKey: '',
     globalConfig: null,
     platformDomainsReady: false,
     diamondConfig: null,
@@ -146,6 +156,27 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
     },
   },
   actions: {
+    async restoreOfficialActivityCache(): Promise<void> {
+      const key = officialActivityCacheKey(getEntryLocation().href)
+      if (this.officialActivityKey === key) return
+      // 切换链接时先清空上一联盟的公告；缓存仅恢复公告，不参与 A/B 品牌选择。
+      Object.assign(this.officialLink, normalizeOfficialActivity(null))
+      this.officialActivityKey = ''
+      const configBeforeRead = this.officialLink
+      try {
+        const cached = await readPublicCache<unknown>(PUBLIC_STORE_OFFICIAL_ACTIVITY, key)
+        if (
+          cached && this.officialLink === configBeforeRead &&
+          this.officialActivityKey !== key &&
+          officialActivityCacheKey(getEntryLocation().href) === key
+        ) {
+          Object.assign(this.officialLink, normalizeOfficialActivity(cached))
+          this.officialActivityKey = key
+        }
+      } catch (error) {
+        console.warn('[appConfig] restore official activity cache failed:', error)
+      }
+    },
     setGlobalConfig(config: GlobalConfigData): void {
       const domainsReady = configurePlatformDomains(config)
       this.globalConfig = config
@@ -159,22 +190,35 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
     },
     // 游客（无 token）场景经免鉴权聚合接口补拉全局配置；登录用户走 postAuthSync 的 /config/global/config。
     // 对齐 pokerqueen HotUpdateConfigCache：请求体为 { global_config_req: { last_update_time } }。
-    async ensureGuestGlobalConfig(forceRefresh = false): Promise<void> {
+    async ensureGuestGlobalConfig(forceRefresh = false, silent = false): Promise<boolean> {
+      const key = officialActivityCacheKey(getEntryLocation().href)
+      if (guestGlobalConfigPromise && guestGlobalConfigRequestKey !== key) {
+        await guestGlobalConfigPromise
+        return this.ensureGuestGlobalConfig(forceRefresh, silent)
+      }
       if (this.globalConfig && this.officialLinkReady && !forceRefresh) {
-        return
+        return true
       }
       if (!guestGlobalConfigPromise) {
+        guestGlobalConfigRequestKey = key
         const configBeforeRequest = this.globalConfig
         guestGlobalConfigPromise = postBeforeLoginConfigApi({
           global_config_req: { last_update_time: 0 },
-        })
+        }, silent ? { suppressBusinessToast: true, suppressErrorToast: true } : undefined)
           .then((response) => {
             if (Number(response.code) !== 0 || !response.data) {
-              return
+              return false
             }
+            if (officialActivityCacheKey(getEntryLocation().href) !== key) return false
             const inner = response.data.data as Record<string, unknown> | undefined
-            this.officialLink = normalizeOfficialLink(response.data.official_link ?? inner?.official_link)
+            const officialLink = normalizeOfficialLink(response.data.official_link ?? inner?.official_link)
+            this.officialLink = officialLink
             this.officialLinkReady = true
+            this.officialActivityKey = key
+            void writePublicCache(PUBLIC_STORE_OFFICIAL_ACTIVITY, normalizeOfficialActivity(officialLink), key)
+              .catch((error) => {
+                console.warn('[appConfig] persist official activity cache failed:', error)
+              })
             const config = extractGuestGlobalConfig(response.data)
             // 普通补拉只填空；首屏后台刷新允许替换本地缓存，但不能覆盖期间
             // 由真实登录 postAuthSync 写入的另一份新配置。域名尚未就绪时，
@@ -187,15 +231,18 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
             ) {
               this.setGlobalConfig(config)
             }
+            return true
           })
           .catch((error) => {
             console.warn('[appConfig] fetch guest global config failed:', error)
+            return false
           })
           .finally(() => {
             guestGlobalConfigPromise = null
+            guestGlobalConfigRequestKey = ''
           })
       }
-      await guestGlobalConfigPromise
+      return await guestGlobalConfigPromise
     },
     async ensurePlatformDomainsReady(): Promise<boolean> {
       // 本次会话以服务端列表为准，避免旧缓存误判新加入的平台域名。

@@ -1,5 +1,5 @@
 const PUBLIC_CACHE_DB_NAME = 'public_cache'
-const PUBLIC_CACHE_DB_VERSION = 4
+const PUBLIC_CACHE_DB_VERSION = 5
 const PUBLIC_CACHE_RECORD_KEY = 'cache'
 
 export const PUBLIC_STORE_MULTI_LANGUAGE_TEMPLATE = 'multi_language_template'
@@ -7,6 +7,8 @@ export const PUBLIC_STORE_APP_CONFIG = 'app_config'
 export const PUBLIC_STORE_DIAMOND_CONFIG = 'diamond_config'
 export const PUBLIC_STORE_UC_CONFIG = 'uc_config'
 export const PUBLIC_STORE_BANNER_LOBBY = 'banner_lobby'
+// 官网活动公告按 origin + official_channel 隔离，游客和登录用户共用。
+export const PUBLIC_STORE_OFFICIAL_ACTIVITY = 'official_activity'
 
 export type PublicCacheStoreName =
   | typeof PUBLIC_STORE_MULTI_LANGUAGE_TEMPLATE
@@ -14,6 +16,7 @@ export type PublicCacheStoreName =
   | typeof PUBLIC_STORE_DIAMOND_CONFIG
   | typeof PUBLIC_STORE_UC_CONFIG
   | typeof PUBLIC_STORE_BANNER_LOBBY
+  | typeof PUBLIC_STORE_OFFICIAL_ACTIVITY
 
 const PUBLIC_CACHE_STORES: PublicCacheStoreName[] = [
   PUBLIC_STORE_MULTI_LANGUAGE_TEMPLATE,
@@ -21,6 +24,7 @@ const PUBLIC_CACHE_STORES: PublicCacheStoreName[] = [
   PUBLIC_STORE_DIAMOND_CONFIG,
   PUBLIC_STORE_UC_CONFIG,
   PUBLIC_STORE_BANNER_LOBBY,
+  PUBLIC_STORE_OFFICIAL_ACTIVITY,
 ]
 
 export function openPublicIndexedDB(): Promise<IDBDatabase> {

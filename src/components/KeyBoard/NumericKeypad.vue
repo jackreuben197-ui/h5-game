@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
+import { useTheme } from '@/composables/useTheme'
 import { t } from '@/i18n'
 import backspaceIcon from '@/assets/icons/backspace_figma.svg'
 
@@ -60,6 +61,7 @@ const emit = defineEmits<{
 }>()
 
 const value = ref('')
+const { isLight } = useTheme()
 const root = ref<HTMLElement | null>(null)
 const digits: readonly string[] = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
 const getMaxLength = (): number => {
@@ -270,7 +272,8 @@ function onKeydown(event: KeyboardEvent): void {
               @click="backspace"
               @dblclick.prevent
             >
-              <img class="kp__icon" :src="backspaceIcon" alt="" aria-hidden="true" />
+              <span v-if="variant === 'friend-invite' && isLight" class="kp__icon kp__icon--backspace" aria-hidden="true">⌫</span>
+              <img v-else class="kp__icon" :src="backspaceIcon" alt="" aria-hidden="true" />
             </button>
           </div>
 
@@ -735,6 +738,63 @@ function onKeydown(event: KeyboardEvent): void {
       -webkit-backdrop-filter: none;
       mix-blend-mode: normal;
     }
+  }
+}
+
+.kp--friend-invite {
+  @include theme-light {
+    // 以 375px 设计稿为基准缩放；桌面沿用 430px 弹窗宽度上限。
+    --friend-invite-unit: min(0.0266667rem, 1.146667px);
+    .kp__dim { background: #0c1829a6; }
+    .kp__sheet {
+      width: min(100%, calc(375 * var(--friend-invite-unit)));
+      max-width: 430px;
+      gap: 0;
+      padding: 0;
+      border: 0;
+      border-radius: calc(28 * var(--friend-invite-unit)) calc(28 * var(--friend-invite-unit)) 0 0;
+      background: #d6dae2;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      box-shadow: none;
+    }
+    .kp__sheet::before { display: none; }
+    .kp__grid {
+      width: 100%;
+      padding: calc(6 * var(--friend-invite-unit)) calc(12 * var(--friend-invite-unit)) 0;
+      gap: calc(6 * var(--friend-invite-unit));
+    }
+    .kp__key {
+      height: calc(49 * var(--friend-invite-unit));
+      aspect-ratio: auto;
+      border: 0;
+      border-radius: calc(10 * var(--friend-invite-unit));
+      background: #fff;
+      color: #19232c;
+      font-family: var(--font-family-sans);
+      font-size: calc(24 * var(--friend-invite-unit));
+      font-weight: 500;
+    }
+    .kp__key:active:not(:disabled) { background: #edf6ff; }
+    .kp__icon--backspace {
+      width: calc(27 * var(--friend-invite-unit));
+      height: calc(26 * var(--friend-invite-unit));
+      color: #364e65;
+      font-family: 'Noto Sans SC', 'PingFang SC', sans-serif;
+      font-size: calc(22 * var(--friend-invite-unit));
+      line-height: calc(26 * var(--friend-invite-unit));
+      text-align: center;
+    }
+    .kp__actions {
+      gap: calc(12 * var(--friend-invite-unit));
+      margin: calc(12 * var(--friend-invite-unit)) 0 0;
+      padding: 0 calc(12 * var(--friend-invite-unit)) max(calc(23 * var(--friend-invite-unit)), env(safe-area-inset-bottom));
+    }
+    .kp__cancel, :deep(.kp__confirm) { height: calc(44 * var(--friend-invite-unit)); border-radius: calc(24 * var(--friend-invite-unit)); }
+    .kp__cancel { border: 1px solid #b6c6d3; background: #f5f8fc; color: #34495c; font-family: inherit; font-size: calc(16 * var(--friend-invite-unit)); }
+    :deep(.kp__confirm) { background: #69beff; box-shadow: none; opacity: 1; }
+    :deep(.kp__confirm::before) { display: none; }
+    :deep(.kp__confirm .primary-btn__text) { font-size: calc(16 * var(--friend-invite-unit)); }
   }
 }
 </style>

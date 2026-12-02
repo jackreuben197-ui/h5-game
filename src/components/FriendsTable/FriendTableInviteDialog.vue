@@ -110,4 +110,63 @@ async function submit(): Promise<void> {
   }
 }
 .friend-invite-header p { margin: 0.267rem 0 0; text-align: center; font-size: 0.347rem; line-height: 0.427rem; opacity: 0.82; }
+
+.friend-invite-header {
+  @include theme-light {
+    // 浅色稿上半部为独立的 268px 白底面板，渐变仅覆盖顶部 158px。
+    position: relative;
+    isolation: isolate;
+    padding: calc(14 * var(--friend-invite-unit)) calc(16 * var(--friend-invite-unit)) calc(7 * var(--friend-invite-unit));
+    background: linear-gradient(#d7ebff, #fff) top / 100% calc(158 * var(--friend-invite-unit)) no-repeat #fff;
+    color: #19232c;
+
+    &::before {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      top: calc(15 * var(--friend-invite-unit));
+      left: calc(3 * var(--friend-invite-unit));
+      width: calc(368 * var(--friend-invite-unit));
+      height: calc(90 * var(--friend-invite-unit));
+      background: url('@/assets/officialB/friends/invite-wordmark-light.svg') center / contain no-repeat;
+      mask-image: linear-gradient(#000, transparent);
+      pointer-events: none;
+    }
+
+    .friend-invite-title {
+      height: calc(32 * var(--friend-invite-unit));
+      padding: 0 0 0 calc(4 * var(--friend-invite-unit));
+      gap: calc(8 * var(--friend-invite-unit));
+      h2 { min-width: 0; font-size: calc(20 * var(--friend-invite-unit)); line-height: calc(28 * var(--friend-invite-unit)); }
+      button {
+        flex: none;
+        width: calc(32 * var(--friend-invite-unit));
+        height: calc(32 * var(--friend-invite-unit));
+        padding: calc(6 * var(--friend-invite-unit));
+        background: #f5f8fc;
+        font-size: calc(24 * var(--friend-invite-unit));
+      }
+    }
+    .friend-invite-art {
+      width: calc(146 * var(--friend-invite-unit));
+      height: calc(130 * var(--friend-invite-unit));
+      margin: 0 auto;
+      img { top: calc(-8 * var(--friend-invite-unit)); width: calc(162 * var(--friend-invite-unit)); height: calc(150 * var(--friend-invite-unit)); }
+    }
+    .friend-invite-digits {
+      gap: calc(7 * var(--friend-invite-unit));
+      margin: 0;
+      span {
+        height: calc(59 * var(--friend-invite-unit));
+        border-color: #cfd5dd;
+        border-radius: calc(10 * var(--friend-invite-unit));
+        background: #fff;
+        box-shadow: none;
+        font-size: calc(24 * var(--friend-invite-unit));
+        font-weight: 700;
+      }
+    }
+    p { margin-top: calc(10 * var(--friend-invite-unit)); color: #697784; font-size: calc(13 * var(--friend-invite-unit)); font-weight: 500; line-height: calc(16 * var(--friend-invite-unit)); opacity: 1; }
+  }
+}
 </style>

@@ -25,7 +25,6 @@ import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import shop from '@/assets/officialB/shop.svg'
-import officialNews from '@/assets/officialB/news.svg'
 
 const props = defineProps<{
   official?: boolean
@@ -52,7 +51,7 @@ const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
 ]
 const visibleActions = computed<Array<{ key: ChannelCAction | 'news' | 'shop'; label: string; icon: string }>>(() => props.official
   ? [
-      { key: 'news', label: 'UIOfficialB_News', icon: officialNews },
+      { key: 'notice', label: 'UIChannelC_Announcements', icon: notice },
       { key: 'shop', label: 'UIHappyShop_ActivityShop', icon: shop },
       { key: 'support', label: 'UIChannelC_Support', icon: support },
     ]

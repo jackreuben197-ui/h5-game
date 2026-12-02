@@ -31,6 +31,7 @@ import ChannelCHeader from './ChannelCHeader.vue'
 import ChannelCFilters from './ChannelCFilters.vue'
 import ChannelCOverlays from './ChannelCOverlays.vue'
 import ChannelCWaterfall from './ChannelCWaterfall.vue'
+import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -49,6 +50,7 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const { officialLink } = useOfficialWebsite()
+const showActivity = ref(false)
 const section = computed<ChannelCSection>(() => props.official
   ? route.query.section === 'poker' ? 'poker' : route.query.section === 'mtt' ? 'mtt' : 'home'
   : props.section)
@@ -62,7 +64,7 @@ function changeSection(value: string) {
 }
 function handleAction(action: ChannelCAction | 'news' | 'shop') {
   if (props.official) {
-    if (action === 'news') void router.push('/official/news')
+    if (action === 'notice') showActivity.value = true
     else if (action === 'shop') void router.push({ name: 'mine-shop' })
     else if (action === 'support') openGlobalCustomerServiceChat({ imServiceType: 2 })
     return
@@ -269,6 +271,7 @@ role="tab"
         {{ t('UIChannelC_ResetFilters') }}
       </button>
     </div>
+    <OfficialActivityDialog v-if="official" v-model:show="showActivity" />
     <ChannelCOverlays
       v-if="section === 'home' && !official"
       ref="overlays"
@@ -298,11 +301,12 @@ role="tab"
     color: #fff;
     font: inherit;
     font-size: 0.36rem;
+    font-weight: 700;
     line-height: 1;
     opacity: 0.7;
     cursor: pointer;
     @include theme-light { color: #17191e; }
-    &[aria-selected='true'] { border-bottom-color: currentColor; opacity: 1; font-weight: 700; }
+    &[aria-selected='true'] { border-bottom-color: currentColor; opacity: 1; }
   }
 }
 .channel-c-page {

@@ -693,7 +693,7 @@ onBeforeUnmount(() => {
 }
 
 .tab-button.is-active {
-  color: #000;
+  color: #fff;
 
   @include theme-light {
     color: var(--c-brand);
@@ -745,7 +745,11 @@ onBeforeUnmount(() => {
     color: #a7a7a7;
   }
   .tab-button.is-active {
-    color: #69beff;
+    color: #fff;
+
+    @include theme-light {
+      color: #69beff;
+    }
   }
   .tabbar-fill {
     fill: url(#tabbar-fill-gradient);

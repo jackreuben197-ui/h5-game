@@ -1,20 +1,44 @@
 <script setup lang="ts">
 import GuestAuthActions from '@/components/GuestAuthActions.vue'
+import { ref } from 'vue'
+import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
+import { t } from '@/i18n'
 
-withDefaults(defineProps<{ standalone?: boolean }>(), {
+const showActivity = ref(false)
+
+withDefaults(defineProps<{ standalone?: boolean; official?: boolean }>(), {
   standalone: false,
+  official: false,
 })
 </script>
 
 <template>
   <div class="home-top-bar" :class="{ 'home-top-bar--standalone': standalone }">
     <span class="home-top-bar__logo">POKER</span>
+    <button v-if="official" class="activity-entry" type="button" @click="showActivity = true">
+      <img src="@/assets/channelC/announcement.svg" alt="" />
+      {{ t('UIChannelC_Announcements') }}
+    </button>
     <GuestAuthActions />
   </div>
+  <OfficialActivityDialog v-model:show="showActivity" />
 </template>
 
 <style scoped lang="scss">
 @use '@/styles/mixins' as *;
+
+.activity-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.1rem;
+  border: 0;
+  background: transparent;
+  color: var(--c-text, #fff);
+  font-size: 0.32rem;
+  cursor: pointer;
+  img { width: 0.6rem; height: 0.6rem; }
+}
 
 .home-top-bar {
   display: flex;

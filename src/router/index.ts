@@ -14,7 +14,11 @@ import { resolveChannelMenu } from '@/features/channelC/menu'
 import { t } from '@/i18n'
 import { pinia } from '@/stores/pinia'
 import { createLogger } from '@/utils/logger'
-import { isChannelDiamondFreeMode, isChannelPackageHost } from '@/utils/channelPackage'
+import {
+  isChannelDiamondFreeMode,
+  isChannelPackageHost,
+  preserveTemporaryInviteParams,
+} from '@/utils/channelPackage'
 import { preloadMainLayoutStyles, syncMainLayout } from '@/utils/mainLayout'
 import { ensureExperienceSession } from '@/session/experienceSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
@@ -52,6 +56,9 @@ function preloadWalletPriceList(to: RouteLocationNormalized): true {
   })
   return true
 }
+
+// 必须在路由记录初始地址前整理参数，避免首次导航把旧的 hash query 写回。
+preserveTemporaryInviteParams()
 
 const router = createRouter({
   history: createWebHashHistory(),

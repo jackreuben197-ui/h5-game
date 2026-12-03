@@ -210,6 +210,11 @@ onMounted(() => {
     min-height: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 1.2rem);
     padding-top: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 0.4rem);
   }
+
+  .club-table-create-page--official-b .club-table-create-body,
+  .club-table-create-page--official-b .type-grid {
+    margin-top: 0;
+  }
 }
 
 .club-table-create-body {

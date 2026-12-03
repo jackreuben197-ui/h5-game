@@ -98,6 +98,9 @@ const roomStore = useRoomListStore()
 const casinoStore = useCasinoStore()
 const root = ref<HTMLElement | null>(null)
 const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
+const filterSentinel = ref<HTMLElement | null>(null)
+const filtersStuck = ref(false)
+let filterObserver: IntersectionObserver | undefined
 const persistFilters = computed(() => section.value !== 'home' && !props.official)
 const {
   pokerFilter,
@@ -242,6 +245,22 @@ onMounted(() => {
 onActivated(activate)
 onDeactivated(deactivate)
 onBeforeUnmount(deactivate)
+onBeforeUnmount(() => filterObserver?.disconnect())
+watch(filterSentinel, (sentinel) => {
+  filterObserver?.disconnect()
+  filterObserver = undefined
+  filtersStuck.value = false
+  if (!sentinel || typeof IntersectionObserver === 'undefined') return
+  const offset = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.25
+  filterObserver = new IntersectionObserver(
+    ([entry]) => {
+      filtersStuck.value =
+        !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0) + offset
+    },
+    { rootMargin: `-${offset}px 0px 0px 0px` },
+  )
+  filterObserver.observe(sentinel)
+})
 watch(
   [ready, () => cards.value.length],
   () => {
@@ -272,6 +291,7 @@ watch(
     ref="root"
     class="channel-c-page"
     :class="{
+      'channel-c-page--official': official,
       'channel-c-page--club-management': section === 'home' && clubManagement,
       'channel-c-page--mtt': section === 'mtt',
       'channel-c-page--poker': section === 'poker',
@@ -315,12 +335,19 @@ watch(
       :active="casinoCategory"
       @select="casinoCategory = $event"
     />
+    <div
+      v-if="official && section !== 'home'"
+      ref="filterSentinel"
+      class="c-filter-sentinel"
+      aria-hidden="true"
+    ></div>
     <ChannelCFilters
       v-if="section !== 'home'"
       v-model:poker="pokerFilter"
       v-model:blind="blindFilter"
       v-model:mtt="mttFilter"
       v-model:tournament="tournamentFilter"
+      :class="{ 'c-filter-row--stuck': filtersStuck }"
       :section="section"
       :blinds="blinds"
       :tournament-types="tournamentTypes"
@@ -418,6 +445,26 @@ watch(
 }
 .channel-c-page--poker .c-filter-row {
   margin-bottom: 0.115rem;
+}
+.channel-c-page--official .c-filter-row {
+  top: 0.25rem;
+  padding-top: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -0.25rem 0 0;
+    z-index: -1;
+    -webkit-backdrop-filter: blur(0.3rem);
+    backdrop-filter: blur(0.3rem);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease;
+  }
+  &.c-filter-row--stuck::before {
+    opacity: 1;
+  }
 }
 @media (max-width: 599px) {
   .channel-c-page--club-management {

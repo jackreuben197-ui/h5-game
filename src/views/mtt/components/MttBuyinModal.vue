@@ -145,10 +145,8 @@ watch(() => props.show, (val) => {
   if (val) {
     selectedWallet.value = null
     ratio.value = 1
-    ticketAmount.value = 0
-    ticketName.value = ''
+    wallets.value = []
     fetchWalletAndConfig()
-    void fetchTicketInfo(props.mtt?.buy_prop_id ?? 0)
   }
 })
 
@@ -157,11 +155,10 @@ const selectedWallet = ref<MttWallet | null>(null)
 // 钻石 MTT 专用余额（平台赛无俱乐部钱包）
 const diamondBalance = ref(0)
 
-// prop_buy_type 优先取选中钱包的，回退到 mtt 字段
-const propBuyType = computed(() => props.mtt?.prop_buy_type ?? 0,
-)
+// 选中俱乐部后使用钱包配置，0 也是有效值。
+const propBuyType = computed(() => selectedWallet.value?.prop_buy_type ?? props.mtt?.prop_buy_type ?? 0)
+const currentBuyPropId = computed(() => selectedWallet.value?.buy_prop_id ?? props.mtt?.buy_prop_id ?? 0)
 
-// 买入类型：ticket=门票 / chips=筹码/货币
 // prop_buy_type: 0→只显示货币, 1→只显示票, 2→两者都显示
 const buyinType = ref<'ticket' | 'chips'>('chips')
 
@@ -178,25 +175,27 @@ function selectWallet(w: MttWallet) {
 const ticketAmount = ref(0)
 const ticketName = ref('')
 
-// buy_prop_id 取自 mtt 本身，与钱包无关（对齐 Unity MttInfo.mtt.buy_prop_id）。
-const currentBuyPropId = computed(() => props.mtt?.buy_prop_id ?? 0)
-
-async function fetchTicketInfo(propId: number) {
-  if (propId <= 0) {
+watch(
+  [() => props.show, currentBuyPropId, propBuyType, () => selectedWallet.value?.club_id] as const,
+  async ([show, propId, type], _, onCleanup) => {
     ticketAmount.value = 0
     ticketName.value = ''
-    return
-  }
-  const res = await postPropUserPropInfoApi({ prop_id: propId }).catch(() => null)
-  if (res?.code === 0 && res.data) {
-    const d = res.data
-    ticketAmount.value = d.prop_amount ?? 0
-    // 对齐 Unity GetRoomNameByKey：prop_name 是多语言模板键，不走 USER_*.txt。
-    ticketName.value = ticketAmount.value > 0
-      ? (resolveTemplateTextByKey(d.info?.prop_name ?? '') || d.info?.prop_name || t('UIMatchTicket'))
-      : t('adaptation10077')
-  }
-}
+    if (!show || type === 0 || propId <= 0) return
+
+    let active = true
+    onCleanup(() => { active = false })
+    const res = await postPropUserPropInfoApi({ prop_id: propId }).catch(() => null)
+    if (active && res?.code === 0 && res.data) {
+      const d = res.data
+      ticketAmount.value = d.prop_amount ?? 0
+      // 对齐 Unity GetRoomNameByKey：prop_name 是多语言模板键，不走 USER_*.txt。
+      ticketName.value = ticketAmount.value > 0
+        ? (resolveTemplateTextByKey(d.info?.prop_name ?? '') || d.info?.prop_name || t('UIMatchTicket'))
+        : t('adaptation10077')
+    }
+  },
+  { immediate: true },
+)
 
 // 选中门票行时，若门票数量不足当前倍率弹出提示（对齐 Unity _selectToggle 回调，H5 额外覆盖 ratio>amount 场景）。
 function onSelectTicket() {

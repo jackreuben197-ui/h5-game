@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
 import { theme } from '@/utils/theme'
-import platformInfoIcon from '@/assets/images/match_banner_platform_info.png'
+import newsIcon from '@/assets/images/match_banner_platform_info.png'
 import onlineShopIcon from '@/assets/images/match_banner_online_shop.png'
 import onlineServiceIcon from '@/assets/images/match_banner_online_service.png'
 import onlineShopIconLight from '@/assets/images/match_banner_online_shop_light.png'
 import onlineServiceIconLight from '@/assets/images/match_banner_online_service_light.png'
-import { getPlatformInfoLabel } from '@/views/platform/platformLabels'
 
 const router = useRouter()
 
-const platformInfoLabel = computed(() => getPlatformInfoLabel())
+const showActivity = ref(false)
 const isLightTheme = computed(() => theme.value === 'light')
 
 const actions = computed(() => [
   {
-    key: 'platform-info',
-    label: platformInfoLabel.value,
-    icon: platformInfoIcon,
-    lightIcon: platformInfoIcon,
+    key: 'news',
+    label: t('UIChannelC_Announcements'),
+    icon: newsIcon,
+    lightIcon: newsIcon,
   },
   {
     key: 'shop',
@@ -39,8 +39,8 @@ const actions = computed(() => [
 ])
 
 function handleAction(key: string): void {
-  if (key === 'platform-info') {
-    void router.push({ name: 'platform-articles' })
+  if (key === 'news') {
+    showActivity.value = true
     return
   }
 
@@ -55,7 +55,7 @@ function handleAction(key: string): void {
 </script>
 
 <template>
-  <section class="home-quick-actions" :aria-label="platformInfoLabel">
+  <section class="home-quick-actions">
     <button
       v-for="action in actions"
       :key="action.key"
@@ -74,6 +74,7 @@ function handleAction(key: string): void {
       <span class="home-quick-action__label">{{ action.label }}</span>
     </button>
   </section>
+  <OfficialActivityDialog v-model:show="showActivity" />
 </template>
 
 <style scoped lang="scss">

@@ -26,7 +26,7 @@ const dividerIcons = computed(() =>
 
 <template>
   <div class="home-new-page">
-    <HomeTopBar official />
+    <HomeTopBar />
 
     <header class="home-new-header title-bar main-primary-header">
       <h1 class="home-new-title title">{{ t('UITabbarMatch') }}</h1>

@@ -643,7 +643,7 @@ onBeforeUnmount(() => {
     :class="{ 'home-page--mtt': homeContentReady && homeContentMode === 'mtt' }"
   >
     <!-- 0. 正式首页统一承载游客/真实账号；游客仅额外显示注册、登录入口。 -->
-    <HomeTopBar :official="!isChannelPackage" />
+    <HomeTopBar />
 
     <!-- 1. 顶部俱乐部介绍轮播图 -->
     <div class="home-header">

@@ -23,7 +23,7 @@ import { useGameStore } from '@/stores/game'
 import { useRoomListStore } from '@/stores/roomList'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { localStore } from '@/utils/localStore'
-import { formatUC, getRoomPlayerCount } from '@/utils/roomVisibility'
+import { getRoomPlayerCount } from '@/utils/roomVisibility'
 import serviceIcon from '@/assets/icons/icon_server.png'
 import walletIcon from '@/assets/icons/icon_wallet.png'
 import gameType6Plus from '@/assets/icons/game_type_6+.png'
@@ -69,7 +69,6 @@ interface RoomGroupViewModel {
   pokerType: number
   sb: number
   rooms: RoomRecord[]
-  blindText: string
   gameName: string
   iconImage: string
   tableCount: number
@@ -141,7 +140,6 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
         pokerType,
         sb,
         rooms: [],
-        blindText: '',
         gameName: '',
         iconImage: '',
         tableCount: 0,
@@ -161,7 +159,6 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
 
       return {
         ...group,
-        blindText: formatBlind(group.sb),
         gameName: getGameName(group.gameType, group.pokerType),
         iconImage: getGameIconImage(group.gameType, group.pokerType),
         tableCount: group.rooms.length,
@@ -371,13 +368,6 @@ function getGameIconImage(gameType: number, pokerType: number): string {
   if (gameType === 0 && pokerType === POKER_TYPE_SHORT) return gameType6Plus
   if ([1, 2, 3].includes(gameType)) return gameTypePlo
   return gameTypeNlh
-}
-
-function formatBlind(sb: number): string {
-  // 服务端单位是“分”；盲注按完整数值展示，不做千位缩写。
-  const smallBlind = Number(sb) || 0
-  const bigBlind = smallBlind * 2
-  return `${formatUC(smallBlind)} / ${formatUC(bigBlind)}`
 }
 
 function toSafeInt(value: unknown): number {

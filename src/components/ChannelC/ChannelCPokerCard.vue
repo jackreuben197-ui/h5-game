@@ -6,7 +6,6 @@ import { getOccupiedSeats, getRoomBuyIn, getRoomTimeText } from '@/features/chan
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { getRoomPlayerCount, formatUC } from '@/utils/roomVisibility'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
-import { useTheme } from '@/composables/useTheme'
 import nlh from '@/assets/images/table_bg_nlh.png'
 // 保留已导入素材的原文件名。
 import plo from '@/assets/images/tbale_bg_plo.png'
@@ -30,8 +29,6 @@ const props = defineProps<{
 }>()
 defineEmits<{ join: [room: RoomRecord] }>()
 const platformIconUrl = resolveSafariWebAppConfig(null).iconUrl
-const { isDark } = useTheme()
-const officialDark = computed(() => props.official && isDark.value)
 const blinds = computed(() => `${formatUC(Number(props.room.sb) || 0)}/${formatUC(Number(props.room.bb) || (Number(props.room.sb) || 0) * 2)}`)
 const desktopIcon = computed(
   () => resolveSafariWebAppConfig({ safari_icon_url: props.desktopIconUrl }).iconUrl,
@@ -137,27 +134,22 @@ function fallbackDesktopIcon(event: Event) {
     </div>
     <div class="c-room-details">
       <img
-        v-if="!officialDark"
         class="c-club-avatar"
         :src="desktopIcon"
         :alt="official ? '' : t('UIClub_Info')"
         @error="fallbackDesktopIcon"
       />
       <div class="c-room-meta">
-        <strong v-if="officialDark" class="c-room-blinds" :title="t('adaptation20006')">
-          <img class="c-uc-icon" :src="chips" alt="" />
-          <span>{{ blinds }}</span>
-        </strong>
         <strong :title="room.name">{{ room.name || t('UITexasReport_Label_AllBarPZ') }}</strong>
         <div class="c-stakes">
           <span class="c-stakes-pill" :class="{ 'c-stakes-pill--split': splitStakes }">
-            <span v-if="!officialDark" class="c-stakes-blind">
+            <span class="c-stakes-blind">
               <img class="c-uc-icon" :src="chips" :alt="t('adaptation20006')" />
               <span>
                 {{ blinds }}
               </span>
             </span>
-            <span v-if="!officialDark" class="c-stakes-divider" aria-hidden="true"></span>
+            <span class="c-stakes-divider" aria-hidden="true"></span>
             <span class="c-buy-in">{{ t('MTT_xq_buy') }} {{ buyIn }}</span>
           </span>
         </div>
@@ -406,17 +398,6 @@ function fallbackDesktopIcon(event: Event) {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.c-poker-card--official .c-room-meta > .c-room-blinds {
-  display: flex;
-  align-items: center;
-  gap: 0.06rem;
-  font-size: 0.3rem;
-  font-weight: 700;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  .c-uc-icon { flex: none; }
 }
 
 .c-stakes {

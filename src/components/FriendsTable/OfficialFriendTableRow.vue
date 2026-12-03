@@ -65,10 +65,9 @@ function onAvatarError(event: Event): void {
       <span class="friend-table-details">
         <span class="friend-table-summary">
           <span class="friend-table-owner">
-            <img class="friend-table-avatar" :class="{ 'friend-table-avatar--club': isClub }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
+            <span class="friend-table-blinds" :title="t('adaptation20006')">{{ blinds }}</span>
             <span class="friend-table-scope" :title="ownerName">{{ ownerName }}</span>
           </span>
-          <span class="friend-table-blinds">{{ blinds }}</span>
         </span>
         <span class="friend-table-name">{{ displayName }}</span>
         <span class="friend-table-footer">
@@ -107,11 +106,9 @@ function onAvatarError(event: Event): void {
 .friend-table-game { position: absolute; left: -0.228rem; top: 50%; transform: translateY(-50%); }
 .friend-table-game :deep(.type-card-title) { font-size: 0.2667rem; font-weight: 700; line-height: 0.3733rem; }
 .friend-table-details { display: flex; flex: 1; flex-direction: column; gap: 0.1067rem; min-width: 0; }
-.friend-table-summary { display: flex; align-items: center; justify-content: space-between; gap: 0.1333rem; min-width: 0; font-weight: 700; }
-.friend-table-owner { display: flex; flex: 1; align-items: center; gap: 0.16rem; min-width: 0; }
-.friend-table-avatar { flex: none; width: 0.7467rem; height: 0.7467rem; border-radius: 50%; object-fit: cover; }
-.friend-table-avatar--club { border-radius: 0.16rem; }
-.friend-table-blinds { flex: none; }
+.friend-table-summary { display: flex; align-items: center; gap: 0.1333rem; min-width: 0; font-weight: 700; }
+.friend-table-owner { display: flex; flex: 1; align-items: center; gap: 0.16rem; min-width: 0; min-height: 0.7467rem; }
+.friend-table-blinds { flex: none; white-space: nowrap; }
 .friend-table-scope, .friend-table-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .friend-table-name { font-size: 0.4rem; font-weight: 700; line-height: 0.56rem; }
 .friend-table-duration { display: flex; align-items: center; gap: 0.141rem; letter-spacing: 0.0139rem; :deep(svg) { width: 0.3824rem; height: 0.3824rem; } }

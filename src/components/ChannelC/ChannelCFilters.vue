@@ -108,7 +108,7 @@ const mttOptions = [
   }
 }
 .c-filter {
-  flex: 1 0 calc((100% - 0.512rem) / 5);
+  flex: 0 0 auto;
   min-width: max-content;
   box-sizing: border-box;
   padding: 0.227rem 0.15rem;

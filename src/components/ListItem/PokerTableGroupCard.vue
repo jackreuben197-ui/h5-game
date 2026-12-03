@@ -5,6 +5,7 @@ import iconPeople from '@/assets/icons/icon_people.png'
 import iconDropDown from '@/assets/icons/icon_drop_down.png'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { useTheme } from '@/composables/useTheme'
+import { formatUC } from '@/utils/roomVisibility'
 import { t } from '@/i18n'
 
 interface RoomGroupViewModel {
@@ -13,7 +14,6 @@ interface RoomGroupViewModel {
   pokerType: number
   sb: number
   rooms: RoomRecord[]
-  blindText: string
   gameName: string
   iconImage: string
   tableCount: number
@@ -31,6 +31,7 @@ const props = withDefaults(defineProps<Props>(), {
 })
 const { isDark } = useTheme()
 const isLightVisual = computed(() => props.forceLight || !isDark.value)
+const blindText = computed(() => `${formatUC(props.group.sb)} / ${formatUC(props.group.sb * 2)}`)
 
 const emit = defineEmits<{
   toggle: [groupKey: string]
@@ -66,7 +67,7 @@ function handleTableClick(room: RoomRecord): void {
               {{ t('UIMTT_Howtoplay_blind') }}
             </span>
             <span>
-              {{ group.blindText }}
+              {{ blindText }}
             </span>
           </p>
           <p class="count-text">

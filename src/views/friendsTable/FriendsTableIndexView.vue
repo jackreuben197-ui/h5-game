@@ -24,7 +24,7 @@ import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
 import { useGameStore } from '@/stores/game'
 import { useFriendsTableFeed } from '@/composables/useFriendsTableFeed'
-import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
+import { formatUC, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { formatRoomLeftAndTotalByUnity } from '@/utils/time'
 import { requireRealUser } from '@/session/realUserGate'
@@ -280,35 +280,12 @@ async function onEnterRoom(room: FriendRoomListItem): Promise<void> {
   await tryEnter()
 }
 
-function formatBlinds(sb: number, bb?: number): string {
-  const big = bb ?? sb * 2
-  return `${formatChip(sb)}/${formatChip(big)}`
-}
-
-function formatChip(raw: number): string {
-  const safeRaw = toSafeNumber(raw)
-  if (safeRaw >= 100000) {
-    return `${formatChipBase(safeRaw / 1000)}k`
-  }
-  return formatChipBase(safeRaw)
-}
-
-function formatChipBase(raw: number): string {
-  const display = raw / 100
-  const fixed = Number.isInteger(display) ? display.toFixed(0) : display.toFixed(2)
-  return fixed.replace(/\.?0+$/, '')
-}
-
 function getBlindLabel(room: FriendRoomListItem): string {
-  const blindName = String(
-    room.blind_name || room.blind_level_name || room.blind_level || room.blindtable_type_name || '',
-  ).trim()
-  if (blindName) return blindName
-
+  // 使用服务端实际金额，避免旧盲注文案中的 k 缩写和整数末尾零被截掉。
   const sb = toSafeNumber(room.sb)
   if (sb <= 0) return '--'
   const bb = toSafeNumber(room.bb, sb * 2)
-  return formatBlinds(sb, bb)
+  return `${formatUC(sb)}/${formatUC(bb > 0 ? bb : sb * 2)}`
 }
 
 function getRoomDuration(room: FriendRoomListItem): string {

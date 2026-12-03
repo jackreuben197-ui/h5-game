@@ -52,6 +52,18 @@ test('keeps leading zeroes and waits for the socket before emitting a single off
   assert.deepEqual(state.saved, state.entered)
 })
 
+test('manual invitation entry forwards the server creator name and avatar for another user unchanged', async () => {
+  const room = { rid: 42, name: '周末朋友桌', origin_type: 4, private_room: 0, creator_name: '其他创建者', creator_avatar: '/other-creator.png' }
+  state.response = { code: 0, data: { data: room } }
+  const entry = useFriendTableEntry()
+  assert.equal(await entry.joinByInvitationCode('0012345'), true)
+  assert.deepEqual(state.requests, [{ code: '0012345' }])
+  assert.equal(state.entered[0].userId, '12')
+  assert.equal(state.entered[0].roomInfo, room)
+  assert.equal(state.saved[0].roomInfo.creator_name, '其他创建者')
+  assert.equal(state.saved[0].roomInfo.creator_avatar, '/other-creator.png')
+})
+
 test('rejects incomplete or nonnumeric invitations, guest accounts and missing sessions before requesting', async () => {
   const entry = useFriendTableEntry()
   for (const code of ['', '123456', '12345678', 'abc1234']) assert.equal(await entry.joinByInvitationCode(code), false)

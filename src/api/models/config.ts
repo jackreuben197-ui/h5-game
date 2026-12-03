@@ -208,6 +208,9 @@ export interface OfficialLinkConfig {
   activity_title: string
   activity_content: string
   activity_links: string[]
+  activity_switch: 1 | 2
+  support_im_rid: string
+  support_user_id: number
 }
 
 // /config/maintenance 响应 data。

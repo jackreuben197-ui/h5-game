@@ -15,7 +15,7 @@ import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
-import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
+import { useOfficialSupport } from '@/composables/useOfficialSupport'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { useChannelCFeed } from '@/composables/useChannelCFeed'
 import { useChannelCFilters } from '@/composables/useChannelCFilters'
@@ -58,6 +58,7 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const { officialLink } = useOfficialWebsite()
+const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const section = computed<ChannelCSection>(() =>
   props.official
@@ -80,7 +81,7 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
   if (props.official) {
     if (action === 'notice') showActivity.value = true
     else if (action === 'shop') void router.push({ name: 'mine-shop' })
-    else if (action === 'support') openGlobalCustomerServiceChat({ imServiceType: 2 })
+    else if (action === 'support') void openOfficialSupport()
     return
   }
   if (action !== 'news' && action !== 'shop') overlays.value?.open(action)

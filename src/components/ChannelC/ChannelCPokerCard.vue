@@ -29,6 +29,7 @@ const props = defineProps<{
 }>()
 defineEmits<{ join: [room: RoomRecord] }>()
 const platformIconUrl = resolveSafariWebAppConfig(null).iconUrl
+const blinds = computed(() => `${formatUC(Number(props.room.sb) || 0)}/${formatUC(Number(props.room.bb) || (Number(props.room.sb) || 0) * 2)}`)
 const desktopIcon = computed(
   () => resolveSafariWebAppConfig({ safari_icon_url: props.desktopIconUrl }).iconUrl,
 )
@@ -145,7 +146,7 @@ function fallbackDesktopIcon(event: Event) {
           <span class="c-stakes-blind">
             <img class="c-uc-icon" :src="chips" :alt="t('adaptation20006')" />
             <span>
-              {{ formatUC(Number(room.sb) || 0) }}/{{ formatUC((Number(room.sb) || 0) * 2) }}
+              {{ blinds }}
             </span>
           </span>
           <span class="c-buy-in">{{ t('MTT_xq_buy') }} {{ buyIn }}</span>

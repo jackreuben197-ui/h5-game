@@ -2,11 +2,15 @@ import type { RoomRecord } from '@/api/models/roomcenter'
 import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 
 export function friendTableCreatorName(room: RoomRecord): string {
+  // 朋友桌的创建者昵称由服务端直接返回，不从桌名或其他用户字段推测。
+  if (Number(room.origin_type) === ROOM_ORIGIN_TYPE.FRIEND) {
+    return String(room.creator_name ?? '').trim()
+  }
   const nickname = String(room.creator_nickname || '').trim()
   const name = String(room.creator_name || '').trim()
   if (nickname || name) return nickname || name
 
-  // 旧列表和 WS 不含创建者字段，默认桌名仍保留创建者：昵称的牌桌/牌局。
+  // 俱乐部桌兼容旧版默认桌名：昵称的牌桌/牌局。
   const roomName = String(room.name || '').trim()
   const defaultName = roomName.match(/^(.+?)(?:的牌桌|的牌局|'s table| - Mesa)(?:-\d+)?$/)
     ?? roomName.match(/^(?:Game of |Jogo de )(.+?)(?:-\d+)?$/)
@@ -14,7 +18,7 @@ export function friendTableCreatorName(room: RoomRecord): string {
 
   // 一键开桌由服务端生成“昵称-序号”，不能把序号当作创建者名字。
   const origin = Number(room.origin_type)
-  if (origin === ROOM_ORIGIN_TYPE.FRIEND || origin === ROOM_ORIGIN_TYPE.CLUB) {
+  if (origin === ROOM_ORIGIN_TYPE.CLUB) {
     return roomName.match(/^(.+)-[1-9]\d*$/)?.[1]?.trim() || ''
   }
   return ''
@@ -25,7 +29,7 @@ export function friendTableScope(
   clubs: readonly { club_id?: number; club_name?: string; logo?: string }[],
 ): { name: string; avatar: string } {
   if (Number(room.origin_type) !== ROOM_ORIGIN_TYPE.CLUB) {
-    return { name: friendTableCreatorName(room), avatar: String(room.creator_avatar || room.avatar || '') }
+    return { name: friendTableCreatorName(room), avatar: String(room.creator_avatar ?? '').trim() }
   }
   const owner = clubs.find(club => Number(club.club_id) === Number(room.club_id))
   // 归属使用开桌俱乐部；能够进入该桌的其他俱乐部不能替代其名称、头像。

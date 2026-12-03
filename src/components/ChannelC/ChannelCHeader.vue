@@ -40,7 +40,7 @@ const props = defineProps<{
   refreshBanner: RefreshLobbyBanner
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
-const { officialLink } = useOfficialWebsite()
+const { officialLink, isOfficialActivityEnabled } = useOfficialWebsite()
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
@@ -60,13 +60,14 @@ const actions: Array<QuickAction<ChannelCAction>> = [
   { key: 'invite', label: 'UIChannelC_InviteGift', dark: inviteDark, light: inviteLight },
   { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
 ]
+const officialActions: Array<QuickAction<ChannelCAction | 'news' | 'shop'>> = [
+  { key: 'notice', label: 'UIChannelC_Announcements', dark: noticeDark, light: noticeLight },
+  { key: 'shop', label: 'UIHappyShop_ActivityShop', dark: shopGlass, light: shopGlass },
+  { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
+]
 const visibleActions = computed<Array<QuickAction<ChannelCAction | 'news' | 'shop'>>>(() =>
   props.official
-    ? [
-        { key: 'notice', label: 'UIChannelC_Announcements', dark: noticeDark, light: noticeLight },
-        { key: 'shop', label: 'UIHappyShop_ActivityShop', dark: shopGlass, light: shopGlass },
-        { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
-      ]
+    ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
     : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
 )
 

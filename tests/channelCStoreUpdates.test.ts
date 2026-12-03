@@ -94,6 +94,40 @@ test('room HTTP cache contrast applies recommendation off and both text clears',
   assert.equal(store.records[0]?.sb, 100)
 })
 
+test('HTTP room contrast merges creator fields without an origin type and distinguishes omission from empty strings', () => {
+  const store = useRoomListStore()
+  store.records = [{ ...originalRoom(), origin_type: 4, creator_name: '小林', creator_avatar: '/lin.png' }]
+  store.applyContrastPatch({ rid: 1, status: 1, creator_name: '新昵称' })
+  assert.equal(store.records[0]?.creator_name, '新昵称')
+  assert.equal(store.records[0]?.creator_avatar, '/lin.png')
+  assert.equal(store.records[0]?.origin_type, 4)
+  store.applyContrastPatch({ rid: 1, status: 1, creator_avatar: undefined })
+  assert.equal(store.records[0]?.creator_avatar, '/lin.png')
+  store.applyContrastPatch({ rid: 1, status: 1, creator_name: '', creator_avatar: '' })
+  assert.equal(store.records[0]?.creator_name, '')
+  assert.equal(store.records[0]?.creator_avatar, '')
+})
+
+test('full detail and legacy WebSocket room records preserve omitted creator data and apply explicit changes', () => {
+  const store = useRoomListStore()
+  store.upsertRoomRecordInternal({ ...originalRoom(), origin_type: 4, creator_name: '小林', creator_avatar: '/lin.png' })
+  store.upsertRoomRecordInternal({ ...originalRoom(), creator_name: undefined, creator_avatar: undefined })
+  assert.equal(store.records[0]?.creator_name, '小林')
+  assert.equal(store.records[0]?.creator_avatar, '/lin.png')
+  store.persistRoomListCache = () => {}
+  store.applyRoomUpdateChange({ changeType: 2, sendTimestamp: 20, roomChange: {
+    rid: 1, status: 1, empty_seat: 8, hand_num: 0, users: [], relate_club_ids: [], relate_tribe_club_list: [],
+  } })
+  assert.equal(store.records[0]?.creator_name, '小林')
+  assert.equal(store.records[0]?.creator_avatar, '/lin.png')
+  store.upsertRoomRecordInternal({ ...originalRoom(), creator_name: '新昵称', creator_avatar: '/new.png' })
+  assert.equal(store.records[0]?.creator_name, '新昵称')
+  assert.equal(store.records[0]?.creator_avatar, '/new.png')
+  store.upsertRoomRecordInternal({ ...originalRoom(), creator_name: '', creator_avatar: '' })
+  assert.equal(store.records[0]?.creator_name, '')
+  assert.equal(store.records[0]?.creator_avatar, '')
+})
+
 test('room WebSocket update clears new fields and persists the updated cache', () => {
   const store = useRoomListStore()
   let saved = false

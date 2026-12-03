@@ -8,5 +8,6 @@ export function useOfficialWebsite() {
     void app.globalConfig
     return !isChannelPackageHost() && app.officialLink?.version === 'B'
   })
-  return { isOfficialVersionB, officialLink: computed(() => app.officialLink) }
+  const isOfficialActivityEnabled = computed(() => app.officialLink.activity_switch !== 2)
+  return { isOfficialVersionB, isOfficialActivityEnabled, officialLink: computed(() => app.officialLink) }
 }

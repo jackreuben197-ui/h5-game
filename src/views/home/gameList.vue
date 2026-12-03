@@ -70,7 +70,6 @@ interface RoomGroupViewModel {
   pokerType: number
   sb: number
   rooms: RoomRecord[]
-  blindText: string
   gameName: string
   iconImage: string
   tableCount: number
@@ -142,7 +141,6 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
         pokerType,
         sb,
         rooms: [],
-        blindText: '',
         gameName: '',
         iconImage: '',
         tableCount: 0,
@@ -162,7 +160,6 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
 
       return {
         ...group,
-        blindText: formatBlind(group.sb),
         gameName: getGameName(group.gameType, group.pokerType),
         iconImage: getGameIconImage(group.gameType, group.pokerType),
         tableCount: group.rooms.length,
@@ -372,33 +369,6 @@ function getGameIconImage(gameType: number, pokerType: number): string {
   if (gameType === 0 && pokerType === POKER_TYPE_SHORT) return gameType6Plus
   if ([1, 2, 3].includes(gameType)) return gameTypePlo
   return gameTypeNlh
-}
-
-function formatBlind(sb: number): string {
-  // 对齐 Unity：房间盲注服务端单位是“分”，展示时统一 /100。
-  const smallBlind = Number(sb) || 0
-  const bigBlind = smallBlind * 2
-  return `${formatBlindChipByUnity(smallBlind)} / ${formatBlindChipByUnity(bigBlind)}`
-}
-
-function formatBlindChipByUnity(rawValue: number): string {
-  const safeRaw = Number(rawValue) || 0
-  // 对齐 LanguageUtility.GetFormatLongNumberThousand：
-  // 原值 >= 100000 时，先 /1000 再进入 /100 格式化，最终得到 xk。
-  if (safeRaw >= 100000) {
-    return `${formatBlindChipBaseByUnity(safeRaw / 1000)}k`
-  }
-  return formatBlindChipBaseByUnity(safeRaw)
-}
-
-function formatBlindChipBaseByUnity(rawValue: number): string {
-  const displayValue = rawValue / 100
-  if (!Number.isFinite(displayValue)) {
-    return '0'
-  }
-
-  // 对齐 C# 的 "0.##"：最多保留 2 位小数并去掉尾随 0。
-  return displayValue.toFixed(2).replace(/\.?0+$/, '')
 }
 
 function toSafeInt(value: unknown): number {

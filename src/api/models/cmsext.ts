@@ -291,7 +291,8 @@ export interface CmsExtHotUpdateTemplateListData {
 export interface CmsExtImServiceLinkRequest {
   im_service_no?: string // 客服im号
   language?: string // 语言
-  im_service_type?: number // 客服类型 1.俱乐部客服 2.官方FlowChat大厅首页客服 3.官方FlowChat钻石商城客服
+  im_service_type?: number // 1.俱乐部 2.官方大厅 3.钻石商城 4.撮合订单 5.官网联盟客服
+  tribe_id?: number // 官网链接绑定的联盟内部 ID，type 5 时传入
 
   [key: string]: unknown
 }
@@ -308,7 +309,7 @@ export interface CmsExtImServiceLinkData {
 
 // /api/cmsext/im/service/list (CmsExtImServiceList)
 export interface CmsExtImServiceListRequest {
-  im_service_type?: number // 客服类型 1.俱乐部客服 2.官方FlowChat大厅首页客服 3.官方FlowChat钻石商城客服
+  im_service_type?: number // 客服类型 1.俱乐部客服 2.官方大厅首页客服 3.官方钻石商城客服
 
   [key: string]: unknown
 }

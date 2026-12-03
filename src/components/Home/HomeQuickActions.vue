@@ -5,6 +5,7 @@ import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { theme } from '@/utils/theme'
 import newsIcon from '@/assets/images/match_banner_platform_info.png'
 import onlineShopIcon from '@/assets/images/match_banner_online_shop.png'
@@ -14,6 +15,7 @@ import onlineServiceIconLight from '@/assets/images/match_banner_online_service_
 
 const router = useRouter()
 
+const { isOfficialActivityEnabled } = useOfficialWebsite()
 const showActivity = ref(false)
 const isLightTheme = computed(() => theme.value === 'light')
 
@@ -36,7 +38,7 @@ const actions = computed(() => [
     icon: onlineServiceIcon,
     lightIcon: onlineServiceIconLight,
   },
-])
+].filter((action) => action.key !== 'news' || isOfficialActivityEnabled.value))
 
 function handleAction(key: string): void {
   if (key === 'news') {

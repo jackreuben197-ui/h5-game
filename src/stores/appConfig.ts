@@ -193,7 +193,7 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
       const key = officialActivityCacheKey(getEntryLocation().href)
       if (this.officialActivityKey === key) return
       // 切换链接时先清空上一联盟的公告；缓存仅恢复公告，不参与 A/B 品牌选择。
-      Object.assign(this.officialLink, normalizeOfficialActivity(null))
+      Object.assign(this.officialLink, normalizeOfficialActivity(null), { support_im_rid: '', support_user_id: 0 })
       this.officialActivityKey = ''
       const configBeforeRead = this.officialLink
       try {

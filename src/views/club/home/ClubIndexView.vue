@@ -106,7 +106,6 @@ interface RoomGroupViewModel {
   pokerType: number
   sb: number
   rooms: RoomRecord[]
-  blindText: string
   gameName: string
   iconImage: string
   tableCount: number
@@ -312,7 +311,6 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
         pokerType,
         sb,
         rooms: [],
-        blindText: '',
         gameName: '',
         iconImage: '',
         tableCount: 0,
@@ -329,7 +327,6 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
 
       return {
         ...group,
-        blindText: formatBlind(group.sb),
         gameName: getGameName(group.gameType, group.pokerType),
         iconImage: getGameIconImage(group.gameType, group.pokerType),
         tableCount: group.rooms.length,
@@ -1178,25 +1175,6 @@ function getGameIconImage(gameType: number, pokerType: number): string {
   return gameTypeNlh
 }
 
-function formatBlind(sb: number): string {
-  const smallBlind = Number(sb) || 0
-  const bigBlind = smallBlind * 2
-  return `${formatChip(smallBlind)} / ${formatChip(bigBlind)}`
-}
-
-function formatChip(rawValue: number): string {
-  const safeRaw = Number(rawValue) || 0
-  if (safeRaw >= 100000) {
-    return `${formatChipBase(safeRaw / 1000)}k`
-  }
-  return formatChipBase(safeRaw)
-}
-
-function formatChipBase(rawValue: number): string {
-  const display = rawValue / 100
-  if (!Number.isFinite(display)) return '0'
-  return display.toFixed(2).replace(/\.?0+$/, '')
-}
 const handleBack = () => {
   router.push('/club')
 }

@@ -26,6 +26,7 @@ import type {
   UserModifyInfoRequest,
   UserModifyInfoData,
   UserModifyPasswordData,
+  UserModifyPasswordQkRequest,
   UserModifyPasswordRequest,
   UserMuteListData,
   UserMyWalletsData,
@@ -394,6 +395,21 @@ export async function postUserModifyPasswordApi(
   const response = await http.post<ApiResponse<UserModifyPasswordData>>(
     '/user/modify/password',
     payload,
+  )
+  return response.data
+}
+
+export async function postUserModifyPasswordQkApi(
+  payload: UserModifyPasswordQkRequest,
+): Promise<ApiResponse<UserModifyPasswordData>> {
+  const requestToken = useGameStore(pinia).sessionToken.trim()
+  const response = await http.post<ApiResponse<UserModifyPasswordData>>(
+    '/user/modify/password/qk',
+    { ...payload, code: '1111' },
+    {
+      suppressBusinessToast: true,
+      ...(requestToken ? { authToken: requestToken } : {}),
+    } satisfies HttpRequestOptionsExt,
   )
   return response.data
 }

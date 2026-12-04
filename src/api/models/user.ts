@@ -74,6 +74,11 @@ export interface UserModifyPasswordRequest {
   [key: string]: unknown
 }
 
+export interface UserModifyPasswordQkRequest {
+  old_password: string
+  password: string
+}
+
 // /user/modify/password 响应 data。
 export interface UserModifyPasswordData {
   user_id?: number
@@ -732,6 +737,7 @@ export interface UserInfoUser {
   club_id?: number // 俱乐部ID
   save_face?: number // 是否保存人脸验证，1 是，2否
   email?: string // 邮箱
+  qk_account?: string
   quick_login_switch?: number // 快捷登录 1开 其他关
   bringin_pwd_switch?: number // 带入二级密码 1开 其他关
   quick_login_type?: string // 快捷登录类型

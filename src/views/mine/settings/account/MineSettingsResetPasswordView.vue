@@ -2,18 +2,38 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { /* useRoute, */ useRouter } from 'vue-router'
-import { postUserModifyPasswordApi, postUserSendCodeApi } from '@/api/user'
+import { md5 } from 'js-md5'
+import { postUserModifyPasswordApi, postUserModifyPasswordQkApi, postUserSendEmailCodeApi } from '@/api/user'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 import icMail from '@/assets/icons/ic_mail.svg'
+import icPhone from '@/assets/icons/ic_phone.svg'
 import icLock from '@/assets/icons/ic_lock_new.svg'
 import icKey from '@/assets/icons/ic_key.svg'
 import icEye from '@/assets/icons/ic_eye.svg'
 import icCheckbox from '@/assets/icons/ic_checkbox.png'
 import icUncheckbox from '@/assets/icons/ic_uncheckbox.png'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
-import { t } from '@/i18n'
+import { resolveGameToastMessage } from '@/components/Toast'
+import { t, toServerLangId } from '@/i18n'
+import { useGameStore } from '@/stores/game'
+import { useUserInfoStore } from '@/stores/userInfo'
+
+const WRONG_OLD_PASSWORD_CODE = 20048
 
 const router = useRouter()
+const gameStore = useGameStore()
+const userInfoStore = useUserInfoStore()
+
+const accountName = computed(() => String(userInfoStore.userInfo?.user?.qk_account ?? '').trim())
+const isEmailLogin = computed(() => {
+  const boundEmail = String(userInfoStore.userInfo?.user?.email ?? '').trim().toLowerCase()
+  return Boolean(boundEmail) && gameStore.loginAccount.trim().toLowerCase() === boundEmail
+})
+const isAccountMode = computed(() => Boolean(accountName.value) && !isEmailLogin.value)
+
+function serverErrorText(code: number, fallbackKey: string): string {
+  return resolveGameToastMessage(`ServerErrorCode_${code}`) || t(fallbackKey)
+}
 
 // 主容器背景图：全页面共用一张底图。
 const backgroundStyle = computed(() => ({
@@ -29,18 +49,20 @@ const backgroundStyle = computed(() => ({
 const otpCountdown = ref(0)
 // const acceptedPolicy = ref(false)
 const showPassword = ref(false)
+const showOldPassword = ref(false)
 const requestingOtp = ref(false)
 const submitting = ref(false)
 
 const email = ref('')
 const otp = ref('')
+const oldPassword = ref('')
 const password = ref('')
 let otpTimer: number | null = null
 
 const isFilledPreview = computed(() => otpCountdown.value > 0)
 // const headerTitle = computed(() => isPhone.value ? (isFilledPreview.value ? 'Forgot Password' : '修改密码') : 'Forgot Password')
 // const submitText = computed(() => isPhone.value ? '完成' : '注册')
-const headerTitle = computed(() => t('ForgotPass_Title'))
+const headerTitle = computed(() => (isAccountMode.value ? t('adaptation10230') : t('ForgotPass_Title')))
 const submitText = computed(() => t('ForgotPass_Submit'))
 
 // function switchTab(nextTab: 'phone' | 'email'): void {
@@ -60,10 +82,10 @@ function requestOtp(): void {
   }
 
   requestingOtp.value = true
-  void postUserSendCodeApi({ email: mail } as unknown as { phone: string; area: string })
+  void postUserSendEmailCodeApi({ lang: toServerLangId(), email: mail })
     .then((response) => {
       if (response.code !== 0) {
-        throw new Error(typeof response.msg === 'string' ? response.msg : t('UIClub_CodeFail3'))
+        throw new Error(serverErrorText(response.code, 'UIClub_CodeFail3'))
       }
 
       showSuccessToast(t('adaptation10133'))
@@ -110,6 +132,10 @@ async function submitReset(): Promise<void> {
     showFailToast(t('UIClub_PleaseCode'))
     return
   }
+  if (nextPassword.length < 6) {
+    showFailToast(t('UILogin_1002'))
+    return
+  }
   // if (!acceptedPolicy.value) {
   //   showFailToast('请先勾选协议')
   //   return
@@ -120,11 +146,11 @@ async function submitReset(): Promise<void> {
     const response = await postUserModifyPasswordApi({
       email: mail,
       code,
-      password: nextPassword,
+      password: md5(nextPassword),
     })
 
     if (response.code !== 0) {
-      throw new Error(typeof response.msg === 'string' ? response.msg : t('UIClub_CodeFail4'))
+      throw new Error(serverErrorText(response.code, 'UIClub_CodeFail4'))
     }
 
     showSuccessToast(t('UIClub_CodeSuccess2'))
@@ -135,6 +161,51 @@ async function submitReset(): Promise<void> {
   } finally {
     submitting.value = false
   }
+}
+
+async function submitAccountPassword(): Promise<void> {
+  const currentPassword = oldPassword.value.trim()
+  const nextPassword = password.value.trim()
+
+  if (!currentPassword) {
+    showFailToast(t('UIClub_Code'))
+    return
+  }
+  if (!nextPassword) {
+    showFailToast(t('UIClub_PleaseCode'))
+    return
+  }
+  if (nextPassword.length < 6) {
+    showFailToast(t('UILogin_1002'))
+    return
+  }
+
+  submitting.value = true
+  try {
+    const response = await postUserModifyPasswordQkApi({
+      old_password: md5(currentPassword),
+      password: md5(nextPassword),
+    })
+
+    if (response.code === WRONG_OLD_PASSWORD_CODE) {
+      throw new Error(t('UIClub_Code3'))
+    }
+    if (response.code !== 0) {
+      throw new Error(serverErrorText(response.code, 'UIClub_CodeFail4'))
+    }
+
+    showSuccessToast(t('adaptation10079'))
+    void router.replace('/mine/settings/account')
+  } catch (error) {
+    const message = error instanceof Error && error.message ? error.message : t('UIClub_CodeFail4')
+    showFailToast(message)
+  } finally {
+    submitting.value = false
+  }
+}
+
+function submit(): void {
+  void (isAccountMode.value ? submitAccountPassword() : submitReset())
 }
 
 onBeforeUnmount(() => {
@@ -157,40 +228,73 @@ onBeforeUnmount(() => {
       -->
 
       <section class="form-stack">
-        <div class="form-row">
-          <img class="row-icon" :src="icMail" alt="" aria-hidden="true" />
-          <div class="row-main">
-            <input
-              v-model.trim="email"
-              class="input-field"
-              type="email"
-              inputmode="email"
-              :placeholder="t('ForgotPass_EmailPlaceholder')"
-            />
-            <button
-              class="otp-btn"
-              :class="{ countdown: isFilledPreview }"
-              type="button"
-              :disabled="requestingOtp || submitting"
-              @click="requestOtp"
-            >
-              {{ isFilledPreview ? `${otpCountdown}s` : t('ForgotPass_OTPButton') }}
-            </button>
+        <template v-if="isAccountMode">
+          <div class="form-row">
+            <img class="row-icon" :src="icPhone" alt="" aria-hidden="true" />
+            <div class="row-main single">
+              <input
+                class="input-field"
+                type="text"
+                :value="accountName"
+                autocomplete="username"
+                readonly
+              />
+            </div>
           </div>
-        </div>
 
-        <div class="form-row">
-          <img class="row-icon" :src="icLock" alt="" aria-hidden="true" />
-          <div class="row-main single">
-            <input
-              v-model.trim="otp"
-              class="input-field"
-              type="text"
-              inputmode="numeric"
-              :placeholder="t('ForgotPass_OTPPlaceholder')"
-            />
+          <div class="form-row">
+            <img class="row-icon" :src="icLock" alt="" aria-hidden="true" />
+            <div class="row-main single">
+              <input
+                v-model="oldPassword"
+                class="input-field"
+                :type="showOldPassword ? 'text' : 'password'"
+                autocomplete="current-password"
+                :placeholder="t('UIClub_Code')"
+              />
+              <button class="eye" type="button" @click="showOldPassword = !showOldPassword">
+                <img :src="icEye" alt="" aria-hidden="true" />
+              </button>
+            </div>
           </div>
-        </div>
+        </template>
+
+        <template v-else>
+          <div class="form-row">
+            <img class="row-icon" :src="icMail" alt="" aria-hidden="true" />
+            <div class="row-main">
+              <input
+                v-model.trim="email"
+                class="input-field"
+                type="email"
+                inputmode="email"
+                :placeholder="t('ForgotPass_EmailPlaceholder')"
+              />
+              <button
+                class="otp-btn"
+                :class="{ countdown: isFilledPreview }"
+                type="button"
+                :disabled="requestingOtp || submitting"
+                @click="requestOtp"
+              >
+                {{ isFilledPreview ? `${otpCountdown}s` : t('ForgotPass_OTPButton') }}
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <img class="row-icon" :src="icLock" alt="" aria-hidden="true" />
+            <div class="row-main single">
+              <input
+                v-model.trim="otp"
+                class="input-field"
+                type="text"
+                inputmode="numeric"
+                :placeholder="t('ForgotPass_OTPPlaceholder')"
+              />
+            </div>
+          </div>
+        </template>
 
         <div class="form-row">
           <img class="row-icon" :src="icKey" alt="" aria-hidden="true" />
@@ -199,6 +303,7 @@ onBeforeUnmount(() => {
               v-model="password"
               class="input-field"
               :type="showPassword ? 'text' : 'password'"
+              autocomplete="new-password"
               :placeholder="t('ForgotPass_PasswordPlaceholder')"
             />
             <button class="eye" type="button" @click="showPassword = !showPassword">
@@ -222,7 +327,7 @@ onBeforeUnmount(() => {
         </span>
       </label> -->
 
-      <button class="submit-btn" type="button" :disabled="submitting" @click="submitReset">
+      <button class="submit-btn" type="button" :disabled="submitting" @click="submit">
         {{ submitting ? t('ForgotPass_Submitting') : submitText }}
       </button>
     </div>

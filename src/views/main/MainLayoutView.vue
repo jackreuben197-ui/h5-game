@@ -108,7 +108,7 @@ watch(
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   overscroll-behavior-y: none;
-  padding: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 0.4rem) 0rem calc(env(safe-area-inset-bottom) + 2.72rem);
+  padding: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 0.4rem) env(safe-area-inset-right, 0px) calc(env(safe-area-inset-bottom) + 2.72rem) env(safe-area-inset-left, 0px);
 }
 
 .module-slot {

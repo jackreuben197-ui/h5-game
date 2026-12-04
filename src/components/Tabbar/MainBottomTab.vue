@@ -619,11 +619,12 @@ onBeforeUnmount(() => {
 
 .bottom-tab {
   position: fixed;
-  left: 50%;
+  left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
   bottom: calc(env(safe-area-inset-bottom) + 0.58rem);
   transform: translateX(-50%);
   z-index: 24;
   width: 9rem;
+  max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   height: 2.05rem;
   overflow: visible;
 }

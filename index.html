@@ -111,9 +111,9 @@
           return Math.round(next)
         }
 
-        function readSafeAreaTopFromCss() {
+        function readSafeAreaFromCss() {
           if (!document.body || typeof window.getComputedStyle !== 'function') {
-            return 0
+            return null
           }
 
           var probe = document.createElement('div')
@@ -123,12 +123,21 @@
           probe.style.width = '0'
           probe.style.height = '0'
           probe.style.paddingTop = 'env(safe-area-inset-top)'
+          probe.style.paddingRight = 'env(safe-area-inset-right)'
+          probe.style.paddingBottom = 'env(safe-area-inset-bottom)'
+          probe.style.paddingLeft = 'env(safe-area-inset-left)'
           probe.style.visibility = 'hidden'
           probe.style.pointerEvents = 'none'
           document.body.appendChild(probe)
-          var safeTop = toPixelNumber(window.getComputedStyle(probe).paddingTop)
+          var styles = window.getComputedStyle(probe)
+          var safeArea = {
+            top: toPixelNumber(styles.paddingTop),
+            right: toPixelNumber(styles.paddingRight),
+            bottom: toPixelNumber(styles.paddingBottom),
+            left: toPixelNumber(styles.paddingLeft),
+          }
           document.body.removeChild(probe)
-          return safeTop
+          return safeArea
         }
 
         function syncStandaloneSafeArea() {
@@ -136,9 +145,18 @@
             return
           }
 
-          var safeTop = readSafeAreaTopFromCss()
-          root.style.setProperty('--app-visual-safe-area-top', safeTop + 'px')
-          window.__H5_SAFE_AREA_TOP__ = safeTop
+          var safe = readSafeAreaFromCss()
+          if (!safe) return
+          var changed = window.__H5_SAFE_AREA_TOP__ !== safe.top
+            || window.__H5_SAFE_AREA_RIGHT__ !== safe.right
+            || window.__H5_SAFE_AREA_BOTTOM__ !== safe.bottom
+            || window.__H5_SAFE_AREA_LEFT__ !== safe.left
+          root.style.setProperty('--app-visual-safe-area-top', safe.top + 'px')
+          window.__H5_SAFE_AREA_TOP__ = safe.top
+          window.__H5_SAFE_AREA_RIGHT__ = safe.right
+          window.__H5_SAFE_AREA_BOTTOM__ = safe.bottom
+          window.__H5_SAFE_AREA_LEFT__ = safe.left
+          if (changed) window.dispatchEvent(new Event('h5:safe-area-changed'))
         }
 
         function syncStandaloneSafeAreaWhenReady() {
@@ -157,8 +175,12 @@
             ? Number(window.visualViewport.height) || 0
             : 0
           var screenHeight = window.screen ? Number(window.screen.height) || 0 : 0
+          var screenWidth = window.screen ? Number(window.screen.width) || 0 : 0
+          // Split View uses only part of the display. Its frame must follow the
+          // window, while full-screen Home Screen mode keeps its legacy height.
+          var spansScreen = !screenWidth || Math.abs((Number(window.innerWidth) || 0) - screenWidth) <= 1
 
-          if (isIosStandalone() && screenHeight > 0) {
+          if (isIosStandalone() && screenHeight > 0 && spansScreen) {
             return Math.round(screenHeight) + 'px'
           }
 
@@ -226,6 +248,7 @@
           syncStandaloneSafeArea()
         }, { passive: true })
         window.addEventListener('orientationchange', syncViewportHeightLater, { passive: true })
+        window.addEventListener('pageshow', syncViewportHeightLater, { passive: true })
         window.addEventListener('h5:cocos-layout-change', syncViewportHeightLater)
         document.addEventListener('visibilitychange', function () {
           syncViewportHeight()

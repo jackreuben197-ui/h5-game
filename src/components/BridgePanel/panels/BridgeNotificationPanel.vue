@@ -17,8 +17,14 @@ import {
 import { sanitizeRichHtml } from '@/utils/safeHtml'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
 import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
+import type {
+  MiscH5DisplayDownloadApp as DownloadAppData,
+  MiscH5DisplayFindUs as FindUsData,
+  MiscH5DisplayPopupNotice,
+} from '@/api/models/misc'
 
 const props = defineProps<{
   panelProps?: Record<string, unknown>
@@ -27,32 +33,9 @@ const props = defineProps<{
 }>()
 
 // ==================== 类型定义（对齐 /api/misc/h5/display 返回结构） ====================
-interface DownloadAppData {
-  id?: number
-  name?: string
-  icon_url?: string
-  title?: string
-  download_url?: string
-  status?: number
-  publish_time?: string
-}
-
-interface PopupNoticeItem {
-  id?: number
+interface PopupNoticeItem extends MiscH5DisplayPopupNotice {
   title: string
   content: string
-  weight?: number
-  status?: number
-  publish_time?: string
-}
-
-interface FindUsData {
-  id?: number
-  title?: string
-  content?: string
-  link_list?: string[]
-  status?: number
-  publish_time?: string
 }
 
 interface NotificationPanelData {
@@ -73,8 +56,9 @@ function isPopupNoticeItem(raw: unknown): raw is PopupNoticeItem {
 
 // ==================== 解析外部传入的数据 ====================
 const resolvedData = computed<NotificationPanelData>(() => {
-  const raw = props.panelProps
-  if (!isRecord(raw)) return {}
+  const incoming = props.panelProps
+  if (!isRecord(incoming)) return {}
+  const raw = filterH5DisplayByScope(incoming, isChannelPackageHost())
   return {
     download_app: isRecord(raw.download_app) ? (raw.download_app as DownloadAppData) : undefined,
     popup_notices: Array.isArray(raw.popup_notices)

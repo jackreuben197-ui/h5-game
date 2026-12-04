@@ -18,6 +18,7 @@ import {
 import { createLogger } from '@/utils/logger'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
 import { t } from '@/i18n'
 
@@ -36,8 +37,8 @@ const appIcon = computed(() => downloadApp.value.icon_url || '')
 onMounted(async () => {
   try {
     const response = await postMiscH5DisplayApi()
-    if (Number(response.code) === 0 && response.data?.download_app) {
-      downloadApp.value = response.data.download_app
+    if (Number(response.code) === 0) {
+      downloadApp.value = filterH5DisplayByScope(response.data, isChannelPackageHost()).download_app ?? {}
     }
   } catch (error) {
     log.warn('load h5 display failed:', error)

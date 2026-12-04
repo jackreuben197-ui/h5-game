@@ -7,19 +7,20 @@ import { localStore } from '@/utils/localStore'
 import { createLogger } from '@/utils/logger'
 import { getLocalDateKey } from '@/utils/time'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 
 const log = createLogger('[h5-display]')
 
 // 每天首次进入 H5 自动弹出"H5 展示"通知面板：登录/未登录都触发，过 0 点后凭本地日期标记自动重置。
 export async function tryShowDailyH5DisplayPanel(): Promise<void> {
-  // 私域版本（渠道包）暂时不展示三级公告，也不请求公告数据。
-  if (isChannelPackageHost()) {
-    return
-  }
-
+  const isClubEntry = isChannelPackageHost()
+  // 同一域名可通过不同链接进入官网或俱乐部，分别记录当天展示状态。
+  const lastShownKey = isClubEntry
+    ? `${StorageKey.H5_DISPLAY_LAST_SHOWN_DATE}_CLUB`
+    : StorageKey.H5_DISPLAY_LAST_SHOWN_DATE
   const today = getLocalDateKey()
   const lastShown = localStore.getItem<string | null>(
-    StorageKey.H5_DISPLAY_LAST_SHOWN_DATE,
+    lastShownKey,
     null,
   )
   if (lastShown === today) {
@@ -31,21 +32,15 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     return
   }
 
-  const data = response.data || {}
-  // 空对象也视为无数据，面板侧会按需跳过对应步骤
-  const downloadApp =
-    data.download_app && typeof data.download_app === 'object' && Object.keys(data.download_app).length > 0
-      ? data.download_app
-      : null
-  const popupNotices = Array.isArray(data.popup_notices) ? data.popup_notices : []
-  const findUs =
-    data.find_us && typeof data.find_us === 'object' && Object.keys(data.find_us).length > 0
-      ? data.find_us
-      : null
+  const {
+    download_app: downloadApp,
+    popup_notices: popupNotices = [],
+    find_us: findUs,
+  } = filterH5DisplayByScope(response.data, isClubEntry)
 
   // 三类数据全为空时不弹窗，但仍标记当天避免重复请求。
   if (!downloadApp && popupNotices.length === 0 && !findUs) {
-    localStore.setItem(StorageKey.H5_DISPLAY_LAST_SHOWN_DATE, today)
+    localStore.setItem(lastShownKey, today)
     return
   }
 
@@ -59,7 +54,7 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     },
   })
 
-  localStore.setItem(StorageKey.H5_DISPLAY_LAST_SHOWN_DATE, today)
+  localStore.setItem(lastShownKey, today)
 }
 
 function runTrigger(reason: string): void {

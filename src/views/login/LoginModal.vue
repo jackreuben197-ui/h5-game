@@ -1206,4 +1206,14 @@ function applyChannelInviteContext(): void {
 .primary-btn {
   height: 1.44rem;
 }
+
+// Short foldable cover screens keep the complete login form in view.
+// Preserve a 44px touch target while reducing the tall portrait spacing.
+@media (max-height: 500px) {
+  .tab-row { margin-bottom: 10px; }
+  .form-fields { gap: 10px; }
+  .input-row,
+  .primary-btn { height: 44px; flex-shrink: 0; }
+  .bottom-area { margin-top: 12px; gap: 8px; }
+}
 </style>

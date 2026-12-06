@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { useMainTabActive } from '@/composables/useMainTabActive'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { postMsgMessageTodoApi, postMsgMessageUnreadApi } from '@/api/msg'
@@ -136,13 +137,11 @@ async function loadPrivateMessageData(): Promise<void> {
   await Promise.allSettled([fetchUnreadCounts(), fetchBellStatus()])
 }
 
-onMounted(() => {
-  void loadPrivateMessageData()
-})
-
+const tabActive = useMainTabActive()
 watch(
-  () => gameStore.isRealUser,
-  (isReal) => {
+  [tabActive, () => gameStore.isRealUser],
+  ([active, isReal]) => {
+    if (!active) return
     if (isReal) {
       void loadPrivateMessageData()
       return
@@ -154,6 +153,7 @@ watch(
       box.unreadCount = 0
     })
   },
+  { immediate: true },
 )
 </script>
 

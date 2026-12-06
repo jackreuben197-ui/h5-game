@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import MainBottomTab from '@/components/Tabbar/MainBottomTab.vue'
 import { useMainTabSwipe } from '@/composables/useMainTabSwipe'
-import { RouterView, useRoute } from 'vue-router'
+import { loadRouteLocation, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
+import MainTabRoute from '@/components/Tabbar/MainTabRoute.vue'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 import mainBg2Url from '@/assets/images/main_bg2.jpg'
 import mainBgLightUrl from '@/assets/images/main_bg_light.webp'
@@ -46,7 +47,7 @@ const LIGHT_THEME_TABS: ReadonlyArray<MainTabKey> = [
   'home',
 ]
 
-const backgroundStyle = computed(() => {
+function backgroundStyle(route: RouteLocationNormalizedLoaded) {
   const tabKey = route.meta.tabKey as MainTabKey | undefined
   if (theme.value === 'light' && route.name === 'friendsTable') {
     return { backgroundImage: 'none', backgroundColor: '#f3f4f6' }
@@ -60,16 +61,8 @@ const backgroundStyle = computed(() => {
     // 但整页背景应继续使用通用深色背景。
     backgroundImage: route.name === 'lobby' ? `url(${mainBg2Url})` : `url(${mainBgUrl})`,
   }
-})
+}
 
-const isHome = computed(() => route.meta.tabKey === 'home')
-const isClub = computed(() => route.meta.tabKey === 'club')
-const isMessage = computed(() => route.meta.tabKey === 'message')
-const isMine = computed(() => route.meta.tabKey === 'mine')
-const isFriendsTable = computed(() => route.meta.tabKey === 'friendsTable')
-const isHomeRoute = computed(() => route.name === 'lobby')
-const isOwnRoute = computed(() => route.matched[0]?.path === '/')
-const isHomeMenu = computed(() => route.name === 'lobby')
 const isSearchRoute = computed(() => route.name === 'channel-c-search')
 const hideBottomMenu = computed(
   () =>
@@ -78,17 +71,80 @@ const hideBottomMenu = computed(
     (isOfficialVersionB.value && route.name === 'club'),
 )
 const bottomMenu = ref<InstanceType<typeof MainBottomTab> | null>(null)
-const content = ref<HTMLElement | null>(null)
-const preview = ref<HTMLElement | null>(null)
-const swipe = useMainTabSwipe(content, preview, bottomMenu)
-watch([() => gameStore.sessionToken, theme, () => appConfigStore.h5HomeVersion, isChannelPackage, locale], swipe.clear)
-const isChannelCPage = computed(
-  () =>
-    isSearchRoute.value ||
-    ((isVersionC.value || isOfficialVersionB.value) &&
-      (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
-)
-const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
+const router = useRouter()
+const deck = ref<HTMLElement | null>(null)
+const layoutActive = ref(true)
+onActivated(() => { layoutActive.value = true })
+onDeactivated(() => { layoutActive.value = false })
+const tabs = computed(() => bottomMenu.value?.displayedTabs ?? [])
+const activePath = computed(() => {
+  const item = tabs.value.find(tab => tab.key === bottomMenu.value?.activeTabKey)
+  return item && router.resolve(item.path).path === route.path ? item.path : ''
+})
+const current = computed(() => router.currentRoute.value)
+const activeKey = computed(() => activePath.value || current.value.path)
+const scope = computed(() => JSON.stringify([gameStore.sessionToken, userInfoStore.currentClubId,
+  userInfoStore.channelDefaultClub?.club_id, appConfigStore.h5HomeVersion, isChannelPackage.value]))
+const cached = shallowRef<Record<string, RouteLocationNormalizedLoaded>>({})
+watch(scope, () => { cached.value = {} }, { flush: 'sync' })
+watch([activePath, current, scope], ([key, location]) => {
+  if (key) cached.value = { ...cached.value, [key]: location }
+}, { immediate: true })
+const menuPaths = computed(() => JSON.stringify(tabs.value.map(tab => tab.path)))
+watch([menuPaths, scope, layoutActive, () => gameStore.isRealUser], ([_paths, _scope, active], _, onCleanup) => {
+  if (!active || !tabs.value.length) return
+  const paths = tabs.value.map(tab => tab.path)
+  cached.value = Object.fromEntries(Object.entries(cached.value).filter(([key]) => paths.includes(key)))
+  let cancelled = false
+  let timer: ReturnType<typeof setTimeout>
+  async function warm(index: number) {
+    const path = paths[index]
+    if (cancelled || !path) return
+    if (path !== activePath.value && !cached.value[path]) {
+      const resolved = router.resolve(path)
+      if (!resolved.meta.requiresAuth || resolved.meta.guestPreview || gameStore.isRealUser) {
+        try {
+          const loaded = await loadRouteLocation(resolved)
+          if (!cancelled && !cached.value[path]) cached.value = { ...cached.value, [path]: loaded }
+        } catch { /* Normal navigation retries a failed lazy import. */ }
+      }
+    }
+    if (!cancelled) timer = setTimeout(() => void warm(index + 1), 32)
+  }
+  timer = setTimeout(() => void warm(0), 32)
+  onCleanup(() => { cancelled = true; clearTimeout(timer) })
+}, { immediate: true, flush: 'post' })
+const panes = computed(() => {
+  const pages = { ...cached.value }
+  const location = current.value
+  const standalone = (location.name === 'wallet' && isChannelPackage.value) ||
+    (location.name === 'casino' && isVersionB.value)
+  if (location.matched[0]?.path === '/' || standalone) {
+    pages[activeKey.value] = location
+  }
+  return Object.entries(pages)
+})
+const swipe = useMainTabSwipe(deck, bottomMenu, activePath)
+watch([scope, theme, locale], swipe.clear)
+function paneClasses(location: RouteLocationNormalizedLoaded) {
+  const home = location.name === 'lobby'
+  const search = location.name === 'channel-c-search'
+  const channel = String(location.name).startsWith('channel-c-')
+  const primary = location.meta.desktopLayout === 'primary'
+  return {
+    'is-home': location.meta.tabKey === 'home', 'is-club': location.meta.tabKey === 'club',
+    'is-message': location.meta.tabKey === 'message', 'is-mine': location.meta.tabKey === 'mine',
+    'is-friends-table': location.meta.tabKey === 'friendsTable',
+    'main-layout--home': home, 'main-layout--pure-black': home,
+    'main-layout--channel-c': search || ((isVersionC.value || isOfficialVersionB.value) && (home || channel)),
+    'main-layout--channel-c-list': ['channel-c-mtt', 'channel-c-poker'].includes(String(location.name)),
+    'main-layout--search': search, 'main-layout--home-bg': home || search,
+    'main-layout--without-tabs': search || (isVersionC.value && location.name === 'message') ||
+      (isOfficialVersionB.value && location.name === 'club'),
+    'main-layout--primary': primary, 'main-layout--guest': isGuestPreview.value,
+    'main-layout--authenticated': primary && !isGuestPreview.value, 'is-version-b': isVersionB.value,
+  }
+}
 const isGuestPreview = computed(() => !gameStore.isRealUser)
 
 async function fetchUserInfoOnEnter(): Promise<void> {
@@ -209,44 +265,17 @@ watch(
 </script>
 
 <template>
-  <div
-    class="main-layout"
-    :class="{
-      'is-home': isHome,
-      'is-club': isClub,
-      'is-message': isMessage,
-      'is-mine': isMine,
-      'is-friends-table': isFriendsTable,
-      'main-layout--home': isHomeRoute,
-      'main-layout--pure-black': isHomeMenu,
-      'main-layout--channel-c': isChannelCPage,
-      'main-layout--channel-c-list':
-        route.name === 'channel-c-mtt' || route.name === 'channel-c-poker',
-      'main-layout--search': isSearchRoute,
-      'main-layout--without-tabs': hideBottomMenu,
-      'main-layout--primary': isPrimaryLayout,
-      'main-layout--guest': isGuestPreview,
-      'main-layout--authenticated': isPrimaryLayout && !isGuestPreview,
-      'is-version-b': isVersionB,
-      'main-layout--home-bg': isHomeRoute || isSearchRoute,
-    }"
-    :style="backgroundStyle"
-  >
-    <div ref="preview" class="main-swipe-preview" hidden inert aria-hidden="true"></div>
-    <div ref="content" class="main-layout-content"
-      @touchstart.passive="swipe.start" @touchmove="swipe.move" @touchend="swipe.end"
-      @touchcancel="swipe.cancel" @click.capture="swipe.guardClick">
-      <!-- 首页首次完成服务端初始化后保活，底部导航返回时直接恢复最终布局，不再出现空白帧。 -->
-      <section class="module-slot">
-        <RouterView v-slot="{ Component }">
-          <KeepAlive>
-            <component :is="Component" v-if="isHomeRoute" />
-          </KeepAlive>
-          <component :is="Component" v-if="!isHomeRoute && isOwnRoute" />
-        </RouterView>
-      </section>
+  <div ref="deck" class="main-tab-deck" @touchstart.passive="swipe.start" @touchmove="swipe.move"
+    @touchend="swipe.end" @touchcancel="swipe.cancel" @click.capture="swipe.guardClick">
+    <div v-for="[key, location] in panes" :key="scope + key" :data-tab-pane="key"
+      class="main-layout" :class="paneClasses(location)" :style="backgroundStyle(location)"
+      :inert="key !== activeKey" :aria-hidden="key !== activeKey">
+      <div :class="location.matched.length === 1 ? 'standalone-content' : 'main-layout-content'">
+        <section class="module-slot">
+          <MainTabRoute :location="location" :active="layoutActive && key === activeKey" />
+        </section>
+      </div>
     </div>
-    <!-- 公共底部导航：跨模块复用。 -->
     <MainBottomTab v-if="!hideBottomMenu" ref="bottomMenu" />
   </div>
 </template>
@@ -350,22 +379,16 @@ watch(
   padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);
 }
 
-.main-layout--swiping { overflow-x: clip; }
-.main-swipe-preview {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  overflow: hidden;
-  pointer-events: none;
-  background-size: cover;
-  background-position: center;
+.main-tab-deck {
+  position: relative;
+  height: var(--app-full-height, var(--app-viewport-height, 100dvh));
+  overflow: clip;
+  touch-action: pan-y;
 }
-.main-swipe-preview :deep(.main-layout) { pointer-events: none; }
-.main-swipe-preview :deep(.main-swipe-label) {
-  margin: calc(env(safe-area-inset-top) + 1rem) 5%;
-  font-size: 1.2em;
-  font-weight: 600;
-}
+.main-tab-deck > .main-layout { position: absolute; inset: 0; }
+.main-layout[inert] { visibility: hidden; pointer-events: none; }
+.main-layout[inert].swipe-neighbor { visibility: visible; }
+.standalone-content, .standalone-content > .module-slot { height: 100%; }
 .module-slot {
   // 子页面容器只负责承载内容，不再单独接管滚动。
   flex: 1;

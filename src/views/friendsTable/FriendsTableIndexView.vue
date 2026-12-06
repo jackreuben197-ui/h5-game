@@ -129,7 +129,7 @@ function scrollForKeypad(): void {
     getComputedStyle(document.documentElement).fontSize || '16',
   )
   const offset = Number.isFinite(rootFontSize) && rootFontSize > 0 ? rootFontSize * 2 : 32
-  const mainLayoutScroll = document.querySelector('.main-layout-content') as HTMLElement | null
+  const mainLayoutScroll = scrollContentRef.value?.closest<HTMLElement>('.main-layout-content')
   const pageScroll = scrollContentRef.value
 
   ;[mainLayoutScroll, pageScroll].forEach((el) => {

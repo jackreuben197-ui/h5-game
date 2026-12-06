@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMainTabActive } from '@/composables/useMainTabActive'
 import {
   computed,
   nextTick,
@@ -222,7 +223,9 @@ async function restoreScroll() {
   await nextTick()
   scheduleRestore()
 }
+const tabActive = useMainTabActive()
 function activate() {
+  if (!tabActive.value || clock) return
   if (!clock)
     clock = setInterval(() => {
       now.value = Date.now()
@@ -231,6 +234,7 @@ function activate() {
   void restoreScroll()
 }
 function deactivate() {
+  if (!clock) return
   saveScroll()
   cancelScheduledRestore()
   unbindScrollTracking()
@@ -242,6 +246,7 @@ onMounted(() => {
   activate()
   if (section.value === 'home' && !props.official) void fetchLobbyBannerImages()
 })
+watch(tabActive, visible => visible ? activate() : deactivate(), { flush: 'post' })
 onActivated(activate)
 onDeactivated(deactivate)
 onBeforeUnmount(deactivate)

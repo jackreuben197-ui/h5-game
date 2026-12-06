@@ -9,7 +9,7 @@ import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
-import StandaloneTabPage from '@/components/Tabbar/StandaloneTabPage.vue'
+import MainLayoutView from '@/views/main/MainLayoutView.vue'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 
 const route = useRoute()
@@ -23,7 +23,7 @@ const keptAliveRouteViews = computed<string[]>(() => {
   const isMainLayoutRoute = route.matched[0]?.path === '/'
   const isWalletRoute =
     route.matched.length === 1 && (route.path === '/wallet' || route.path.startsWith('/wallet/'))
-  return isMainLayoutRoute || isWalletRoute ? ['MainLayoutView'] : []
+  return isMainLayoutRoute || isWalletRoute || standaloneTab.value ? ['MainLayoutView'] : []
 })
 const hasRealUserSession = computed(() => gameStore.isRealUser)
 const shouldMountRechargeRewardPopup = computed(
@@ -53,10 +53,7 @@ const GlobalRechargeRewardPopup = defineAsyncComponent(
   >
     <RouterView v-slot="{ Component }">
       <KeepAlive :include="keptAliveRouteViews">
-        <StandaloneTabPage v-if="Component && standaloneTab">
-          <component :is="Component" />
-        </StandaloneTabPage>
-        <component :is="Component" v-else-if="Component" />
+        <component :is="standaloneTab ? MainLayoutView : Component" v-if="Component" />
       </KeepAlive>
     </RouterView>
   </div>

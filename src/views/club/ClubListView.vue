@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useMainTabActive } from '@/composables/useMainTabActive'
 import { computed, onMounted, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
@@ -436,8 +437,11 @@ async function onJoinClub(): Promise<void> {
   }
 }
 
+watch([useMainTabActive(), () => route.query.join], ([active, join]) => {
+  if (active && join === '1') openSearchKeypad()
+}, { immediate: true, flush: 'post' })
+
 onMounted(() => {
-  if (route.query.join === '1') openSearchKeypad()
   if (gameStore.isRealUser) {
     void loadMyClubList(true)
   }

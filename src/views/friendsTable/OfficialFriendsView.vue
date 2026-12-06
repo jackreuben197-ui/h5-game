@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useMainTabActive } from '@/composables/useMainTabActive'
+import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showGameToast } from '@/components/Toast'
 import { getLocale, t } from '@/i18n'
@@ -77,8 +78,12 @@ async function joinRoom(room: RoomRecord): Promise<void> {
     joiningId.value = null
   }
 }
-onMounted(() => { clock = setInterval(() => { now.value = Date.now() }, 1000) })
-onBeforeUnmount(() => clearInterval(clock))
+watch(useMainTabActive(), (active, _, onCleanup) => {
+  if (!active) return
+  now.value = Date.now()
+  clock = setInterval(() => { now.value = Date.now() }, 1000)
+  onCleanup(() => clearInterval(clock))
+}, { immediate: true })
 </script>
 
 <template>

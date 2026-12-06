@@ -425,14 +425,15 @@ function refreshPathByCurrentTab(): void {
 // 挂载后会再按真实 DOM 尺寸校正，因此背景不需要等待任何会话或列表接口。
 refreshPathByCurrentTab()
 
-function onTabClick(tab: TabItem): void {
+function onTabClick(tab: TabItem) {
   tabsStore.setActiveTab(tab.key)
   if (tab.key === 'casino' && isChannelPackage.value && channelClubId.value > 0) {
-    void router.push({ path: '/casino', query: { clubId: String(channelClubId.value) } })
-    return
+    return router.push({ path: '/casino', query: { clubId: String(channelClubId.value) } })
   }
-  void router.push(tab.path)
+  return router.push(tab.path)
 }
+
+defineExpose({ displayedTabs, activeTabKey, channelClubId, navigate: onTabClick })
 
 function handleWindowResize(): void {
   stopAnimation()

@@ -1350,7 +1350,6 @@ onActivated(async () => {
       @confirm="handleWalletConfirm"
       @cancel="pendingGame = null"
     />
-    <MainBottomTab v-if="!hideHeader && isVersionB" />
   </div>
 </template>
 

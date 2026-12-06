@@ -29,7 +29,6 @@ import {
   subscribeRechargeOrderSucceeded,
   type RechargeOrderSucceededDetail,
 } from '@/features/rechargeReward/channel'
-import MainBottomTab from '@/components/Tabbar/MainBottomTab.vue'
 import {
   openGlobalCustomerServiceChat,
   type MatchSupportOrderMessagePayload,
@@ -1561,7 +1560,6 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     />
   </div>
 
-  <MainBottomTab v-if="isChannelPackage" />
 </template>
 
 <style scoped lang="scss">

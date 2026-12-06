@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onActivated, onDeactivated, onMounted, watch } from 'vue'
+import { computed, onActivated, onDeactivated, onMounted, ref, watch } from 'vue'
+import MainBottomTab from '@/components/Tabbar/MainBottomTab.vue'
+import { useMainTabSwipe } from '@/composables/useMainTabSwipe'
 import { RouterView, useRoute } from 'vue-router'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 import mainBg2Url from '@/assets/images/main_bg2.jpg'
@@ -31,8 +33,8 @@ const gameStore = useGameStore()
 const tabsStore = useMainTabsStore()
 const appConfigStore = useAppConfigStore()
 const userInfoStore = useUserInfoStore()
-const { setLocale } = useTextI18n()
-const { isVersionB, isVersionC } = useChannelBottomMenu()
+const { setLocale, locale } = useTextI18n()
+const { isVersionB, isVersionC, isChannelPackage } = useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 主容器背景图：全页面共用一张底图，首页使用 main_bg2.png。
@@ -75,6 +77,11 @@ const hideBottomMenu = computed(
     (isVersionC.value && route.name === 'message') ||
     (isOfficialVersionB.value && route.name === 'club'),
 )
+const bottomMenu = ref<InstanceType<typeof MainBottomTab> | null>(null)
+const content = ref<HTMLElement | null>(null)
+const preview = ref<HTMLElement | null>(null)
+const swipe = useMainTabSwipe(content, preview, bottomMenu)
+watch([() => gameStore.sessionToken, theme, () => appConfigStore.h5HomeVersion, isChannelPackage, locale], swipe.clear)
 const isChannelCPage = computed(
   () =>
     isSearchRoute.value ||
@@ -225,7 +232,10 @@ watch(
     }"
     :style="backgroundStyle"
   >
-    <div class="main-layout-content">
+    <div ref="preview" class="main-swipe-preview" hidden inert aria-hidden="true"></div>
+    <div ref="content" class="main-layout-content"
+      @touchstart.passive="swipe.start" @touchmove="swipe.move" @touchend="swipe.end"
+      @touchcancel="swipe.cancel" @click.capture="swipe.guardClick">
       <!-- 首页首次完成服务端初始化后保活，底部导航返回时直接恢复最终布局，不再出现空白帧。 -->
       <section class="module-slot">
         <RouterView v-slot="{ Component }">
@@ -237,7 +247,7 @@ watch(
       </section>
     </div>
     <!-- 公共底部导航：跨模块复用。 -->
-    <MainBottomTab v-if="!hideBottomMenu" />
+    <MainBottomTab v-if="!hideBottomMenu" ref="bottomMenu" />
   </div>
 </template>
 
@@ -340,6 +350,22 @@ watch(
   padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);
 }
 
+.main-layout--swiping { overflow-x: clip; }
+.main-swipe-preview {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+}
+.main-swipe-preview :deep(.main-layout) { pointer-events: none; }
+.main-swipe-preview :deep(.main-swipe-label) {
+  margin: calc(env(safe-area-inset-top) + 1rem) 5%;
+  font-size: 1.2em;
+  font-weight: 600;
+}
 .module-slot {
   // 子页面容器只负责承载内容，不再单独接管滚动。
   flex: 1;

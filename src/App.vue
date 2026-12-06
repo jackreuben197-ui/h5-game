@@ -9,9 +9,15 @@ import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
+import StandaloneTabPage from '@/components/Tabbar/StandaloneTabPage.vue'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 
 const route = useRoute()
 const gameStore = useGameStore()
+const { isChannelPackage, isVersionB } = useChannelBottomMenu()
+const standaloneTab = computed(() =>
+  (route.name === 'wallet' && isChannelPackage.value) || (route.name === 'casino' && isVersionB.value),
+)
 const loginModalStore = useLoginModalStore()
 const keptAliveRouteViews = computed<string[]>(() => {
   const isMainLayoutRoute = route.matched[0]?.path === '/'
@@ -47,7 +53,10 @@ const GlobalRechargeRewardPopup = defineAsyncComponent(
   >
     <RouterView v-slot="{ Component }">
       <KeepAlive :include="keptAliveRouteViews">
-        <component :is="Component" v-if="Component" />
+        <StandaloneTabPage v-if="Component && standaloneTab">
+          <component :is="Component" />
+        </StandaloneTabPage>
+        <component :is="Component" v-else-if="Component" />
       </KeepAlive>
     </RouterView>
   </div>

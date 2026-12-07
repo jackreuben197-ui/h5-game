@@ -14,6 +14,7 @@ import type {
 } from '@/api/models/config'
 import { localStore } from '@/utils/localStore'
 import { getEntryLocation } from '@/utils/entryLocation'
+import { readOfficialChannel } from '../features/officialLink/config.ts'
 import {
   findConfiguredBaseDomain,
   isChannelPackageHostname,
@@ -24,6 +25,8 @@ import {
 interface PlatformDomainGlobalConfig {
   plat_domain_qrcode_info?: unknown
   plat_domain_main_info?: unknown
+  plat_domain_official_info?: unknown
+  [key: string]: unknown
 }
 
 interface ClubInviteSource {
@@ -39,6 +42,7 @@ const TEMPORARY_INVITE_HOST = 'invite.awanptest.com'
 
 let platformMainDomains: string[] = [...BUILT_IN_OFFICIAL_DOMAINS]
 let platformQrCodeDomains: string[] = []
+let officialShareDomains: string[] = []
 
 // 渠道包联调时可临时启用：
 const TEST_CHANNEL_INVITE_CODE = ''
@@ -76,18 +80,28 @@ export function configurePlatformDomains(
 ): boolean {
   const typeOneDomains = parseActivePlatformDomains(config?.plat_domain_qrcode_info, 1)
   const typeTwoDomains = parseActivePlatformDomains(config?.plat_domain_main_info, 2)
+  // The category is authoritative. Accept type-3 records in the legacy domain
+  // lists as well as a separate platform domain field during server rollout.
+  const typeThreeDomains = Array.from(
+    new Set(
+      Object.entries(config ?? {})
+        .filter(([key]) => key.startsWith('plat_domain_'))
+        .flatMap(([, value]) => parseActivePlatformDomains(value, 3)),
+    ),
+  )
   const ready =
     isPlatformDomainListAvailable(config?.plat_domain_qrcode_info) &&
     isPlatformDomainListAvailable(config?.plat_domain_main_info)
   // 缺字段或解析失败的响应不能覆盖已经取得的官方域名列表。
   if (config && !ready) return false
 
-  // 两种平台域名本身都属于官方包；只有其下的邀请码子域名按渠道包处理。
+  // 三种平台域名本身都属于官方包；只有其下的邀请码子域名按渠道包处理。
   platformMainDomains = Array.from(
-    new Set([...BUILT_IN_OFFICIAL_DOMAINS, ...typeOneDomains, ...typeTwoDomains]),
+    new Set([...BUILT_IN_OFFICIAL_DOMAINS, ...typeOneDomains, ...typeTwoDomains, ...typeThreeDomains]),
   )
   // domain_type=1 专门用于生成俱乐部邀请二维码链接。
   platformQrCodeDomains = typeOneDomains
+  officialShareDomains = typeThreeDomains
 
   return ready
 }
@@ -142,15 +156,25 @@ export function isTemporaryInviteHost(hostname: string = getEntryLocation().host
 
 export function isChannelPackageHost(hostname: string = getEntryLocation().hostname): boolean {
   if (isTemporaryInviteHost(hostname)) {
-    return isTemporaryInviteHost() && Boolean(parseInviteParamsFromLocation().inviteCode)
+    return isTemporaryInviteHost() &&
+      !readOfficialChannel(getEntryLocation().href) &&
+      Boolean(parseInviteParamsFromLocation().inviteCode)
   }
   // 本地带邀请码联调时仍走真实渠道接口，不注入演示俱乐部或牌桌。
   const localHost = hostname === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(hostname)
-  if (import.meta.env?.DEV && localHost && parseInviteParamsFromLocation().inviteCode) return true
+  if (
+    import.meta.env?.DEV && localHost &&
+    !readOfficialChannel(getEntryLocation().href) && parseInviteParamsFromLocation().inviteCode
+  ) return true
   // 渠道包联调：取消下面两行注释可强制按渠道域名处理。
   // void hostname
   if (TEST_CHANNEL_INVITE_CODE) return true
   return isChannelPackageHostname(readString(hostname), platformMainDomains)
+}
+
+/** Branded official links retain their channel even when they also invite a club. */
+export function isOfficialLinkEntry(): boolean {
+  return !!readOfficialChannel(getEntryLocation().href) && !isChannelPackageHost()
 }
 
 /**
@@ -511,7 +535,7 @@ export function extractInviteCodeFromSubdomain(
   // void hostname
   if (TEST_CHANNEL_INVITE_CODE) return TEST_CHANNEL_INVITE_CODE
   const normalizedHost = readString(hostname).toLowerCase().replace(/\.$/, '')
-  // 两种官方域名统一取最长匹配，官方域名本身不会被更上层的域名解析成邀请码。
+  // 平台域名统一取最长匹配，域名本身不会被更上层的域名解析成邀请码。
   const baseDomain = findConfiguredBaseDomain(normalizedHost, platformMainDomains)
   if (!baseDomain || normalizedHost === baseDomain) {
     return ''
@@ -539,10 +563,10 @@ export function parseInviteParamsFromLocation(
   }
 }
 
-/** 临时入口把邀请参数留在 hash 路由之外，切页和刷新后仍保持同一个渠道及注册来源。 */
+/** 明确邀请的参数留在 hash 路由之外，切页和刷新后仍保留俱乐部及注册来源。 */
 export function preserveTemporaryInviteParams(): void {
-  if (!isTemporaryInviteHost()) return
   const url = new URL(window.location.href)
+  if (!isTemporaryInviteHost(url.hostname) && !readOfficialChannel(url.href)) return
   if (!parseInviteParamsFromLocation(url).inviteCode) return
   const hashParams = getHashQueryParams(url.hash)
   for (const key of ['invite_code', 'i', 'trace_hash', 'random_id', 'inviter_random_id', 'mode']) {
@@ -568,8 +592,8 @@ export function resolveTraceHash(): string {
 
 export function resolveAgentInviteCode(): string {
   const parsed = parseInviteParamsFromLocation()
-  // 临时入口的参数已经跨路由保留；不能把同源下另一俱乐部的代理缓存带入本次邀请。
-  if (isTemporaryInviteHost()) return parsed.agentInviteCode
+  // 明确邀请的参数已经跨路由保留；不能带入同源下另一俱乐部的代理缓存。
+  if (isTemporaryInviteHost() || isOfficialLinkEntry()) return parsed.agentInviteCode
   if (parsed.agentInviteCode) {
     return parsed.agentInviteCode
   }
@@ -626,8 +650,8 @@ export function clearAgentInviteCodeCache(): void {
   } catch {
     // localStorage 不可用时忽略
   }
-  // 临时入口登录后只保留俱乐部上下文，避免下次登录重复沿用已消费的代理和邀新归因。
-  if (typeof window !== 'undefined' && isTemporaryInviteHost()) {
+  // 登录后保留俱乐部和品牌上下文，避免重复沿用已消费的代理和邀新归因。
+  if (typeof window !== 'undefined' && (isTemporaryInviteHost() || isOfficialLinkEntry())) {
     const url = new URL(window.location.href)
     const hashParams = getHashQueryParams(url.hash)
     for (const key of ['i', 'trace_hash', 'random_id', 'inviter_random_id']) {
@@ -652,7 +676,7 @@ export function resolveInviterRandomId(inviteCode: string): number | undefined {
   if (parsed.inviterRandomId && (!sourceInviteCode || sourceInviteCode === inviteCode)) {
     return parsed.inviterRandomId
   }
-  if (isTemporaryInviteHost()) return undefined
+  if (isTemporaryInviteHost() || isOfficialLinkEntry()) return undefined
   try {
     const cached = localStore.getItem<{ id?: number; inviteCode?: string } | null>(
       StorageKey.PLAYER_INVITATION,
@@ -682,6 +706,16 @@ export function shouldOpenRegisterMode(): boolean {
 
 export function buildChannelClubInviteUrl(clubInviteCode?: string, safariBaseUrl?: string): string {
   const currentUrl = new URL(window.location.href)
+  if (isOfficialLinkEntry()) {
+    // The original channel selects A/B and the partner, independently of the
+    // destination club's private domain or menu settings.
+    const domain = officialShareDomains[Math.floor(Math.random() * officialShareDomains.length)]
+    const origin = normalizeDomainOrigin(domain, currentUrl.protocol) || getEntryLocation().origin
+    const params = new URLSearchParams({ channel: readOfficialChannel(getEntryLocation().href) })
+    const code = readString(clubInviteCode)
+    if (code) params.set('invite_code', code)
+    return appendHashQuery(origin, params)
+  }
   if (isTemporaryInviteHost(currentUrl.hostname)) {
     const code = readString(clubInviteCode) || resolveInviteCode()
     return code

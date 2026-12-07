@@ -26,6 +26,7 @@
     <meta name="apple-mobile-web-app-title" content="Newpkr" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="stylesheet" href="/src/styles/startup.css" />
 
     <!-- Telegram SDK 必须在业务脚本前读取启动参数（含 SDK 的同标签页刷新缓存）。 -->
     <script>
@@ -739,6 +740,51 @@
 
     <!-- H5 挂载节点 -->
     <div id="app"></div>
+
+    <!-- 独立于 Vue 挂载节点，脚本和版本配置加载期间也保持同一张过渡页。 -->
+    <section id="h5-startup-screen" class="h5-startup-screen" role="status" aria-live="polite" aria-busy="true">
+      <div class="h5-startup-screen__content">
+        <img class="h5-startup-screen__logo" alt="" hidden />
+        <p class="h5-startup-screen__name" hidden></p>
+        <span class="h5-startup-screen__spinner" aria-hidden="true"></span>
+        <p class="h5-startup-screen__label"></p>
+        <button class="h5-startup-screen__retry" type="button" hidden></button>
+      </div>
+    </section>
+    <script>
+      ;(function () {
+        var screen = document.getElementById('h5-startup-screen')
+        // 缓存只包含最近一次链接的主屏幕品牌，不能参与本次 A/B 选择。
+        try {
+          var url = new URL(window.location.href)
+          var hashQuery = url.hash.indexOf('?') >= 0 ? url.hash.slice(url.hash.indexOf('?') + 1) : ''
+          var channel = (new URLSearchParams(hashQuery).get('channel') || '').trim()
+            || (url.searchParams.get('channel') || '').trim()
+          var cached = JSON.parse(window.localStorage.getItem('dzpk_h5_OFFICIAL_STARTUP_BRAND') || 'null')
+          if (cached && cached.key === JSON.stringify([url.origin, channel]) && typeof cached.label === 'string') {
+            var icon = new URL(cached.iconUrl)
+            if (icon.protocol === 'https:' || icon.protocol === 'http:') {
+              var logo = screen.querySelector('.h5-startup-screen__logo')
+              logo.src = icon.href
+              logo.hidden = false
+              var name = screen.querySelector('.h5-startup-screen__name')
+              name.textContent = cached.label
+              name.hidden = false
+            }
+          }
+        } catch (error) {}
+        // 复用共享词条和持久化语言；Vue 启动后由正式 i18n 接管。
+        try {
+          var language = JSON.parse(window.localStorage.getItem('dzpk_h5_Language') || 'null') || navigator.language
+          var locales = { cn: 'zh-CN', zh: 'zh-TW', en: 'en', pt: 'pt' }
+          var i18n = window.__H5_CC_I18N__
+          if (i18n) {
+            i18n.setLocale(locales[language] || language)
+            screen.querySelector('.h5-startup-screen__label').textContent = i18n.get('UIChannelC_Loading')
+          }
+        } catch (error) {}
+      })()
+    </script>
 
     <!--
       settings/main 保持 Cocos Creator 原生静态引用，确保发布构建可以正确改写 hash。

@@ -4,7 +4,6 @@ import { showFailToast, showSuccessToast, showToast } from 'vant'
 import { t } from '@/i18n'
 import {
   canPromptInstall,
-  isIosSafari,
   isStandaloneDisplay,
   showAddToHomeScreenPrompt,
 } from '@/utils/environment'
@@ -12,8 +11,8 @@ import {
   installIosWebClip,
   isIos,
   isIosNativeSafari,
-  isIosThirdPartyBrowser,
 } from '@/utils/iosWebClip'
+import AppInstallGuide from '@/components/AppInstallGuide.vue'
 import { sanitizeRichHtml } from '@/utils/safeHtml'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
@@ -239,11 +238,58 @@ async function copyAllUrls(): Promise<void> {
 }
 
 // ==================== 步骤1/3 操作 ====================
-function onDownload(): void {
-  const url = downloadAppData.value.download_url
+const installGuideMode = ref<'shortcut' | 'profile'>('shortcut')
+const showInstallGuide = ref(false)
+const isDownloading = ref(false)
+
+function openInstallGuide(mode: 'shortcut' | 'profile'): void {
+  installGuideMode.value = mode
+  showInstallGuide.value = true
+}
+
+async function onDownload(): Promise<void> {
+  if (isDownloading.value) return
   props.emitPanelEvent('primaryAction', currentStep.value)
-  if (url) {
-    window.open(url, '_blank')
+
+  if (!isIos()) {
+    const url = downloadAppData.value.download_url
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
+    else showFailToast(t('UILanding_Not'))
+    return
+  }
+
+  if (!isIosNativeSafari()) {
+    showToast({
+      message: 'iOS ' + t('UILanding_Text24') + ' Safari ' + t('UILanding_Again') +
+        '“' + t('UIGuildDownloadFightData_Tip17') + 'APP”',
+      duration: 4000,
+    })
+    return
+  }
+
+  isDownloading.value = true
+  try {
+    showToast({ message: t('UILanding_Text18') + '…', duration: 1500 })
+    // 沿用站点子路径和渠道图标/名称配置，生成打开当前 H5 的 Web Clip。
+    const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
+    const club = isChannelPackageHost()
+      ? await useUserInfoStore().ensureChannelDefaultClub()
+      : null
+    const appConfig = resolveSafariWebAppConfig(
+      club,
+      new URL('icon-192.png', appBaseUrl).toString(),
+    )
+    await installIosWebClip({
+      label: appConfig.label,
+      url: appBaseUrl,
+      iconUrl: appConfig.iconUrl,
+    })
+    // 是否允许下载及是否完成安装由 iOS 确认，前端不提前提示成功。
+  } catch (err) {
+    console.error('[web-clip] install failed:', err)
+    showFailToast(t('UILanding_Fail') + '，' + t('UILanding_Text23'))
+  } finally {
+    isDownloading.value = false
   }
 }
 
@@ -255,99 +301,19 @@ async function onSecondaryAction(): Promise<void> {
     return
   }
 
-  // Android Chrome / Edge / 三星浏览器：原生 PWA 安装框（最佳路径）
+  // 快捷方式只展示分享菜单教程，不下载描述文件，也不要求进入系统设置。
+  if (isIos()) {
+    openInstallGuide('shortcut')
+    return
+  }
+
   if (canPromptInstall()) {
     const result = await showAddToHomeScreenPrompt()
-    if (result === 'accepted') {
-      showSuccessToast(t('UILanding_DoneTable'))
-      return
-    }
-    if (result === 'dismissed') return
+    if (result === 'accepted') showSuccessToast(t('UILanding_DoneTable'))
+    if (result !== 'unavailable') return
   }
 
-  // iOS 原生 Safari：下发 mobileconfig 描述文件，一键添加到桌面（安装时需信任未签名描述文件）
-  if (isIosNativeSafari()) {
-    try {
-      showToast({ message: t('UILanding_Text18') + '…', duration: 1500 })
-      // 部署可能位于站点子路径，用 BASE_URL 解析成绝对地址，
-      // 避免固定 '/' 打到站点根导致图标 404（manifest 用的也是同款相对路径）。
-      const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
-      const club = isChannelPackageHost()
-        ? await useUserInfoStore().ensureChannelDefaultClub()
-        : null
-      const appConfig = resolveSafariWebAppConfig(
-        club,
-        new URL('icon-192.png', appBaseUrl).toString(),
-      )
-      await installIosWebClip({
-        label: appConfig.label,
-        url: appBaseUrl,
-        iconUrl: appConfig.iconUrl,
-      })
-      // location.href 跳转后，iOS Safari 会接管显示"是否允许下载描述文件"对话框，
-      // 不需要再 toast；以下是兜底（极少数情况跳转未生效）
-      setTimeout(() => {
-        showToast({
-          message:
-            t('UILanding_Done') +
-            '，' +
-            t('UILanding_Text19') +
-            ' ' +
-            t('UIMine_btn_setting') +
-            ' → ' +
-            t('UILanding_Text20') +
-            ' → VPN ' +
-            t('UILanding_Text21') +
-            ' ' +
-            t('UILanding_Text22'),
-          duration: 5000,
-        })
-      }, 1500)
-    } catch (err) {
-      console.error('[web-clip] install failed:', err)
-      showFailToast(t('UILanding_Fail') + '，' + t('UILanding_Text23'))
-    }
-    return
-  }
-
-  // iOS Chrome / Firefox / Edge：完全无法触发 mobileconfig 流程，必须引导到 Safari
-  if (isIosThirdPartyBrowser()) {
-    showToast({
-      message:
-        'iOS ' +
-        t('UILanding_Text24') +
-        ' Safari ' +
-        t('UILanding_Again') +
-        '"' +
-        t('UILanding_Table') +
-        '"',
-      duration: 4000,
-    })
-    return
-  }
-
-  // iOS 内嵌 WebView（微信/抖音/TG 等）
-  if (isIos()) {
-    showToast({
-      message:
-        t('UILanding_Text25') +
-        '"' +
-        t('UILanding_Text26') +
-        '"，' +
-        t('adaptation10200') +
-        ' Safari ' +
-        t('UILanding_Text27'),
-      duration: 4000,
-    })
-    return
-  }
-
-  // 兜底：Android 上 PWA 资产未就绪 / 已 dismiss / 用户参与度未达标
-  showToast(
-    isIosSafari()
-      ? t('UILanding_Text28') + '，' + t('UILanding_Text29') + '"' + t('UILanding_Text30') + '"'
-      : t('UILanding_Text31') + '"' + t('UILanding_Text30') + '"',
-  )
+  showToast(t('UILanding_Text31') + '“' + t('UILanding_Text30') + '”')
 }
 </script>
 
@@ -382,14 +348,25 @@ async function onSecondaryAction(): Promise<void> {
             <img src="@/assets/icons/icon_layer.svg" alt="" />
             <span>{{ t('UILanding_Table') }}</span>
           </button>
-          <!-- <button
-            class="notification-panel__btn notification-panel__btn--primary"
-            type="button"
-            @click="onDownload"
-          >
-            <img src="@/assets/icons/icon_download.svg" alt="" />
-            <span>{{ t('UIGuildDownloadFightData_Tip17') }}APP</span>
-          </button> -->
+          <div class="notification-panel__download-action">
+            <button
+              class="notification-panel__btn notification-panel__btn--primary"
+              type="button"
+              :disabled="isDownloading"
+              :aria-busy="isDownloading"
+              @click="onDownload"
+            >
+              <img src="@/assets/icons/icon_download.svg" alt="" />
+              <span>{{ t('UIGuildDownloadFightData_Tip17') }}APP</span>
+            </button>
+            <button
+              class="notification-panel__install-tutorial"
+              type="button"
+              @click="openInstallGuide('profile')"
+            >
+              {{ t('UIInstallGuide_ViewTutorial') }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -523,6 +500,7 @@ async function onSecondaryAction(): Promise<void> {
         </div>
       </div>
     </div>
+    <AppInstallGuide v-model:show="showInstallGuide" :mode="installGuideMode" />
   </div>
 </template>
 
@@ -639,15 +617,19 @@ async function onSecondaryAction(): Promise<void> {
 }
 
 .notification-panel__actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
   gap: 0.2rem;
   justify-content: center;
 }
 
 .notification-panel__btn {
-  // flex: 1;
   height: 1.43rem;
-  width: 5rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0 0.12rem;
+  gap: 0.08rem;
   border: none;
   border-radius: 1.05rem;
   font-size: 0.34rem;
@@ -660,6 +642,7 @@ async function onSecondaryAction(): Promise<void> {
   img {
     width: 0.64rem;
     height: 0.64rem;
+    flex-shrink: 0;
   }
   &--secondary {
     background: rgba(0, 0, 0, 0.3);
@@ -667,16 +650,38 @@ async function onSecondaryAction(): Promise<void> {
   }
 
   &--primary {
-    background: linear-gradient(157deg, #05e7ae 0%, #027a5c 100%);
-
-    @include theme-light {
-      background: var(--c-brand);
-    }
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(0.05rem);
   }
 
   &:active {
     opacity: 0.9;
   }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+}
+
+.notification-panel__download-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.notification-panel__install-tutorial {
+  padding: 0.08rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.24rem;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.06rem;
+  cursor: pointer;
 }
 
 /* ---- 步骤2：轮播 + 富文本 ---- */

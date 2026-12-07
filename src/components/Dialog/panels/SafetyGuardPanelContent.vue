@@ -12,6 +12,8 @@ import iconSafetyGuard from '@/assets/icons/icon_safety_guard.png'
 import safetyGuardSprite from '@/assets/icons/safety_guard_sprite.png'
 import { formatDateTime } from '@/utils/time'
 import { t } from '@/i18n'
+import SafetyReportContent from './SafetyReportContent.vue'
+import { normalizeReportPlayers } from '@/utils/tribeReport'
 
 interface SafetyGuardBlacklistUser {
   id: number
@@ -36,7 +38,7 @@ interface SafetyGuardCachePayload {
 const SAFETY_GUARD_CACHE_VERSION = 1
 const DEFAULT_PAGE_LIMIT = 100
 
-type SafetyTabName = 'overview' | 'blacklist'
+type SafetyTabName = 'overview' | 'blacklist' | 'report'
 
 const CORE_SYSTEM_ITEMS = [
   t('UIDialog_Text3'),
@@ -70,18 +72,28 @@ const props = withDefaults(
   defineProps<{
     tribeId?: number
     height?: string
+    roomId?: number
+    selfRandomId?: number
+    reportPlayers?: unknown[]
+    playersError?: boolean
   }>(),
   {
     tribeId: 0,
     height: '',
+    roomId: 0,
+    selfRandomId: 0,
+    reportPlayers: () => [],
   },
 )
 
 const emit = defineEmits<{
   tabChange: [payload: { tab: SafetyTabName; tribeId: number }]
+  reportSubmitted: []
 }>()
 
 const activeTab = ref<SafetyTabName>('overview')
+const confirmingReport = ref(false)
+const reportPlayers = computed(() => normalizeReportPlayers(props.reportPlayers, Number(props.selfRandomId)))
 const loading = ref(false)
 const loadedTribeId = ref(0)
 const blockedTotal = ref(0)
@@ -334,8 +346,8 @@ function toSafeInt(value: unknown): number {
 </script>
 
 <template>
-  <section class="safety-guard-card" :style="cardStyle">
-    <div class="safety-guard-tabs">
+  <section class="safety-guard-card" :class="{ 'safety-guard-card--report': activeTab === 'report' }" :style="cardStyle">
+    <div v-if="!confirmingReport" class="safety-guard-tabs" :class="{ 'safety-guard-tabs--with-report': roomId }">
       <button
         class="safety-guard-tab"
         :class="{ 'safety-guard-tab--active': activeTab === 'overview' }"
@@ -352,7 +364,12 @@ function toSafeInt(value: unknown): number {
       >
         {{ t('UINewSafeTip10') }}
       </button>
+      <button v-if="roomId" class="safety-guard-tab" :class="{ 'safety-guard-tab--active': activeTab === 'report' }" type="button" @click="handleTabClick('report')">
+        {{ t('adaptation10231') }}
+      </button>
     </div>
+
+    <SafetyReportContent v-if="activeTab === 'report' && roomId" :room-id="roomId" :players="reportPlayers" :players-error="playersError" @step-change="confirmingReport = $event" @submitted="emit('reportSubmitted')" />
 
     <div v-if="activeTab === 'overview'" class="safety-overview">
       <div class="safety-overview__icon-wrap">
@@ -380,7 +397,7 @@ function toSafeInt(value: unknown): number {
       </div>
     </div>
 
-    <div v-else class="safety-blacklist">
+    <div v-else-if="activeTab === 'blacklist'" class="safety-blacklist">
       <div v-if="loading" class="safety-blacklist__status-wrap">
         <van-loading size="0.56rem" color="#55ffe2" />
         <p>{{ t('SuperView2') }}...</p>
@@ -423,6 +440,8 @@ function toSafeInt(value: unknown): number {
   border-radius: 0.96rem;
   color: #f9f9f9;
 }
+.safety-guard-card--report { display: flex; flex-direction: column; height: min(13.4rem, calc(100dvh - 2.6rem)); }
+.safety-guard-tabs--with-report { justify-content: space-between; gap: .2rem; border-bottom: 1px solid rgba(255,255,255,.16); padding-bottom: .35rem; flex-shrink: 0; }
 
 .safety-guard-tabs {
   display: flex;

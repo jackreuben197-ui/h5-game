@@ -17,8 +17,12 @@ const resolvedPanelProps = computed(() => (isRecord(props.panelProps) ? props.pa
 
 <template>
   <SafetyGuardPanelContent
-    :tribe-id="Number(resolvedPanelProps.tribeId) || 0"
-    :tribe-i-d="Number(resolvedPanelProps.tribeID) || 0"
+    :tribe-id="Number(resolvedPanelProps.tribeId || resolvedPanelProps.tribeID) || 0"
+    :room-id="Number(resolvedPanelProps.roomId) || 0"
+    :self-random-id="Number(resolvedPanelProps.selfRandomId) || 0"
+    :report-players="Array.isArray(resolvedPanelProps.reportPlayers) ? resolvedPanelProps.reportPlayers : []"
+    :players-error="resolvedPanelProps.playersError === true"
     @tab-change="props.emitPanelEvent('tabChange', $event)"
+    @report-submitted="props.closePanel('reportSubmitted')"
   />
 </template>

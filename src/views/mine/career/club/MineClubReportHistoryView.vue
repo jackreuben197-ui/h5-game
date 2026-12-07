@@ -31,7 +31,11 @@ function dateLabel(date: string) {
 async function load() {
   const version = generation
   try {
-    const page = await getClubReportHistory({ limit: 25, offset: offset.value })
+    const page = await getClubReportHistory({
+      club_id: Number(userInfoStore.currentClubId) || 0,
+      limit: 25,
+      offset: offset.value,
+    })
     if (version !== generation) return
     records.value = mergeReportRecords(records.value, page.items)
     offset.value += page.items.length

@@ -23,7 +23,11 @@ let submissionAttempts = 0
 const allRecords = Array.from({ length: 27 }, (_, i) => ({ id: 701 - i, room_id: 806618, room_name: i < 26 ? '深海桌' : '松林桌', target_user_id: 31+i, target_random_id: 102683+i, target_name: rows[i % 8], status: [1,3,4][i % 3], create_time: 1796558400-i, date: i < 26 ? '2026-12-06' : '2026-12-05' }))
 http.defaults.adapter = async config => {
   const body = typeof config.data === 'string' ? JSON.parse(config.data) : config.data
-  calls.push({ url: config.url, body })
+  const xClub = String(config.headers.get('X-Club') || '')
+  calls.push({ url: config.url, body, xClub })
+  if (config.url?.includes('/report/history') && (body.club_id !== 7 || xClub !== '7')) {
+    return { data: { code: 90006, message: 'club login required', data: null }, status: 200, statusText: 'OK', headers: {}, config }
+  }
   if (config.url?.includes('/report/submit') && ++submissionAttempts === 1 && location.search.includes('timeout')) throw new Error('timeout')
   let data: any = { data: [], total: 0 }
   if (config.url === '/misc/combine') data = { user_info_by_rid_resp: body.user_info_by_rid_req.user_random_id.map((random_num: number) => ({ random_num, user_id: random_num - 102652 })) }

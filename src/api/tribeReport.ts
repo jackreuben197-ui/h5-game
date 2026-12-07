@@ -23,12 +23,13 @@ export class ReportBusinessError extends Error {
   code: number
   constructor(code: number, message: string) { super(message); this.code = code }
 }
-async function postReportApi<T>(url: string, data: unknown): Promise<T> {
-  const options: HttpRequestOptionsExt = {
+async function postReportApi<T>(url: string, data: unknown, options: HttpRequestOptionsExt = {}): Promise<T> {
+  const requestOptions: HttpRequestOptionsExt = {
     suppressBusinessToast: true,
     suppressErrorToast: true,
+    ...options,
   }
-  const response = await http.post<ApiResponse<T>>(url, data, options)
+  const response = await http.post<ApiResponse<T>>(url, data, requestOptions)
   if (response.data.code !== 0) throw new ReportBusinessError(response.data.code, response.data.message)
   return response.data.data
 }
@@ -44,7 +45,7 @@ export async function resolveReportUserIds(randomIds: number[]): Promise<Map<num
     .filter((row) => Number.isSafeInteger(row.user_id) && row.user_id > 0)
     .map((row) => [row.random_num, row.user_id]))
 }
-export const getClubReportHistory = (data: { limit: number; offset: number }) =>
+export const getClubReportHistory = (data: { club_id: number; limit: number; offset: number }) =>
   postReportApi<{ items: ClubReportRecord[]; total: number; limit: number; offset: number }>(
-    '/org/club/report/history', data,
+    '/org/club/report/history', data, { xClub: data.club_id },
   )

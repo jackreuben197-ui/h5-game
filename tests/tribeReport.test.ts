@@ -60,5 +60,10 @@ test('HTTP 200 business failures use message; empty history is successful', asyn
   state.envelope = { code: 90006, message: 'not eligible', data: null }
   await assert.rejects(api.submitTribeReport({ room_id: 1, target_user_ids: [31], request_id: createReportRequestId() }), { code: 90006, message: 'not eligible' })
   state.envelope = { code: 0, data: { items: [], total: 0, limit: 25, offset: 0 } }
-  assert.deepEqual((await api.getClubReportHistory({ limit: 25, offset: 0 })).items, [])
+  state.calls = []
+  assert.deepEqual((await api.getClubReportHistory({ club_id: 7, limit: 25, offset: 0 })).items, [])
+  assert.deepEqual(state.calls[0].slice(0, 2), [
+    '/org/club/report/history', { club_id: 7, limit: 25, offset: 0 },
+  ])
+  assert.equal(state.calls[0][2].xClub, 7)
 })

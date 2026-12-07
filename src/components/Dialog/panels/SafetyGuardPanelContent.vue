@@ -13,7 +13,6 @@ import safetyGuardSprite from '@/assets/icons/safety_guard_sprite.png'
 import { formatDateTime } from '@/utils/time'
 import { t } from '@/i18n'
 import SafetyReportContent from './SafetyReportContent.vue'
-import { normalizeReportPlayers } from '@/utils/tribeReport'
 
 interface SafetyGuardBlacklistUser {
   id: number
@@ -74,15 +73,14 @@ const props = withDefaults(
     height?: string
     roomId?: number
     selfRandomId?: number
-    reportPlayers?: unknown[]
-    playersError?: boolean
+    canReport?: boolean
   }>(),
   {
     tribeId: 0,
     height: '',
     roomId: 0,
     selfRandomId: 0,
-    reportPlayers: () => [],
+    canReport: false,
   },
 )
 
@@ -93,7 +91,13 @@ const emit = defineEmits<{
 
 const activeTab = ref<SafetyTabName>('overview')
 const confirmingReport = ref(false)
-const reportPlayers = computed(() => normalizeReportPlayers(props.reportPlayers, Number(props.selfRandomId)))
+const showReportTab = computed(() => props.canReport && props.roomId > 0)
+watch(showReportTab, (allowed) => {
+  if (!allowed && activeTab.value === 'report') {
+    activeTab.value = 'overview'
+    confirmingReport.value = false
+  }
+})
 const loading = ref(false)
 const loadedTribeId = ref(0)
 const blockedTotal = ref(0)
@@ -230,6 +234,7 @@ async function fetchBlacklistByTribeId(
 }
 
 function handleTabClick(tabName: SafetyTabName): void {
+  if (tabName === 'report' && !showReportTab.value) return
   activeTab.value = tabName
   emit('tabChange', { tab: tabName, tribeId: resolvedTribeId.value })
 
@@ -347,7 +352,7 @@ function toSafeInt(value: unknown): number {
 
 <template>
   <section class="safety-guard-card" :class="{ 'safety-guard-card--report': activeTab === 'report' }" :style="cardStyle">
-    <div v-if="!confirmingReport" class="safety-guard-tabs" :class="{ 'safety-guard-tabs--with-report': roomId }">
+    <div v-if="!confirmingReport" class="safety-guard-tabs" :class="{ 'safety-guard-tabs--with-report': showReportTab }">
       <button
         class="safety-guard-tab"
         :class="{ 'safety-guard-tab--active': activeTab === 'overview' }"
@@ -364,12 +369,12 @@ function toSafeInt(value: unknown): number {
       >
         {{ t('UINewSafeTip10') }}
       </button>
-      <button v-if="roomId" class="safety-guard-tab" :class="{ 'safety-guard-tab--active': activeTab === 'report' }" type="button" @click="handleTabClick('report')">
+      <button v-if="showReportTab" class="safety-guard-tab" :class="{ 'safety-guard-tab--active': activeTab === 'report' }" type="button" @click="handleTabClick('report')">
         {{ t('adaptation10231') }}
       </button>
     </div>
 
-    <SafetyReportContent v-if="activeTab === 'report' && roomId" :room-id="roomId" :players="reportPlayers" :players-error="playersError" @step-change="confirmingReport = $event" @submitted="emit('reportSubmitted')" />
+    <SafetyReportContent v-if="activeTab === 'report' && showReportTab" :room-id="roomId" :self-random-id="selfRandomId" @step-change="confirmingReport = $event" @submitted="emit('reportSubmitted')" />
 
     <div v-if="activeTab === 'overview'" class="safety-overview">
       <div class="safety-overview__icon-wrap">

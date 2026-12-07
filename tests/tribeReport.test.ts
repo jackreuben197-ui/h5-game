@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { registerHooks } from 'node:module'
-import { createReportRequestId, groupReportRecords, mergeReportRecords, normalizeReportPlayers } from '../src/utils/tribeReport.ts'
+import { createReportRequestId, groupReportRecords, mergeReportRecords, normalizeReportCandidates } from '../src/utils/tribeReport.ts'
 
 const stubUrl = `data:text/javascript,${encodeURIComponent(`
 export const state = { calls: [], envelope: { code: 0, data: null } };
@@ -14,17 +14,19 @@ const api = await import('../src/api/tribeReport.ts')
 const { state } = await import(stubUrl)
 hooks.deregister()
 
-test('report candidates deduplicate both groups, exclude self, and never promote display IDs to internal IDs', () => {
-  assert.deepEqual(normalizeReportPlayers([
-    { randomId: 100, name: 'self', onTable: true },
-    { randomId: 101, name: 'left', onTable: false },
-    { randomId: 102, userId: 31, name: 'table', onTable: true },
-    { randomId: 102, name: 'duplicate', onTable: false },
-    { randomId: 0 }, null,
+test('only API candidates with internal IDs are selectable; server seating flags and departed opponents are preserved', () => {
+  assert.deepEqual(normalizeReportCandidates([
+    { random_id: 100, user_id: 19, name: 'self', is_seated: true },
+    { random_id: 101, user_id: 42, name: 'left', is_seated: false },
+    { random_id: 102, user_id: 31, name: 'table', is_seated: true },
+    { random_id: 102, user_id: 31, name: 'duplicate', is_seated: false },
+    { random_id: 103, name: 'missing internal id' },
+    { random_id: 0, user_id: 99 }, null,
   ], 100), [
-    { randomId: 101, userId: 0, name: 'left', onTable: false },
-    { randomId: 102, userId: 31, name: 'duplicate', onTable: true },
+    { randomId: 101, userId: 42, name: 'left', onTable: false },
+    { randomId: 102, userId: 31, name: 'table', onTable: true },
   ])
+  assert.deepEqual(normalizeReportCandidates([]), [])
 })
 test('pagination merges the same day across pages and updates duplicate records independently', () => {
   const records = mergeReportRecords([
@@ -44,17 +46,18 @@ test('new report IDs are UUIDs and each submission can retain its original paylo
   assert.equal(new Set(ids).size, ids.length)
   ids.forEach(id => assert.match(id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/))
 })
-test('identity resolution uses public profiles; submission retains its exact UUID, room, targets and optional remark', async () => {
+test('candidates use the current room without pagination; submission directly uses candidate internal IDs', async () => {
   state.calls = []
-  state.envelope = { code: 0, data: { user_info_by_rid_resp: [{ random_num: 102683, user_id: 31 }, { random_num: 108527, user_id: 0 }] } }
-  assert.deepEqual([...await api.resolveReportUserIds([102683, 108527])], [[102683, 31]])
-  assert.deepEqual(state.calls[0].slice(0, 2), ['/misc/combine', { api_list: [24], user_info_by_rid_req: { user_random_id: [102683, 108527] } }])
+  state.envelope = { code: 0, data: { items: [{ user_id: 31, random_id: 102683, name: '山海', is_seated: true }], total: 1 } }
+  const page = await api.getTribeReportCandidates({ room_id: 806618 })
+  assert.deepEqual(state.calls[0].slice(0, 2), ['/org/tribe/report/candidates', { room_id: 806618 }])
   state.envelope = { code: 0, data: { ids: [701] } }
-  const payload = { room_id: 806618, target_user_ids: [31], request_id: createReportRequestId(), remark: '' }
+  const payload = { room_id: 806618, target_user_ids: page.items.map(player => player.user_id), request_id: createReportRequestId(), remark: '' }
   await api.submitTribeReport(payload)
   await api.submitTribeReport(payload)
   assert.deepEqual(state.calls[1].slice(0, 2), ['/org/tribe/report/submit', payload])
   assert.deepEqual(state.calls[2].slice(0, 2), state.calls[1].slice(0, 2))
+  assert.equal(state.calls.some(([url]: [string]) => url === '/misc/combine'), false)
 })
 test('HTTP 200 business failures use message; empty history is successful', async () => {
   state.envelope = { code: 90006, message: 'not eligible', data: null }

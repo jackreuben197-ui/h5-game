@@ -5,22 +5,22 @@ export interface ReportPlayer {
   onTable: boolean
 }
 /** Never substitute a display ID for an internal user ID. */
-export function normalizeReportPlayers(raw: unknown, selfRandomId: number): ReportPlayer[] {
+export function normalizeReportCandidates(raw: unknown, selfRandomId = 0): ReportPlayer[] {
   if (!Array.isArray(raw)) return []
   const players = new Map<number, ReportPlayer>()
   for (const row of raw) {
     if (!row || typeof row !== 'object') continue
-    const randomId = Number(row.randomId)
+    const randomId = Number(row.random_id)
     if (!Number.isSafeInteger(randomId) || randomId <= 0 || randomId === selfRandomId) continue
-    const userId = Number(row.userId)
+    const userId = Number(row.user_id)
+    if (!Number.isSafeInteger(userId) || userId <= 0 || players.has(userId)) continue
     const next = {
       randomId,
-      userId: Number.isSafeInteger(userId) && userId > 0 ? userId : 0,
+      userId,
       name: String(row.name || ''),
-      onTable: row.onTable === true,
+      onTable: row.is_seated === true,
     }
-    const previous = players.get(randomId)
-    players.set(randomId, previous ? { ...next, userId: next.userId || previous.userId, onTable: next.onTable || previous.onTable } : next)
+    players.set(userId, next)
   }
   return [...players.values()]
 }

@@ -1,3 +1,4 @@
+import { shouldPauseSessionPreview } from '../session/previewSession.ts'
 import { mergeMttListPage, reconcileMttListResponse } from '@/utils/mttListMerge'
 import { mttDisplayPatch } from '@/utils/lobbyDisplayFields'
 import { defineStore } from 'pinia'
@@ -307,6 +308,7 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
 
     // 对外统一入口：恢复缓存 + 会话内静默拉取一次。
     async bootstrapMttList(): Promise<void> {
+      if (shouldPauseSessionPreview(useGameStore().sessionToken)) return
       if (isUnauthenticatedMode()) {
         this.clearMttList()
         return

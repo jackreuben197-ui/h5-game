@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { useGameStore } from '@/stores/game'
+import { shouldPauseSessionPreview } from '@/session/previewSession'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isPrivateDomainMode } from '@/utils/channelPackage'
 import {
@@ -173,6 +174,7 @@ export const useCasinoStore = defineStore('casino', {
     },
 
     async fetchPopularBannerGames(clubId?: number, isGlobalMode: boolean = true) {
+      const token = useGameStore().sessionToken
       try {
         const { effectiveClubId, effectiveGlobalMode } = await resolveCasinoContext(clubId, isGlobalMode)
         if (this.gameRecords.length === 0) {
@@ -191,6 +193,7 @@ export const useCasinoStore = defineStore('casino', {
           // ignore
         }
 
+        if (token !== useGameStore().sessionToken || shouldPauseSessionPreview(token)) return
         const allSources = [...this.gameRecords, ...apiGames]
 
         const targets = [
@@ -272,7 +275,10 @@ export const useCasinoStore = defineStore('casino', {
 
     fetchCategoryGames(cat: CategoryKey, clubId: number | undefined, isGlobalMode: boolean) {
       const key = categoryCacheKey(cat, clubId, isGlobalMode)
-      const pending = categoryRequests.get(key)
+      const token = useGameStore().sessionToken
+      if (shouldPauseSessionPreview(token)) return Promise.resolve(null)
+      const requestKey = JSON.stringify([token, key])
+      const pending = categoryRequests.get(requestKey)
       if (pending) return pending
       const payload = {
         game_api_type: CATEGORY_API_TYPES[cat],
@@ -294,10 +300,10 @@ export const useCasinoStore = defineStore('casino', {
         } catch {
           return null
         } finally {
-          categoryRequests.delete(key)
+          categoryRequests.delete(requestKey)
         }
       })()
-      categoryRequests.set(key, request)
+      categoryRequests.set(requestKey, request)
       return request
     },
 
@@ -310,8 +316,10 @@ export const useCasinoStore = defineStore('casino', {
     },
 
     preloadCasinoData(clubId?: number, isGlobalMode: boolean = true): Promise<void> {
+      const token = useGameStore().sessionToken
+      if (shouldPauseSessionPreview(token)) return Promise.resolve()
       if (this.hasFetchedInitialData && this.gameRecords.length > 0) return Promise.resolve()
-      const key = `${clubId ?? 0}|${isGlobalMode}`
+      const key = JSON.stringify([token, clubId ?? 0, isGlobalMode])
       const pending = preloadRequests.get(key)
       if (pending) return pending
       const request = (async () => {

@@ -962,9 +962,13 @@ async function bootstrapHomeContent(): Promise<void> {
   // 本地可能保留已被 pagehide/logout 释放的体验 token。牌桌与赛事无论是否已有
   // token，都必须等会话校验完成后再请求，不能让 contrast/rooms 携带旧 token 抢跑。
   const loadHomeLists = async (): Promise<void> => {
-    await Promise.allSettled([roomListStore.bootstrapRoomList(), mttListStore.bootstrapMttList()])
+    await Promise.allSettled([
+      roomListStore.bootstrapRoomList(),
+      mttListStore.bootstrapMttList(),
+    ])
   }
-  const listsReady = sessionReady.then(async () => {
+  const listsReady = sessionReady.then(async (ready) => {
+    if (!ready && isChannelPackage.value) return
     await loadHomeLists()
   })
   const websocketReady = sessionReady.then((ready) => {

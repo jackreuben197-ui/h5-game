@@ -10,6 +10,7 @@ import { pinia } from '@/stores/pinia'
 import router from '@/router'
 import { resolveGameToastMessage, showGameToast } from '@/components/Toast'
 import LoginSession from '@/session/loginSession'
+import { shouldPauseSessionPreview } from '@/session/previewSession'
 import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
 import { resolveTraceHash } from '@/utils/channelPackage'
@@ -97,6 +98,12 @@ function isGuestPreviewRequest(url: string): boolean {
   }
   // 比赛详情、公开排名、牌桌和奖励信息允许预览；myrank/user_wallet/buyin 等不在此白名单。
   return /^\/roomcenter\/mtt\/[^/]+\/(?:detail|ranks|hranks|rooms|real_prize)$/.test(url)
+}
+
+function isStalePreview(config: HttpRequestConfigExt | undefined): boolean {
+  return config?.sessionTokenSnapshot !== undefined &&
+    isGuestPreviewRequest(config.url || '') &&
+    config.sessionTokenSnapshot !== useGameStore(pinia).sessionToken
 }
 
 const TELEGRAM_LOGIN_LOADING_MESSAGE = '正在通过 Telegram 自动登录...'
@@ -227,6 +234,10 @@ http.interceptors.request.use(async (config) => {
   const isPreLoginRequest = PRE_LOGIN_PATHS.some((path) => normalizedUrl.includes(path))
   resolveContentType(config)
 
+  if (!isPreLoginRequest && isGuestPreviewRequest(normalizedUrl) && shouldPauseSessionPreview(token)) {
+    throw new axios.CanceledError('Preview paused during account change')
+  }
+
   // 体验账号也持有有效 token。除公开接口和显式允许的身份接口外，所有真实账号
   // 数据请求都在 H5 发出前拦截，避免依赖服务端业务错误来判断游客身份。
   if (
@@ -283,6 +294,9 @@ http.interceptors.response.use(
   (response) => {
     const businessCode = (response.data as { code?: number } | undefined)?.code
     const requestConfig = response.config as HttpRequestConfigExt
+    if (isStalePreview(requestConfig)) {
+      throw new axios.CanceledError('Preview belongs to a previous session')
+    }
     const suppressCodes = Array.isArray(requestConfig.suppressBusinessCodes)
       ? requestConfig.suppressBusinessCodes
       : []
@@ -302,6 +316,12 @@ http.interceptors.response.use(
     return response
   },
   (error: AxiosError<{ message?: string; code?: number }>) => {
+    if (axios.isCancel(error)) {
+      return Promise.reject(error)
+    }
+    if (isStalePreview(error.config as HttpRequestConfigExt | undefined)) {
+      return Promise.reject(new axios.CanceledError('Preview belongs to a previous session'))
+    }
     const localErrorCode = (error as AxiosError & { code?: string }).code
     if (localErrorCode === REAL_USER_REQUIRED_ERROR || localErrorCode === AUTH_REQUIRED_ERROR) {
       return Promise.reject(error)

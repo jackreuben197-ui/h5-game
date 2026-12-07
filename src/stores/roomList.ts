@@ -1,3 +1,4 @@
+import { shouldPauseSessionPreview } from '../session/previewSession.ts'
 import { roomCreatorPatch, roomDisplayPatch } from '@/utils/lobbyDisplayFields'
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
@@ -230,6 +231,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
     },
 
     bootstrapRoomList(): Promise<void> {
+      if (shouldPauseSessionPreview(useGameStore().sessionToken)) return Promise.resolve()
       cleanupLegacyLocalStorageOnce()
       if (isUnauthenticatedMode()) {
         this.records = []

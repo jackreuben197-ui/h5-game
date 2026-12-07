@@ -4,6 +4,7 @@ import {
   postUserLogoutApi,
 } from '@/api/user'
 import { isExperienceUserInfo } from '@/session/experienceIdentity'
+import { beginAccountAuthentication, isAccountAuthenticationActive } from './previewSession.ts'
 import LoginSession from '@/session/loginSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
 import StorageKey from '@/constants/storageKey'
@@ -22,7 +23,6 @@ import type { ExperienceLoginRequest, UserInfoData } from '@/api/models/user'
 
 let ensurePromise: Promise<boolean> | null = null
 let experienceLoginRevision = 0
-let realAuthenticationDepth = 0
 let logoutPromise: Promise<void> | null = null
 let logoutPromiseToken = ''
 let exitReleaseToken = ''
@@ -196,14 +196,8 @@ export function invalidateExperienceSessionInitialization(): void {
 
 /** 真实登录事务期间暂停领取体验账号；返回函数用于结束暂停。 */
 export function suspendExperienceSessionInitialization(): () => void {
-  realAuthenticationDepth += 1
   invalidateExperienceSessionInitialization()
-  let resumed = false
-  return () => {
-    if (resumed) return
-    resumed = true
-    realAuthenticationDepth = Math.max(0, realAuthenticationDepth - 1)
-  }
+  return beginAccountAuthentication()
 }
 
 /**
@@ -217,7 +211,7 @@ export function ensureExperienceSession(): Promise<boolean> {
     // 模板接口同样需要 token。即使身份已确认，也要经过统一入口补齐无缓存或上次失败的模板加载。
     return ensureMultiLanguageTemplateLoaded().then(() => true)
   }
-  if (realAuthenticationDepth > 0) {
+  if (isAccountAuthenticationActive()) {
     return Promise.resolve(false)
   }
   if (!ensurePromise) {

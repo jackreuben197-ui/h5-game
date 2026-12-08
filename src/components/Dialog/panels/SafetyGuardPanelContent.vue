@@ -446,13 +446,24 @@ function toSafeInt(value: unknown): number {
   color: #f9f9f9;
 }
 .safety-guard-card--report { display: flex; flex-direction: column; height: min(13.4rem, calc(100dvh - 2.6rem)); }
-.safety-guard-tabs--with-report { justify-content: space-between; gap: .2rem; border-bottom: 1px solid rgba(255,255,255,.16); padding-bottom: .35rem; flex-shrink: 0; }
 
 .safety-guard-tabs {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1.32rem;
+
+  &--with-report {
+    justify-content: space-between;
+    gap: 0.2rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    padding-bottom: 0.35rem;
+    flex-shrink: 0;
+
+    .safety-guard-tab {
+      font-size: 0.4rem;
+    }
+  }
 }
 
 .safety-guard-tab {
@@ -463,6 +474,8 @@ function toSafeInt(value: unknown): number {
   font-weight: 700;
   line-height: 1.3;
   padding: 0.08rem 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .safety-guard-tab--active {

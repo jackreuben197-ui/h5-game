@@ -8,6 +8,31 @@ const errors=[]
 page.on('pageerror',e=>errors.push(e.message))
 page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
 try{
+ for(const viewport of [{width:393,height:852},{width:375,height:812},{width:320,height:640}]){
+  await page.setViewportSize(viewport)
+  for(const mode of ['report','observer']){
+   await page.goto(base + '/tests/fixtures/tribe-report.html?count=0&mode='+mode)
+   await page.locator('.safety-guard-tab').first().waitFor()
+   for(const locale of ['cn','zh','en','pt']){
+    await page.evaluate(async locale=>{const {setLocale}=await import('/src/i18n/index.ts');setLocale(locale)},locale)
+    await page.evaluate(async()=>{await document.fonts.ready;await new Promise(resolve=>requestAnimationFrame(resolve))})
+    const tabs=await page.locator('.safety-guard-tabs').evaluate(row=>({width:row.clientWidth,scrollWidth:row.scrollWidth,items:[...row.children].map(button=>{
+     const range=document.createRange();range.selectNodeContents(button)
+     return{text:button.textContent.trim(),lines:range.getClientRects().length}
+    })}))
+    assert.equal(tabs.items.length,mode==='report'?3:2)
+    assert.ok(tabs.scrollWidth<=tabs.width+1,`${viewport.width}/${mode}/${locale}: tabs overflow`)
+    assert.ok(tabs.items.every(tab=>tab.lines===1),`${viewport.width}/${mode}/${locale}: tab title wraps`)
+    if(viewport.width===393&&mode==='report'&&locale==='cn'){
+     await page.locator('.safety-guard-tab').nth(2).click()
+     await page.locator('.report-empty-state').waitFor()
+     await page.screenshot({path:'/tmp/safety-tabs-iphone15pro.png'})
+    }
+   }
+  }
+ }
+ await page.evaluate(async()=>{const {setLocale}=await import('/src/i18n/index.ts');setLocale('cn')})
+ await page.setViewportSize({width:375,height:812})
  await page.goto(base + '/tests/fixtures/tribe-report.html?loading')
  await page.locator('.safety-overview').waitFor()
  await page.getByRole('button',{name:'举报',exact:true}).click()
@@ -88,6 +113,6 @@ try{
  assert.equal(await page.getByRole('button',{name:'举报',exact:true}).count(),0)
  assert.equal(await page.locator('.safety-guard-tab').count(),2)
  assert.equal(await page.evaluate(()=>window.tribeReportFixture.calls.filter(c=>c.url.includes('/report/candidates')).length),0)
- console.log(JSON.stringify({passed:['panel visible before players arrive','loading indicator and asynchronous player update','3 eligible opponents and taller 60px rows','multi-select confirm','blank-optional textarea','candidate internal IDs submitted directly','timeout identical payload retry','27 records with cross-page day merge','50 player scrolling and fixed action','eligible empty state','errors are distinct from empty candidates','observer report tab hidden'],errors},null,2))
+ console.log(JSON.stringify({passed:['single-line tabs in four languages at 393/375/320px with two or three tabs','panel visible before players arrive','loading indicator and asynchronous player update','3 eligible opponents and taller 60px rows','multi-select confirm','blank-optional textarea','candidate internal IDs submitted directly','timeout identical payload retry','27 records with cross-page day merge','50 player scrolling and fixed action','eligible empty state','errors are distinct from empty candidates','observer report tab hidden'],errors},null,2))
  if(errors.length) throw new Error('Unexpected browser errors')
 }finally{await browser.close()}

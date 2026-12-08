@@ -1087,11 +1087,13 @@
   html[data-main-layout='content'] .mine-shop-page .profile-card {
     position: relative;
     box-sizing: border-box;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
     width: 100%;
-    height: 177px;
+    height: auto;
     margin: 0;
-    padding: 20px 34px;
-    border-radius: 45px;
+    padding: 12px 4px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .profile-main {
@@ -1101,10 +1103,11 @@
   html[data-main-layout='content'] .mine-shop-page .avatar-wrap {
     width: 81px;
     height: 81px;
+    border-width: 1.5px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .profile-meta {
-    gap: 14px;
+    gap: 10px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .profile-meta .name {
@@ -1117,49 +1120,52 @@
 
   html[data-theme='light'][data-main-layout='content']
     .mine-shop-page
-    :is(.profile-meta .name, .id-row, .balance-row) {
-    color: #202020;
+    :is(.profile-meta .name, .id-row) {
+    color: #102f30;
   }
 
   html[data-main-layout='content'] .mine-shop-page .id-row {
-    gap: 4px;
-    font-size: 11px;
-  }
-
-  html[data-main-layout='content'] .mine-shop-page .id-row .id-tag {
-    padding: 2px 5px;
-    border-radius: 5px;
-    font-size: 9px;
-  }
-
-  html[data-main-layout='content'] .mine-shop-page .balance-row {
-    position: absolute;
-    right: 40px;
-    bottom: 16px;
-    margin: 0;
-    gap: 5px;
-  }
-
-  html[data-main-layout='content'] .mine-shop-page .balance-row span {
+    gap: 6px;
     font-size: 13px;
   }
 
+  html[data-main-layout='content'] .mine-shop-page .id-row .id-tag {
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 10px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .balance-row {
+    position: static;
+    align-self: auto;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    padding: 8px 18px 8px 20px;
+    border-width: 1.15px;
+    gap: 6px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .balance-row span {
+    font-size: 14px;
+  }
+
   html[data-main-layout='content'] .mine-shop-page .balance-row strong {
-    font-size: 19px;
+    font-size: 20px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .balance-row img {
-    width: 33px;
-    height: 33px;
+    width: 28px;
+    height: 28px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .shop-grid {
-    grid-template-columns: repeat(3, 143px);
+    grid-template-columns: repeat(3, 156px);
     justify-content: center;
-    width: min(100%, 463px);
-    margin: 36px auto 0;
-    column-gap: 17px;
-    row-gap: 16px;
+    width: min(100%, 512px);
+    margin: 28px auto 0;
+    column-gap: 22px;
+    row-gap: 28px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .grid-status {
@@ -1168,16 +1174,21 @@
   }
 
   html[data-main-layout='content'] .mine-shop-page .shop-card {
-    width: 143px;
+    width: 156px;
     height: 185px;
-    padding: 7px 12px 8px;
-    border-radius: 27px;
+    padding: 18px 12px 18px;
+    border-width: 1.15px;
+    border-radius: 24px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .shop-card.active {
+    border-width: 1.65px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .chest {
-    width: 78px;
+    width: 82px;
     height: 74px;
-    margin-top: 1px;
+    margin-top: 2px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .shop-card .title {
@@ -1187,14 +1198,15 @@
 
   html[data-main-layout='content'] .mine-shop-page .shop-card .desc {
     margin-top: 3px;
-    font-size: 17px;
+    font-size: 14px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .price-pill {
-    width: 103px;
-    height: 31px;
-    padding: 0 4px 0 10px;
-    border-radius: 52px;
+    width: 112px;
+    height: 32px;
+    padding: 0 5px 0 10px;
+    border-width: 1px;
+    border-radius: 999px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .price-pill span {
@@ -1202,51 +1214,71 @@
   }
 
   html[data-main-layout='content'] .mine-shop-page .price-pill img {
-    width: 25px;
-    height: 25px;
+    width: 24px;
+    height: 24px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .price-pill.long-text {
+    width: auto;
+    min-width: 112px;
+    padding: 0 12px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .price-pill.long-text span {
+    font-size: 13px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .wholesale-tag {
-    top: -1px;
-    right: -1px;
-    padding: 0 13px;
-    font-size: 14px;
-    line-height: 24px;
+    top: -4px;
+    right: -8px;
+    height: auto;
+    padding: 0 10px;
+    border-width: 1px;
+    font-size: 12px;
+    line-height: 22px;
+    gap: 4px;
     white-space: nowrap;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .wholesale-info-icon {
+    width: 13px;
+    height: 13px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .rate-bar {
     width: 100%;
-    min-height: 26px;
-    margin-top: 36px;
-    padding: 5px 12px;
-    border-radius: 27px;
+    min-height: 40px;
+    margin-top: 38px;
+    margin-bottom: 18px;
+    padding: 8px 18px;
+    border-width: 1px;
+    border-radius: 999px;
     font-size: 16px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .pay-channel-list {
-    margin-top: 36px;
-    gap: 35px;
+    margin-top: 24px;
+    gap: 22px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .pay-channel {
-    min-height: 53px;
+    min-height: 50px;
     padding: 0;
   }
 
   html[data-main-layout='content'] .mine-shop-page .pay-channel .left {
-    gap: 9px;
+    gap: 10px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .pay-icon {
-    width: 53px;
-    height: 53px;
+    width: 48px;
+    height: 48px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .pay-texts {
     flex-direction: row;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .line-1 {
@@ -1266,16 +1298,21 @@
   }
 
   html[data-main-layout='content'] .mine-shop-page .tag {
-    height: 18px;
-    padding: 0 6px;
-    border-radius: 40px;
+    height: 20px;
+    padding: 0 8px;
+    border-radius: 999px;
     font-size: 12px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .radio {
-    width: 19px;
-    height: 19px;
-    border-width: 1px;
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .radio.checked::after {
+    width: 11px;
+    height: 11px;
   }
 
   html[data-main-layout='content'] .mine-shop-page .pay-now {
@@ -1288,14 +1325,28 @@
     justify-content: center;
     width: 411px;
     max-width: 100%;
-    height: 65px;
-    min-height: 65px;
-    margin: 40px auto 0;
+    height: 60px;
+    min-height: 60px;
+    margin: 36px auto 0;
+    padding: 0 60px;
     transform: none;
-    border-radius: 48px;
+    border-width: 1px;
+    border-radius: 999px;
     font-size: 18px;
     line-height: 1.2;
     text-align: center;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .pay-now-arrow {
+    right: 12px;
+    width: 38px;
+    height: 38px;
+    border-width: 1.5px;
+  }
+
+  html[data-main-layout='content'] .mine-shop-page .pay-now-arrow svg {
+    width: 18px;
+    height: 18px;
   }
 
   html[data-main-layout='content'] .shop-pay-popup.van-popup--center {

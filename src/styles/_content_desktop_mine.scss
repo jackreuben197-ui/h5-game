@@ -1175,8 +1175,9 @@
 
   html[data-main-layout='content'] .mine-shop-page .shop-card {
     width: 156px;
-    height: 185px;
-    padding: 18px 12px 18px;
+    min-height: 185px;
+    height: auto;
+    padding: 14px 10px 26px;
     border-width: 1.15px;
     border-radius: 24px;
   }

@@ -760,7 +760,9 @@ onBeforeUnmount(() => {
           </span>
           <img class="chest" :src="item.image" :alt="item.title" />
           <p class="title">{{ item.title }}</p>
-          <p v-if="item.diamondsValue > 0" class="desc">{{ item.diamondsText }}</p>
+          <p v-if="item.diamondsValue > 0" v-fit-text="{ maxLines: 2, minScale: 0.65 }" class="desc">
+            {{ item.diamondsText }}
+          </p>
 
           <div class="price-pill" :class="{ 'long-text': isItemAuditing(item) }">
             <span v-fit-text="{ maxLines: 1, minScale: 0.6 }">
@@ -1106,14 +1108,15 @@ onBeforeUnmount(() => {
 
 .shop-card {
   position: relative;
-  height: 3.1919rem;
+  min-height: 3.1919rem;
+  height: auto;
   border: 0.0307rem solid rgba(255, 255, 255, 0.2);
   border-radius: 0.5116rem;
   background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(0.24rem);
   box-shadow: 0 0.0587rem 0.06rem rgba(0, 0, 0, 0.16);
   color: #f9f9f9;
-  padding: 0.36rem 0.2307rem 0.38rem;
+  padding: 0.24rem 0.16rem 0.44rem;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1189,13 +1192,15 @@ onBeforeUnmount(() => {
 }
 
 .desc {
-  margin: 0.0527rem 0 0;
+  width: 100%;
+  margin: 0.04rem 0 0;
   font-family: var(--font-family-SF);
-  font-size: 0.3294rem;
-  line-height: 1.15;
+  font-size: 0.295rem;
+  line-height: 1.16;
   color: rgba(255, 255, 255, 0.78);
   text-align: center;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
   white-space: normal;
 }
 
@@ -1208,10 +1213,13 @@ onBeforeUnmount(() => {
   width: 1.9443rem;
   height: 0.5833rem;
   border-radius: 999px;
-  border: 0.0227rem solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(0.32rem);
-  box-shadow: 0 0.06rem 0.18rem rgba(0, 0, 0, 0.22);
+  border: 0.0227rem solid rgba(255, 255, 255, 0.36);
+  background: linear-gradient(90deg, #4b5053 0%, #2f3437 100%);
+  backdrop-filter: none;
+  box-shadow:
+    inset 0 -0.0267rem 0.0533rem rgba(0, 0, 0, 0.35),
+    inset 0 0.0267rem 0.0533rem rgba(255, 255, 255, 0.3),
+    0 0.06rem 0.16rem rgba(0, 0, 0, 0.24);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -1261,6 +1269,7 @@ onBeforeUnmount(() => {
     rgb(7, 132, 106) 60%,
     rgb(4, 82, 69) 100%
   );
+  backdrop-filter: none;
   border: 0.0227rem solid rgba(255, 255, 255, 0.86);
   box-shadow:
     inset 0 -0.0267rem 0.0533rem rgba(37, 131, 109, 0.48),

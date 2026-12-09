@@ -367,7 +367,7 @@ async function onSecondaryAction(): Promise<void> {
               @click="onDownload"
             >
               <img src="@/assets/icons/icon_download.svg" alt="" />
-              <span>{{ t('UIGuildDownloadFightData_Tip17') }}APP</span>
+              <span>{{ t('UIGuildDownloadFightData_Tip17') }} APP</span>
             </button>
             <button
               class="notification-panel__install-tutorial"

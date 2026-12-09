@@ -104,3 +104,22 @@ watch(() => [gameStore.sessionToken, userInfoStore.currentClubId], refresh)
 .report-target { display: flex; gap: .16rem; align-items: baseline; flex-wrap: wrap; font-size: .35rem; > span { margin-right: .15rem; opacity: .9; } strong { font-size: .37rem; font-weight: 500; overflow-wrap: anywhere; } small { font-size: .32rem; opacity: .9; } }
 .report-history-empty { padding-top: 2rem; text-align: center; font-size: .38rem; opacity: .65; }
 </style>
+
+<style lang="scss">
+// Светлая тема своя: upstream-блоки theme-light выше выключены флагом (см. docs/merge/standing-rules.md),
+// поэтому без этого страница оставалась тёмной при входе из светлого «战绩». Цвета как у MineClubCareerView.
+:root[data-theme='light'] .club-report-page {
+  color: rgba(15, 8, 8, 0.85);
+  background-color: #f3f4f6;
+  background-image: var(--report-bg-light);
+
+  .report-day-card {
+    background: #ffffff;
+    border-color: transparent;
+  }
+
+  .report-history-record {
+    border-bottom-color: rgba(0, 0, 0, 0.1);
+  }
+}
+</style>

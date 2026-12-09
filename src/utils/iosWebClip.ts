@@ -114,6 +114,9 @@ function escapeXml(s: string): string {
 /**
  * 拼装 .mobileconfig 的 plist XML 字符串。
  * 内层 payload 是 Web Clip，外层是 Configuration profile。
+ * Web Clip 不允许从主屏幕单独删除，描述文件本身仍允许移除。
+ * 删除入口：设置 → 通用 → VPN 与设备管理 → 对应描述文件 → 移除描述文件；
+ * 移除描述文件时，其添加的主屏幕图标会一并删除。
  */
 function buildMobileConfigXml(opts: Required<WebClipOptions>, iconBase64: string): string {
   const innerUuid = uuidV4()
@@ -138,7 +141,7 @@ function buildMobileConfigXml(opts: Required<WebClipOptions>, iconBase64: string
       <key>IgnoreManifestScope</key>
       <true/>
       <key>IsRemovable</key>
-      <true/>
+      <false/>
       <key>Label</key>
       <string>${label}</string>
       <key>PayloadDescription</key>

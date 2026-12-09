@@ -996,6 +996,7 @@ export async function postOrgClubUserPageActiveApi(
   const response = await http.post<ApiResponse<OrgClubUserPageActiveResponseData>>(
     endpoint,
     payload,
+    { suppressBusinessToast: true, suppressErrorToast: true } as HttpRequestConfigExt,
   )
   return response.data
 }

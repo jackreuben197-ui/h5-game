@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLobbyFeed } from '@/composables/useLobbyFeed'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import {
   computed,
   nextTick,
@@ -87,6 +88,7 @@ const router = useRouter()
 useChannelCVersionRouting()
 const gameStore = useGameStore()
 const { visibleRooms, resolveRoomClub } = useLobbyFeed()
+useRoomListPageActive()
 const roomListStore = useRoomListStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = isChannelPackageHost()

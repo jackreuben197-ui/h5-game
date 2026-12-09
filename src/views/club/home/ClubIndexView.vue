@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isMttRecordVisible } from '@/utils/mttVisibility'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import {
   computed,
   nextTick,
@@ -161,6 +162,7 @@ const activeTab = ref<GameTypeTabName>(
 const clubHeaderTab = ref<ClubHeaderTabName>(
   mttListStore.getActiveListTab('club-home-section') === 'event' ? 'event' : 'poker',
 )
+useRoomListPageActive(() => clubHeaderTab.value !== 'event')
 const mttActiveTab = ref<MttTabName>('all')
 const sourceRecords = computed<RoomRecord[]>(() => roomListStore.records)
 const expandedMap = reactive<Record<string, boolean>>({})

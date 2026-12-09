@@ -237,15 +237,6 @@ function toSafeNumber(value: unknown): number {
   return Number.isFinite(num) ? num : 0
 }
 
-function formatCount(value: unknown): string {
-  const num = Number(value)
-  if (!Number.isFinite(num)) {
-    return '0'
-  }
-
-  return Math.floor(num).toLocaleString('en-US')
-}
-
 function getCurrentClubId(): number {
   return Number(displayClub.value?.club_id || 0)
 }
@@ -1216,11 +1207,11 @@ onMounted(async () => {
 
             <p class="metric-line">
               <img :src="imgChips" alt="" aria-hidden="true" />
-              <span>{{ formatCount(displayClub?.user_gold) }}</span>
+              <span>{{ formatUC(toSafeNumber(displayClub?.user_gold)) }}</span>
             </p>
             <p class="metric-line">
               <img :src="imgDiamond" alt="" aria-hidden="true" />
-              <span>{{ formatCount(displayClub?.user_credit) }}</span>
+              <span>{{ formatUC(toSafeNumber(displayClub?.user_credit)) }}</span>
             </p>
           </div>
         </div>

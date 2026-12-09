@@ -101,11 +101,7 @@ async function submit() {
         <div v-if="playersLoading" class="report-empty"><van-loading size=".56rem" color="#55ffe2" /></div>
         <p v-else-if="playersError" class="report-empty">{{ t('MSG_LoadFail') }}</p>
         <div v-else-if="!players.length" class="report-empty-state">
-          <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-            <rect x="5" y="6" width="22" height="30" rx="4" transform="rotate(-14 5 6)" fill="#7791B4" stroke="#B6C8E1" stroke-width="1" />
-            <rect x="17" y="11" width="23" height="31" rx="4" fill="#566F90" stroke="#C2D0E4" stroke-width="1" />
-            <path d="M28.5 19L32.5 25L28.5 31L24.5 25L28.5 19Z" fill="#B8DCE4" />
-          </svg>
+          <van-icon name="shield-o" size="0.62rem" />
           <strong>{{ t('UITribeReport_NoOpponents') }}</strong>
           <p>{{ t('UITribeReport_NoOpponentsHint') }}</p>
         </div>
@@ -184,5 +180,6 @@ textarea { box-sizing: border-box; width: 100%; min-height: 1.2rem; flex: 1; res
 .report-optional { margin: .65rem 0 .5rem; }
 .report-submit--full { width: 100%; flex-shrink: 0; }
 .report-empty { text-align: center; color: #d2d8e4; padding: 1rem 0; }
-.report-empty-state { min-height: 4.8rem; padding: .55rem .35rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; border-radius: .45rem; background: rgba(19,32,57,.48); text-align: center; strong { font-size: .43rem; } p { margin: 0; color: #d2d8e4; font-size: .32rem; } }
+// 空状态与「封禁名单」一致：盾牌图标 + 文案，无底框，在列表区域内居中。
+.report-empty-state { min-height: 100%; padding: 0 .35rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .24rem; color: rgba(249,249,249,.8); text-align: center; strong { font-size: .34rem; font-weight: 400; } p { margin: 0; color: rgba(249,249,249,.6); font-size: .29rem; } }
 </style>

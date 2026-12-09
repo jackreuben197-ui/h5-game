@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -100,6 +100,12 @@ function goToMineShop(): void {
   if (!requireRealUser(goToMineShop)) return
   void router.push('/mine/shop')
 }
+
+onMounted(() => {
+  if (!hideDiamondElements) {
+    void import('@/views/mine/shop/MineShopView.vue')
+  }
+})
 
 const displayUser = computed(() => {
   if (!gameStore.isRealUser) {

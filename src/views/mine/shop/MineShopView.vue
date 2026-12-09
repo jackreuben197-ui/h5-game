@@ -1,39 +1,4 @@
-<script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { showFailToast, showSuccessToast } from 'vant'
-import { postOrderUserUsdtOrderListApi, postOrderUserUsdtRechargeApi } from '@/api/order'
-import { postPropGoldPriceListApi } from '@/api/prop'
-import { postUSDTApplyApi, postUSDTApplyListApi } from '@/api/user'
-import { Code, subscribeH5WsCode } from '@/bridge/ws/messageCenter'
-import { decodeUserTraderOrderNotify } from '@/bridge/ws/traderOrderNotify'
-import { decodeUserUsdtOrderNotify } from '@/bridge/ws/usdtOrderNotify'
-import mainBgUrl from '@/assets/images/img_shop_bg.png'
-import imgCoin from '@/assets/icons/shop_usdt.png'
-import diamondCoin from '@/assets/icons/icon_diamond.png'
-import imgDiamonds from '@/assets/images/shop_diamonds.png'
-import iconUsdt from '@/assets/icons/wallet/ic_usdt.svg'
-import iconBtc from '@/assets/icons/wallet/ic_btc.svg'
-import iconEth from '@/assets/icons/wallet/ic_eth.svg'
-import iconCard from '@/assets/icons/wallet/ic_card.svg'
-import defaultAvatar from '@/assets/images/default_avatar.png'
-import icInfo from '@/assets/icons/ic_info.svg'
-
-import { useUserInfoStore } from '@/stores/userInfo'
-import { useGameStore } from '@/stores/game'
-import { useAppConfigStore } from '@/stores/appConfig'
-import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
-import { t, tJoin } from '@/i18n'
-
-const title = computed(() => t('UIHappyShop_ActivityShop'))
-
-// 主容器背景图：全页面共用一张底图。
-const backgroundStyle = computed(() => ({
-  backgroundImage: `url(${mainBgUrl})`,
-}))
-const gameStore = useGameStore()
-const userInfoStore = useUserInfoStore()
-const appConfigStore = useAppConfigStore()
-
+<script lang="ts">
 interface ShopItem {
   id: number
   productId: string
@@ -56,16 +21,76 @@ interface PayTypeOption {
   discount: number
 }
 
-const loading = ref(false)
+interface ShopCacheSnapshot {
+  key: string
+  items: ShopItem[]
+  payTypes: PayTypeOption[]
+  hasPendingApply: boolean
+}
+
+let cachedShopSnapshot: ShopCacheSnapshot | null = null
+
+function readShopSnapshot(key: string): ShopCacheSnapshot | null {
+  return cachedShopSnapshot && cachedShopSnapshot.key === key ? cachedShopSnapshot : null
+}
+
+function writeShopSnapshot(snapshot: ShopCacheSnapshot): void {
+  cachedShopSnapshot = snapshot
+}
+</script>
+
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { showFailToast, showSuccessToast } from 'vant'
+import { postOrderUserUsdtOrderListApi, postOrderUserUsdtRechargeApi } from '@/api/order'
+import { postPropGoldPriceListApi } from '@/api/prop'
+import { postUSDTApplyApi, postUSDTApplyListApi } from '@/api/user'
+import { Code, subscribeH5WsCode } from '@/bridge/ws/messageCenter'
+import { decodeUserTraderOrderNotify } from '@/bridge/ws/traderOrderNotify'
+import { decodeUserUsdtOrderNotify } from '@/bridge/ws/usdtOrderNotify'
+import mainBgUrl from '@/assets/images/main_bg.webp'
+import mainBgLightUrl from '@/assets/images/main_bg_light.webp'
+import imgCoin from '@/assets/icons/shop_usdt.png'
+import diamondCoin from '@/assets/icons/icon_diamond.png'
+import imgDiamonds from '@/assets/images/shop_diamonds.png'
+import iconUsdt from '@/assets/icons/wallet/ic_usdt.svg'
+import iconBtc from '@/assets/icons/wallet/ic_btc.svg'
+import iconEth from '@/assets/icons/wallet/ic_eth.svg'
+import iconCard from '@/assets/icons/wallet/ic_card.svg'
+import defaultAvatar from '@/assets/images/default_avatar.png'
+import icInfo from '@/assets/icons/ic_info.svg'
+
+import { useUserInfoStore } from '@/stores/userInfo'
+import { useGameStore } from '@/stores/game'
+import { useAppConfigStore } from '@/stores/appConfig'
+import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
+import { getLocale, t, tJoin } from '@/i18n'
+import { theme } from '@/utils/theme'
+
+const title = computed(() => t('UIHappyShop_ActivityShop'))
+
+// 主容器背景图：复用主框架已缓存的暗/亮底图并设纯色兜底，避免进入页面首帧闪白或闪黑。
+const backgroundStyle = computed(() => ({
+  backgroundImage: `url(${theme.value === 'light' ? mainBgLightUrl : mainBgUrl})`,
+  backgroundColor: theme.value === 'light' ? '#eef5f3' : '#181a1b',
+}))
+const gameStore = useGameStore()
+const userInfoStore = useUserInfoStore()
+const appConfigStore = useAppConfigStore()
+const cacheKey = computed(() => `${gameStore.sessionToken}:${getLocale()}`)
+
+const initialSnapshot = readShopSnapshot(cacheKey.value)
+
+const loading = ref(!initialSnapshot)
 const applyStatusLoading = ref(false)
 const applySubmitting = ref(false)
 const showApplyPopup = ref(false)
 const showPaymentPopup = ref(false)
-const hasPendingApply = ref(false)
-const items = ref<ShopItem[]>([])
-const payTypes = ref<PayTypeOption[]>([])
-const selectedItemId = ref<number>(0)
-const selectedPayTypeId = ref<number>(0)
+const hasPendingApply = ref(initialSnapshot?.hasPendingApply ?? false)
+const items = ref<ShopItem[]>(initialSnapshot ? [...initialSnapshot.items] : [])
+const payTypes = ref<PayTypeOption[]>(initialSnapshot ? [...initialSnapshot.payTypes] : [])
+const selectedItemId = ref<number>(initialSnapshot?.items[0]?.id ?? 0)
+const selectedPayTypeId = ref<number>(initialSnapshot?.payTypes[0]?.id ?? 0)
 const creatingOrder = ref(false)
 const checkingStatus = ref(false)
 const orderNo = ref('')
@@ -344,7 +369,9 @@ interface RefreshOptions {
 }
 
 async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
-  loading.value = true
+  if (!items.value.length && !options.silent) {
+    loading.value = true
+  }
   try {
     const response = await postPropGoldPriceListApi(
       {
@@ -402,13 +429,26 @@ async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
       return aTrader - bTrader
     })
 
-    selectedItemId.value = items.value[0]?.id ?? 0
-    selectedPayTypeId.value = payTypes.value[0]?.id ?? 0
+    if (!items.value.some((item) => item.id === selectedItemId.value)) {
+      selectedItemId.value = items.value[0]?.id ?? 0
+    }
+    if (!payTypes.value.some((payType) => payType.id === selectedPayTypeId.value)) {
+      selectedPayTypeId.value = payTypes.value[0]?.id ?? 0
+    }
+
+    writeShopSnapshot({
+      key: cacheKey.value,
+      items: [...items.value],
+      payTypes: [...payTypes.value],
+      hasPendingApply: hasPendingApply.value,
+    })
   } catch (error) {
-    items.value = []
-    payTypes.value = []
-    selectedItemId.value = 0
-    selectedPayTypeId.value = 0
+    if (!items.value.length) {
+      items.value = []
+      payTypes.value = []
+      selectedItemId.value = 0
+      selectedPayTypeId.value = 0
+    }
     if (!options.silent) {
       const message = error instanceof Error ? error.message : t('UIClub_LoadFail13')
       showFailToast(message)
@@ -432,6 +472,10 @@ async function fetchApplyStatus(options: RefreshOptions = {}): Promise<void> {
     }
     const list = response.data?.list ?? []
     hasPendingApply.value = Array.isArray(list) && list.length > 0
+    const currentSnapshot = readShopSnapshot(cacheKey.value)
+    if (currentSnapshot) {
+      writeShopSnapshot({ ...currentSnapshot, hasPendingApply: hasPendingApply.value })
+    }
   } catch (error) {
     hasPendingApply.value = false
     if (!options.silent) {
@@ -704,8 +748,9 @@ function onPayNow(): void {
 onMounted(() => {
   initTraderOrderWsListener()
   initUsdtOrderWsListener()
-  void fetchShopList()
-  void fetchApplyStatus()
+  const silent = Boolean(initialSnapshot)
+  void fetchShopList({ silent })
+  void fetchApplyStatus({ silent })
 })
 
 onBeforeUnmount(() => {
@@ -744,7 +789,14 @@ onBeforeUnmount(() => {
       </section>
 
       <section class="shop-grid">
-        <p v-if="loading" class="grid-status">{{ t('SuperView2') }}...</p>
+        <template v-if="loading && !items.length">
+          <div
+            v-for="slot in 6"
+            :key="`skeleton-${slot}`"
+            class="shop-card shop-card--skeleton"
+            aria-hidden="true"
+          ></div>
+        </template>
         <p v-else-if="!items.length" class="grid-status">{{ t('UIClub_No11') }}</p>
         <button
           v-for="item in items"
@@ -782,6 +834,11 @@ onBeforeUnmount(() => {
       <section class="rate-bar">{{ exchangeText }}</section>
 
       <section class="pay-channel-list">
+        <div
+          v-if="loading && !payTypes.length"
+          class="pay-channel pay-channel--skeleton"
+          aria-hidden="true"
+        ></div>
         <button
           v-for="(channel, index) in payTypes"
           :key="channel.id"
@@ -824,7 +881,11 @@ onBeforeUnmount(() => {
         class="pay-now"
         :class="{ pending: selectedNeedTrader && !isTrader && hasPendingApply }"
         :disabled="
-          !selectedItem || applyStatusLoading || applySubmitting || creatingOrder || checkingStatus
+          !selectedItem ||
+          (selectedNeedTrader && applyStatusLoading) ||
+          applySubmitting ||
+          creatingOrder ||
+          checkingStatus
         "
         @click="onPayNow"
       >
@@ -949,6 +1010,7 @@ onBeforeUnmount(() => {
   height: 100dvh;
   padding: 0 0 calc(env(safe-area-inset-bottom) + 0.24rem);
   color: #f9f9f9;
+  background-color: #181a1b;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -1063,7 +1125,6 @@ onBeforeUnmount(() => {
   box-shadow:
     inset 0 0.04rem 0.22rem rgba(255, 255, 255, 0.1),
     0 0.0267rem 0.1067rem rgba(14, 79, 71, 0.14);
-  backdrop-filter: blur(0.24rem);
   font-family: var(--font-family-SF);
 
   span {
@@ -1113,7 +1174,6 @@ onBeforeUnmount(() => {
   border: 0.0307rem solid rgba(255, 255, 255, 0.2);
   border-radius: 0.5116rem;
   background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(0.24rem);
   box-shadow: 0 0.0587rem 0.06rem rgba(0, 0, 0, 0.16);
   color: #f9f9f9;
   padding: 0.24rem 0.16rem 0.44rem;
@@ -1122,11 +1182,12 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: flex-start;
   overflow: visible;
-  transition:
-    transform 0.16s ease,
-    border-color 0.16s ease,
-    background 0.16s ease,
-    box-shadow 0.16s ease;
+  transition: transform 0.16s ease;
+}
+
+.shop-card--skeleton {
+  pointer-events: none;
+  opacity: 0.55;
 }
 
 .shop-card.active {
@@ -1295,7 +1356,6 @@ onBeforeUnmount(() => {
   font-weight: 500;
   color: #f9f9f9;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.14) 0%, rgba(5, 194, 151, 0.12) 100%);
-  backdrop-filter: blur(0.24rem);
   border: 0.024rem solid rgba(255, 255, 255, 0.22);
   box-shadow:
     inset 0 0.08rem 0.45rem rgba(255, 255, 255, 0.12),
@@ -1319,6 +1379,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   padding: 0;
+}
+
+.pay-channel--skeleton {
+  pointer-events: none;
 }
 
 .pay-channel .left {
@@ -1757,6 +1821,7 @@ onBeforeUnmount(() => {
 
 :root[data-theme='light'] .mine-shop-page {
   color: #102f30;
+  background-color: #eef5f3;
   background-image: url('@/assets/images/main_bg_light.webp') !important;
 
   .back-trigger,

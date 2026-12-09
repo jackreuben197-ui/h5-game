@@ -1,0 +1,86 @@
+/* 在业务脚本下载、配置请求和首个路由渲染期间共用同一个启动页。 */
+.h5-startup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  color: #fff;
+  background: #0f0f0f url('../assets/images/main_bg.webp') center / cover no-repeat;
+  font-family: 'HONOR Sans CN', 'PingFang SC', sans-serif;
+  text-align: center;
+}
+
+html[data-theme='light'] .h5-startup-screen {
+  color: #222;
+  background: radial-gradient(ellipse at 0 0, #d1e7fc 0, transparent 65%), #f3f4f6;
+}
+
+.h5-startup-screen[hidden],
+.h5-startup-screen [hidden] {
+  display: none;
+}
+
+.h5-startup-screen__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 320px);
+}
+
+.h5-startup-screen__logo {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  object-fit: contain;
+}
+
+.h5-startup-screen__name {
+  max-width: 100%;
+  margin: 12px 0 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.h5-startup-screen__spinner {
+  width: 26px;
+  height: 26px;
+  margin-top: 26px;
+  border: 2px solid transparent;
+  border-right-color: #56b9bb;
+  border-bottom-color: #56b9bb;
+  border-radius: 50%;
+  animation: h5-startup-spin 0.8s linear infinite;
+}
+
+.h5-startup-screen__label {
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  opacity: 0.65;
+}
+
+.h5-startup-screen__retry {
+  margin-top: 20px;
+  padding: 8px 24px;
+  border: 1px solid currentColor;
+  border-radius: 20px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+@keyframes h5-startup-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .h5-startup-screen__spinner { animation-duration: 2s; }
+}

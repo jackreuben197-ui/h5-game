@@ -7,7 +7,7 @@
     --main-content-max: 1360px;
     --main-page-gutter: clamp(28px, 2.7778vw, 40px);
     --main-page-top: clamp(23px, 2.2222vw, 32px);
-    --main-bottom-tab-offset: max(23px, calc((var(--app-full-height, 100dvh) - 1024px) / 2 + 23px));
+    --main-bottom-tab-offset: max(calc(23px + env(safe-area-inset-bottom, 0px)), calc((var(--app-full-height, 100dvh) - 1024px) / 2 + 23px));
     --app-max-width: 1360px;
     --app-side-padding: 0px;
     --app-top-padding: 0px;
@@ -32,7 +32,9 @@
     height: var(--main-stage-height);
     min-height: 0;
     margin: auto;
-    padding-top: var(--main-page-top);
+    padding-top: max(var(--main-page-top), var(--app-content-safe-area-top, env(safe-area-inset-top, 0px)));
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
     padding-bottom: 122px;
     scrollbar-width: none;
   }

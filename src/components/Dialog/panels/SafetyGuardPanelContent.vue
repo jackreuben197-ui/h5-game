@@ -12,6 +12,7 @@ import iconSafetyGuard from '@/assets/icons/icon_safety_guard.png'
 import safetyGuardSprite from '@/assets/icons/safety_guard_sprite.png'
 import { formatDateTime } from '@/utils/time'
 import { t, tJoin } from '@/i18n'
+import SafetyReportContent from './SafetyReportContent.vue'
 
 interface SafetyGuardBlacklistUser {
   id: number
@@ -36,7 +37,7 @@ interface SafetyGuardCachePayload {
 const SAFETY_GUARD_CACHE_VERSION = 1
 const DEFAULT_PAGE_LIMIT = 100
 
-type SafetyTabName = 'overview' | 'blacklist'
+type SafetyTabName = 'overview' | 'blacklist' | 'report'
 
 const CORE_SYSTEM_KEYS = [
   'UIDialog_Text3',
@@ -71,18 +72,33 @@ const props = withDefaults(
   defineProps<{
     tribeId?: number
     height?: string
+    roomId?: number
+    selfRandomId?: number
+    canReport?: boolean
   }>(),
   {
     tribeId: 0,
     height: '',
+    roomId: 0,
+    selfRandomId: 0,
+    canReport: false,
   },
 )
 
 const emit = defineEmits<{
   tabChange: [payload: { tab: SafetyTabName; tribeId: number }]
+  reportSubmitted: []
 }>()
 
 const activeTab = ref<SafetyTabName>('overview')
+const confirmingReport = ref(false)
+const showReportTab = computed(() => props.canReport && props.roomId > 0)
+watch(showReportTab, (allowed) => {
+  if (!allowed && activeTab.value === 'report') {
+    activeTab.value = 'overview'
+    confirmingReport.value = false
+  }
+})
 const loading = ref(false)
 const loadedTribeId = ref(0)
 const blockedTotal = ref(0)
@@ -219,6 +235,7 @@ async function fetchBlacklistByTribeId(
 }
 
 function handleTabClick(tabName: SafetyTabName): void {
+  if (tabName === 'report' && !showReportTab.value) return
   activeTab.value = tabName
   emit('tabChange', { tab: tabName, tribeId: resolvedTribeId.value })
 
@@ -335,8 +352,8 @@ function toSafeInt(value: unknown): number {
 </script>
 
 <template>
-  <section class="safety-guard-card" :style="cardStyle">
-    <div class="safety-guard-tabs">
+  <section class="safety-guard-card" :class="{ 'safety-guard-card--report': activeTab === 'report' }" :style="cardStyle">
+    <div v-if="!confirmingReport" class="safety-guard-tabs" :class="{ 'safety-guard-tabs--with-report': showReportTab }">
       <button
         class="safety-guard-tab"
         :class="{ 'safety-guard-tab--active': activeTab === 'overview' }"
@@ -353,7 +370,12 @@ function toSafeInt(value: unknown): number {
       >
         {{ t('UINewSafeTip10') }}
       </button>
+      <button v-if="showReportTab" class="safety-guard-tab" :class="{ 'safety-guard-tab--active': activeTab === 'report' }" type="button" @click="handleTabClick('report')">
+        {{ t('adaptation10231') }}
+      </button>
     </div>
+
+    <SafetyReportContent v-if="activeTab === 'report' && showReportTab" :room-id="roomId" :self-random-id="selfRandomId" @step-change="confirmingReport = $event" @submitted="emit('reportSubmitted')" />
 
     <div v-if="activeTab === 'overview'" class="safety-overview">
       <div class="safety-overview__icon-wrap">
@@ -383,7 +405,7 @@ function toSafeInt(value: unknown): number {
       </div>
     </div>
 
-    <div v-else class="safety-blacklist">
+    <div v-else-if="activeTab === 'blacklist'" class="safety-blacklist">
       <div v-if="loading" class="safety-blacklist__status-wrap">
         <van-loading size="0.56rem" color="#55ffe2" />
         <p>{{ t('SuperView2') }}...</p>
@@ -426,12 +448,25 @@ function toSafeInt(value: unknown): number {
   border-radius: 0.96rem;
   color: #f9f9f9;
 }
+.safety-guard-card--report { display: flex; flex-direction: column; height: min(13.4rem, calc(100dvh - 2.6rem)); }
 
 .safety-guard-tabs {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 1.32rem;
+
+  &--with-report {
+    justify-content: space-between;
+    gap: 0.2rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    padding-bottom: 0.35rem;
+    flex-shrink: 0;
+
+    .safety-guard-tab {
+      font-size: 0.4rem;
+    }
+  }
 }
 
 .safety-guard-tab {
@@ -442,6 +477,8 @@ function toSafeInt(value: unknown): number {
   font-weight: 700;
   line-height: 1.3;
   padding: 0.08rem 0;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .safety-guard-tab--active {

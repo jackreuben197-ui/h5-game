@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast, showToast } from 'vant'
-import { t, textI18n } from '@/i18n'
+import { t } from '@/i18n'
 import {
   canPromptInstall,
   isStandaloneDisplay,
   showAddToHomeScreenPrompt,
 } from '@/utils/environment'
-import { isIos } from '@/utils/iosWebClip'
-import addHomeGuide from '@/assets/images/add_home_guide.jpg'
-import addHomeGuideEn from '@/assets/images/add_home_guide_en.jpg'
-import { sanitizeRichHtml } from '@/utils/safeHtml'
 import {
-  isExternalLinkIframeModeEnabled,
-  openExternalLinkFrame,
-} from '@/utils/externalLinkFrame'
+  installIosWebClip,
+  isIos,
+  isIosNativeSafari,
+} from '@/utils/iosWebClip'
+import AppInstallGuide from '@/components/AppInstallGuide.vue'
+import { sanitizeRichHtml } from '@/utils/safeHtml'
+import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost, isPrivateDomainMode } from '@/utils/channelPackage'
+import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
+import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
+import type {
+  MiscH5DisplayDownloadApp as DownloadAppData,
+  MiscH5DisplayFindUs as FindUsData,
+  MiscH5DisplayPopupNotice,
+} from '@/api/models/misc'
 
 const props = defineProps<{
   panelProps?: Record<string, unknown>
@@ -24,33 +32,10 @@ const props = defineProps<{
 }>()
 
 // ==================== 类型定义（对齐 /api/misc/h5/display 返回结构） ====================
-interface DownloadAppData {
-  id?: number
-  name?: string
-  icon_url?: string
-  title?: string
-  download_url?: string
-  status?: number
-  publish_time?: string
-}
-
-interface PopupNoticeItem {
-  id?: number
+interface PopupNoticeItem extends MiscH5DisplayPopupNotice {
   title: string
   headerTitle?: string
   content: string
-  weight?: number
-  status?: number
-  publish_time?: string
-}
-
-interface FindUsData {
-  id?: number
-  title?: string
-  content?: string
-  link_list?: string[]
-  status?: number
-  publish_time?: string
 }
 
 interface NotificationPanelData {
@@ -71,8 +56,9 @@ function isPopupNoticeItem(raw: unknown): raw is PopupNoticeItem {
 
 // ==================== 解析外部传入的数据 ====================
 const resolvedData = computed<NotificationPanelData>(() => {
-  const raw = props.panelProps
-  if (!isRecord(raw)) return {}
+  const incoming = props.panelProps
+  if (!isRecord(incoming)) return {}
+  const raw = filterH5DisplayByScope(incoming, isClub.value)
   return {
     download_app: isRecord(raw.download_app) ? (raw.download_app as DownloadAppData) : undefined,
     popup_notices: Array.isArray(raw.popup_notices)
@@ -107,11 +93,10 @@ const isClub = computed<boolean>(() => {
   if (typeof props.panelProps?.isClub === 'boolean') {
     return props.panelProps.isClub
   }
-  return isChannelPackageHost() || isPrivateDomainMode()
+  return isChannelPackageHost() || (typeof isPrivateDomainMode === 'function' && isPrivateDomainMode())
 })
 
 // 按需显示：只把有数据的步骤纳入递进序列（1=下载APP 2=弹窗公告 3=备用地址）
-// 俱乐部版本只保留第1步，不展示后两步
 const hasDownloadApp = computed(() => Object.keys(downloadAppData.value).length > 0)
 const hasPopupNotices = computed(() => popupNoticeList.value.length > 0)
 const hasFindUs = computed(() => {
@@ -122,26 +107,14 @@ const hasFindUs = computed(() => {
 const availableSteps = computed<number[]>(() => {
   const steps: number[] = []
   if (hasDownloadApp.value) steps.push(1)
-  if (!isClub.value && hasPopupNotices.value) steps.push(2)
-  if (!isClub.value && hasFindUs.value) steps.push(3)
+  if (hasPopupNotices.value) steps.push(2)
+  if (hasFindUs.value) steps.push(3)
   return steps
 })
 
 const stepIndex = ref(0)
 const currentStep = computed(() => availableSteps.value[stepIndex.value] ?? 0)
 const popupNoticeIndex = ref(0)
-
-// iOS 无法自动安装（第三方浏览器 / 内嵌 WebView）时的手动“添加到主屏幕”引导。
-const showAddHomeGuide = ref(false)
-
-const currentGuideImage = computed(() => {
-  const loc = textI18n.locale.value
-  return loc === 'cn' || loc === 'zh' ? addHomeGuide : addHomeGuideEn
-})
-
-function closeAddHomeGuide(): void {
-  showAddHomeGuide.value = false
-}
 
 // 兜底：三类数据全为空时直接关闭（正常情况下调用方不会打开面板）
 onMounted(() => {
@@ -273,6 +246,61 @@ async function copyAllUrls(): Promise<void> {
 }
 
 // ==================== 步骤1/3 操作 ====================
+const installGuideMode = ref<'shortcut' | 'profile'>('shortcut')
+const showInstallGuide = ref(false)
+const isDownloading = ref(false)
+
+function openInstallGuide(mode: 'shortcut' | 'profile'): void {
+  installGuideMode.value = mode
+  showInstallGuide.value = true
+}
+
+async function onDownload(): Promise<void> {
+  if (isDownloading.value) return
+  props.emitPanelEvent('primaryAction', currentStep.value)
+
+  if (!isIos()) {
+    const url = downloadAppData.value.download_url
+    if (url) window.open(url, '_blank', 'noopener,noreferrer')
+    else showFailToast(t('UILanding_Not'))
+    return
+  }
+
+  if (!isIosNativeSafari()) {
+    showToast({
+      message: 'iOS ' + t('UILanding_Text24') + ' Safari ' + t('UILanding_Again') +
+        '“' + t('UIGuildDownloadFightData_Tip17') + 'APP”',
+      duration: 4000,
+    })
+    return
+  }
+
+  isDownloading.value = true
+  try {
+    showToast({ message: t('UILanding_Text18') + '…', duration: 1500 })
+    // 沿用站点子路径和渠道图标/名称配置，生成打开当前 H5 的 Web Clip。
+    const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
+    const club = isChannelPackageHost()
+      ? await useUserInfoStore().ensureChannelDefaultClub()
+      : null
+    const appConfig = resolveSafariWebAppConfig(
+      club,
+      new URL('icon-192.png', appBaseUrl).toString(),
+    )
+    await installIosWebClip({
+      label: appConfig.label,
+      url: appBaseUrl,
+      iconUrl: appConfig.iconUrl,
+    })
+    // 是否允许下载及是否完成安装由 iOS 确认，前端不提前提示成功。
+  } catch (err) {
+    console.error('[web-clip] install failed:', err)
+    showFailToast(t('UILanding_Fail') + '，' + t('UILanding_Text23'))
+  } finally {
+    isDownloading.value = false
+  }
+}
+
 async function onSecondaryAction(): Promise<void> {
   props.emitPanelEvent('secondaryAction', currentStep.value)
 
@@ -281,26 +309,19 @@ async function onSecondaryAction(): Promise<void> {
     return
   }
 
-  // iOS 设备：统一展示 iOS 专用的“添加到主屏幕”图文引导弹窗
+  // 快捷方式只展示分享菜单教程，不下载描述文件，也不要求进入系统设置。
   if (isIos()) {
-    showAddHomeGuide.value = true
+    openInstallGuide('shortcut')
     return
   }
 
-  // Android 设备：优先触发原生 PWA 安装框（询问用户安装）
   if (canPromptInstall()) {
     const result = await showAddToHomeScreenPrompt()
-    if (result === 'accepted') {
-      showSuccessToast(t('UILanding_DoneTable'))
-      return
-    }
-    if (result === 'dismissed') return
+    if (result === 'accepted') showSuccessToast(t('UILanding_DoneTable'))
+    if (result !== 'unavailable') return
   }
 
-  // Android 兜底：若浏览器尚未触发原生 PWA 弹窗，显示 Toast 提示
-  showToast(
-    t('UILanding_Text31') + " \"" + t('UILanding_Text30') + "\"",
-  )
+  showToast(t('UILanding_Text31') + '“' + t('UILanding_Text30') + '”')
 }
 </script>
 
@@ -337,6 +358,25 @@ async function onSecondaryAction(): Promise<void> {
             <img src="@/assets/icons/icon_layer.svg" alt="" />
             <span>{{ t('UILanding_Table') }}</span>
           </button>
+          <div class="notification-panel__download-action">
+            <button
+              class="notification-panel__btn notification-panel__btn--primary"
+              type="button"
+              :disabled="isDownloading"
+              :aria-busy="isDownloading"
+              @click="onDownload"
+            >
+              <img src="@/assets/icons/icon_download.svg" alt="" />
+              <span>{{ t('UIGuildDownloadFightData_Tip17') }}APP</span>
+            </button>
+            <button
+              class="notification-panel__install-tutorial"
+              type="button"
+              @click="openInstallGuide('profile')"
+            >
+              {{ t('UIInstallGuide_ViewTutorial') }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -468,30 +508,8 @@ async function onSecondaryAction(): Promise<void> {
         </div>
       </div>
     </div>
+    <AppInstallGuide v-model:show="showInstallGuide" :mode="installGuideMode" />
   </div>
-
-  <Teleport to="body">
-    <Transition name="a2h-pop">
-      <div v-if="showAddHomeGuide" class="a2h-guide-overlay" @click.self="closeAddHomeGuide">
-        <div class="a2h-guide">
-          <button
-            class="a2h-guide__close"
-            type="button"
-            aria-label="Close"
-            @click="closeAddHomeGuide"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-              <line x1="6" y1="6" x2="18" y2="18" />
-              <line x1="18" y1="6" x2="6" y2="18" />
-            </svg>
-          </button>
-          <div class="a2h-guide__body">
-            <img :src="currentGuideImage" alt="" class="a2h-guide__img" />
-          </div>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
 </template>
 
 <style scoped lang="scss">
@@ -659,15 +677,20 @@ async function onSecondaryAction(): Promise<void> {
 }
 
 .notification-panel__actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
   gap: 0.2rem;
   justify-content: center;
 }
 
 .notification-panel__btn {
   position: relative;
-  flex: 1;
   height: 1.43rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0 0.12rem;
+  gap: 0.08rem;
   border: 0.016rem solid rgba(242, 242, 242, 0.1);
   border-radius: 1.05rem;
   background: rgba(0, 0, 0, 0.01);
@@ -718,20 +741,46 @@ async function onSecondaryAction(): Promise<void> {
   img {
     width: 0.64rem;
     height: 0.64rem;
+    flex-shrink: 0;
   }
 
   &--primary span {
     color: #55F329;
   }
 
-  &--primary img {
-    width: 0.32rem;
-    height: 0.32rem;
+  &--primary {
+    background: rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(0.05rem);
   }
 
   &:active {
     opacity: 0.9;
   }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+}
+
+.notification-panel__download-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.notification-panel__install-tutorial {
+  padding: 0.08rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.24rem;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 0.06rem;
+  cursor: pointer;
 }
 
 /* ---- 步骤2：轮播 + 富文本 ---- */
@@ -989,103 +1038,5 @@ async function onSecondaryAction(): Promise<void> {
   span {
     margin-left: 0.05rem;
   }
-}
-
-/* ============ 手动“添加到主屏幕”引导（tutorial card）============ */
-.a2h-guide-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 16px max(16px, env(safe-area-inset-bottom, 16px));
-  z-index: 100000006;
-}
-
-.a2h-guide {
-  position: relative;
-  width: 100%;
-  max-width: 380px;
-  max-height: 90vh;
-  border-radius: 24px;
-  overflow: hidden;
-  background: #ffffff;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
-  display: flex;
-  flex-direction: column;
-
-  &__close {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.08);
-    border: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    z-index: 10;
-    color: #444444;
-    transition: background-color 0.2s, transform 0.15s;
-
-    svg {
-      width: 14px;
-      height: 14px;
-    }
-
-    &:hover {
-      background: rgba(0, 0, 0, 0.14);
-    }
-
-    &:active {
-      background: rgba(0, 0, 0, 0.2);
-      transform: scale(0.92);
-    }
-  }
-
-  &__body {
-    position: relative;
-    width: 100%;
-    max-height: 90vh;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
-
-  &__img {
-    width: 100%;
-    height: auto;
-    display: block;
-  }
-}
-
-.a2h-pop-enter-active,
-.a2h-pop-leave-active {
-  transition: opacity 0.4s ease;
-}
-
-.a2h-pop-enter-active .a2h-guide,
-.a2h-pop-leave-active .a2h-guide {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.a2h-pop-enter-from,
-.a2h-pop-leave-to {
-  opacity: 0;
-}
-
-.a2h-pop-enter-from .a2h-guide,
-.a2h-pop-leave-to .a2h-guide {
-  transform: translateY(100%);
 }
 </style>

@@ -129,9 +129,18 @@ test('late safe area is forwarded after the Cocos handshake without resending to
   assert.equal(sent[1].action, 'h5Ready')
   assert.equal(sent[1].payload.safeArea.top, 109)
   assert.equal('token' in sent[1].payload, false)
+  app.tg.safeAreaInset.top = app.tg.contentSafeAreaInset.top = 0
+  Object.assign(app.tg.safeAreaInset, { left: 64, right: 12, bottom: 24 })
+  app.tg.isFullscreen = false
+  app.emit('safeAreaChanged')
+  assert.equal(sent.at(-1)?.payload.safeArea.top, 0)
+  assert.equal(sent.at(-1)?.payload.safeArea.left, 64)
+  assert.equal(sent.at(-1)?.payload.safeArea.right, 12)
+  assert.equal(sent.at(-1)?.payload.safeArea.bottom, 24)
+  const count = sent.length
   h5Only = true
   bridge.sendBridgeMessage('wsReconnecting', { attempt: 1 })
-  assert.equal(sent.length, 2)
+  assert.equal(sent.length, count)
 })
 
 const sdkLoader = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]

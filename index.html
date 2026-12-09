@@ -28,6 +28,7 @@
     <meta name="apple-mobile-web-app-title" content="派对德州" />
     <link rel="icon" type="image/jpeg" href="/icons/Official_web_logo.jpeg" />
     <link rel="apple-touch-icon" href="/icons/Official_web_logo.jpeg" />
+    <link rel="stylesheet" href="/src/styles/startup.css" />
 
     <script>
       ;(function () {
@@ -319,9 +320,9 @@
           return Math.round(next)
         }
 
-        function readSafeAreaTopFromCss() {
+        function readSafeAreaFromCss() {
           if (!document.body || typeof window.getComputedStyle !== 'function') {
-            return 0
+            return null
           }
 
           var probe = document.createElement('div')
@@ -331,12 +332,21 @@
           probe.style.width = '0'
           probe.style.height = '0'
           probe.style.paddingTop = 'env(safe-area-inset-top)'
+          probe.style.paddingRight = 'env(safe-area-inset-right)'
+          probe.style.paddingBottom = 'env(safe-area-inset-bottom)'
+          probe.style.paddingLeft = 'env(safe-area-inset-left)'
           probe.style.visibility = 'hidden'
           probe.style.pointerEvents = 'none'
           document.body.appendChild(probe)
-          var safeTop = toPixelNumber(window.getComputedStyle(probe).paddingTop)
+          var styles = window.getComputedStyle(probe)
+          var safeArea = {
+            top: toPixelNumber(styles.paddingTop),
+            right: toPixelNumber(styles.paddingRight),
+            bottom: toPixelNumber(styles.paddingBottom),
+            left: toPixelNumber(styles.paddingLeft),
+          }
           document.body.removeChild(probe)
-          return safeTop
+          return safeArea
         }
 
         function syncStandaloneSafeArea() {
@@ -344,9 +354,18 @@
             return
           }
 
-          var safeTop = readSafeAreaTopFromCss()
-          root.style.setProperty('--app-visual-safe-area-top', safeTop + 'px')
-          window.__H5_SAFE_AREA_TOP__ = safeTop
+          var safe = readSafeAreaFromCss()
+          if (!safe) return
+          var changed = window.__H5_SAFE_AREA_TOP__ !== safe.top
+            || window.__H5_SAFE_AREA_RIGHT__ !== safe.right
+            || window.__H5_SAFE_AREA_BOTTOM__ !== safe.bottom
+            || window.__H5_SAFE_AREA_LEFT__ !== safe.left
+          root.style.setProperty('--app-visual-safe-area-top', safe.top + 'px')
+          window.__H5_SAFE_AREA_TOP__ = safe.top
+          window.__H5_SAFE_AREA_RIGHT__ = safe.right
+          window.__H5_SAFE_AREA_BOTTOM__ = safe.bottom
+          window.__H5_SAFE_AREA_LEFT__ = safe.left
+          if (changed) window.dispatchEvent(new Event('h5:safe-area-changed'))
         }
 
         function syncStandaloneSafeAreaWhenReady() {
@@ -365,8 +384,12 @@
             ? Number(window.visualViewport.height) || 0
             : 0
           var screenHeight = window.screen ? Number(window.screen.height) || 0 : 0
+          var screenWidth = window.screen ? Number(window.screen.width) || 0 : 0
+          // Split View uses only part of the display. Its frame must follow the
+          // window, while full-screen Home Screen mode keeps its legacy height.
+          var spansScreen = !screenWidth || Math.abs((Number(window.innerWidth) || 0) - screenWidth) <= 1
 
-          if (isIosStandalone() && screenHeight > 0) {
+          if (isIosStandalone() && screenHeight > 0 && spansScreen) {
             return Math.round(screenHeight) + 'px'
           }
 
@@ -430,6 +453,7 @@
           syncStandaloneSafeArea()
         }, { passive: true })
         window.addEventListener('orientationchange', syncViewportHeightLater, { passive: true })
+        window.addEventListener('pageshow', syncViewportHeightLater, { passive: true })
         window.addEventListener('h5:cocos-layout-change', syncViewportHeightLater)
         document.addEventListener('visibilitychange', function () {
           syncViewportHeight()
@@ -960,6 +984,51 @@
 
     <!-- H5 挂载节点 -->
     <div id="app"></div>
+
+    <!-- 独立于 Vue 挂载节点，脚本和版本配置加载期间也保持同一张过渡页。 -->
+    <section id="h5-startup-screen" class="h5-startup-screen" role="status" aria-live="polite" aria-busy="true">
+      <div class="h5-startup-screen__content">
+        <img class="h5-startup-screen__logo" alt="" hidden />
+        <p class="h5-startup-screen__name" hidden></p>
+        <span class="h5-startup-screen__spinner" aria-hidden="true"></span>
+        <p class="h5-startup-screen__label"></p>
+        <button class="h5-startup-screen__retry" type="button" hidden></button>
+      </div>
+    </section>
+    <script>
+      ;(function () {
+        var screen = document.getElementById('h5-startup-screen')
+        // 缓存只包含最近一次链接的主屏幕品牌，不能参与本次 A/B 选择。
+        try {
+          var url = new URL(window.location.href)
+          var hashQuery = url.hash.indexOf('?') >= 0 ? url.hash.slice(url.hash.indexOf('?') + 1) : ''
+          var channel = (new URLSearchParams(hashQuery).get('channel') || '').trim()
+            || (url.searchParams.get('channel') || '').trim()
+          var cached = JSON.parse(window.localStorage.getItem('dzpk_h5_OFFICIAL_STARTUP_BRAND') || 'null')
+          if (cached && cached.key === JSON.stringify([url.origin, channel]) && typeof cached.label === 'string') {
+            var icon = new URL(cached.iconUrl)
+            if (icon.protocol === 'https:' || icon.protocol === 'http:') {
+              var logo = screen.querySelector('.h5-startup-screen__logo')
+              logo.src = icon.href
+              logo.hidden = false
+              var name = screen.querySelector('.h5-startup-screen__name')
+              name.textContent = cached.label
+              name.hidden = false
+            }
+          }
+        } catch (error) {}
+        // 复用共享词条和持久化语言；Vue 启动后由正式 i18n 接管。
+        try {
+          var language = JSON.parse(window.localStorage.getItem('dzpk_h5_Language') || 'null') || navigator.language
+          var locales = { cn: 'zh-CN', zh: 'zh-TW', en: 'en', pt: 'pt' }
+          var i18n = window.__H5_CC_I18N__
+          if (i18n) {
+            i18n.setLocale(locales[language] || language)
+            screen.querySelector('.h5-startup-screen__label').textContent = i18n.get('UIChannelC_Loading')
+          }
+        } catch (error) {}
+      })()
+    </script>
 
     <!--
       settings/main 保持 Cocos Creator 原生静态引用，确保发布构建可以正确改写 hash。

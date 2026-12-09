@@ -123,7 +123,7 @@ export function isPlatformDomainListAvailable(raw: unknown): boolean {
 }
 
 /** 解析全局配置中的平台域名 JSON，只保留指定类型且已生效的域名。 */
-export function parseActivePlatformDomains(raw: unknown, expectedType: 1 | 2): string[] {
+export function parseActivePlatformDomains(raw: unknown, expectedType: 1 | 2 | 3): string[] {
   const records = parsePlatformDomainRecords(raw) ?? []
 
   return Array.from(

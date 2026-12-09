@@ -17,8 +17,13 @@ const packagePath = path.resolve(
   projectRoot,
   'node_modules/@silenthill/h5-cc-i18n/dist/h5-cc-i18n.min.js',
 )
+// Embedded H5 copies share the workspace's language source with the standalone checkout.
+const workspaceSourcePath = path.basename(path.dirname(projectRoot)) === 'deps'
+  ? path.resolve(projectRoot, '../../..', 'h5-cc-i18n/dist/h5-cc-i18n.min.js')
+  : ''
 
-const sourcePath = envLocalPath && fs.existsSync(envLocalPath) ? envLocalPath : packagePath
+const sourcePath = [envLocalPath, workspaceSourcePath, packagePath]
+  .find((candidate) => candidate && fs.existsSync(candidate)) || packagePath
 const targetPath = path.resolve(projectRoot, 'public/h5-cc-i18n.min.js')
 const LOCALES_DIR = 'i18n'
 const localesTargetDir = path.resolve(projectRoot, 'public', LOCALES_DIR)

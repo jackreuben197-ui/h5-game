@@ -1,6 +1,7 @@
 import {
   buildChannelAgentInviteUrl,
   isTemporaryInviteHost,
+  isOfficialLinkEntry,
   parseInviteParamsFromLocation,
 } from '@/utils/channelPackage'
 const INVITATION_KEYS = [
@@ -21,7 +22,7 @@ export function extractInvitationLink(payload: unknown, clubInviteCode?: unknown
   let inviteCode = extractTraceHash(payload) || extractInvitationCode(payload)
   let originalTraceHash = ''
   const originalLink = extractInvitationValue(payload, INVITATION_KEYS)
-  if (isTemporaryInviteHost() && !inviteCode && originalLink) {
+  if ((isTemporaryInviteHost() || isOfficialLinkEntry()) && !inviteCode && originalLink) {
     try {
       const parsed = parseInviteParamsFromLocation(new URL(originalLink))
       inviteCode = parsed.agentInviteCode || parsed.traceHash

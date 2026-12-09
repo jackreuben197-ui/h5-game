@@ -40,6 +40,10 @@ const mockUrl = moduleUrl(`
     state.calls.push({ type: 'join', payload, token });
     return state.joinResponse();
   }
+  export async function postOrgClubDefaultApi(payload) {
+    state.calls.push({ type: 'official-default', payload });
+    return { code: 0, data: { club: await state.defaultResponse() } };
+  }
   export async function getUserClubApi(token = game.sessionToken) {
     state.calls.push({ type: 'clubs', token });
     const clubs = await state.clubResponse();
@@ -63,6 +67,8 @@ const aliases = new Map([
   ['@/session/temporaryClubInvitation', new URL('../src/session/temporaryClubInvitation.ts', import.meta.url).href],
   ['@/session/loginSession', moduleUrl('export default { EnsureWS: async () => {} };')],
   ['@/utils/channelPackage', new URL('../src/utils/channelPackage.ts', import.meta.url).href],
+  ['@/utils/telegramStartParam', new URL('../src/utils/telegramStartParam.ts', import.meta.url).href],
+  ['@/utils/appConfig', moduleUrl('export const appConfig = { channelMainDomain: "" };')],
   ['@/utils/channelHost', new URL('../src/utils/channelHost.ts', import.meta.url).href],
   ['@/utils/playerInvitation', new URL('../src/utils/playerInvitation.ts', import.meta.url).href],
   ['@/constants/storageKey', moduleUrl('export default {};')],
@@ -85,11 +91,16 @@ const { ensureTemporaryInvitedClubMembership: ensureMembership } =
   await import('../src/session/temporaryClubInvitation.ts')
 const { syncPostAuthData } = await import('../src/session/postAuthSync.ts')
 const { game, user, state } = await import(mockUrl)
+const { configurePlatformDomains } = await import('../src/utils/channelPackage.ts')
 hooks.deregister()
 
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
 let account = 0
 test.beforeEach(() => {
+  configurePlatformDomains({
+    plat_domain_main_info: { data: [{ domain: 'main.example.com', domain_type: 2, status: 'active' }] },
+    plat_domain_qrcode_info: { data: [] },
+  })
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     value: { location: new URL('https://invite.awanptest.com/?invite_code=ClubCode#/home') },
@@ -221,4 +232,37 @@ test('a late application response cannot refresh or mutate the replacement accou
   assert.equal(clubReads().length, 0)
   assert.equal(user.currentClubId, '')
   assert.equal(joins()[0].token, token)
+})
+
+for (const host of ['main.example.com', 'invite.awanptest.com']) {
+  test(`official club invitation auto-joins without replacing channel settings: ${host}`, async () => {
+    window.location.href = `https://${host}/?invite_code=ClubCode#/home?channel=BrandB`
+    user.channelDefaultClub = { club_id: 98, h5_menu: 3 }
+    state.joinResponse = async () => {
+      state.serverClubs = [{ club_id: 97 }]
+      return { code: 0 }
+    }
+    await syncPostAuthData()
+    assert.deepEqual(state.calls.find(call => call.type === 'official-default')?.payload, { invite_code: 'ClubCode' })
+    assert.deepEqual(joins(), [{ type: 'join', payload: { club_id: 97 }, token: game.sessionToken }])
+    assert.equal(state.calls.some(call => call.type === 'default'), false)
+    assert.deepEqual(user.channelDefaultClub, { club_id: 98, h5_menu: 3 })
+    await syncPostAuthData()
+    assert.equal(joins().length, 1)
+  })
+}
+
+test('a late official club lookup cannot join after switching partner or account', async () => {
+  for (const changed of ['partner', 'account']) {
+    window.location.href = 'https://main.example.com/?invite_code=ClubCode#/home?channel=BrandA'
+    const token = game.sessionToken
+    let finish!: (club: object) => void
+    state.defaultResponse = () => new Promise(resolve => { finish = resolve })
+    const pending = ensureMembership(token)
+    if (changed === 'partner') window.location.hash = '/home?channel=BrandB'
+    else game.sessionToken = 'replacement-account'
+    finish({ club_id: 97 })
+    await pending
+  }
+  assert.equal(joins().length, 0)
 })

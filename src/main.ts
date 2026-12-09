@@ -36,6 +36,7 @@ import { useUserInfoStore } from './stores/userInfo'
 import { useAppConfigStore } from './stores/appConfig'
 import { applyOfficialBranding, applySafariWebAppConfig } from './utils/safariWebApp'
 import { setupViewportZoomGuard } from './utils/viewportZoomGuard'
+import { setupStartupScreen } from './utils/startupScreen'
 import {
   cacheAgentInviteCodeIfPresent,
   isPrivateDomainMode,
@@ -62,6 +63,7 @@ let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
 let stopDailyH5DisplayPanel: (() => void) | null = null
 let stopExperienceSessionLifecycle: (() => void) | null = null
+let stopStartupScreen: (() => void) | null = null
 // 启动即接管主题：恢复持久化模式 + 监听系统明暗变化（首帧由 index.html 内联脚本防闪烁）。
 initTheme()
 // 启动时缓存 URL 中的代理邀请码，防止跨页面丢失
@@ -208,6 +210,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     // h5 与 cocos 共用 user_cache_${userId} 一个 IndexedDB；localStorage 用 dzpk_cc_ 前缀隔离。
     stopCcStorageProxy = installCcStorageProxy()
     const appConfigStore = useAppConfigStore(pinia)
+    stopStartupScreen = setupStartupScreen(router, appConfigStore)
     stopOfficialBranding = watch(
       () => appConfigStore.officialLink,
       (officialLink) => applyOfficialBranding(officialLink),
@@ -231,6 +234,8 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     })
     return app
   } catch (error) {
+    stopStartupScreen?.()
+    stopStartupScreen = null
     recordDebugEvent('[h5]', 'mount failed', error)
     throw error
   }
@@ -241,6 +246,8 @@ export function unmountH5App(): void {
     return
   }
   recordDebugEvent('[h5]', 'unmount start')
+  stopStartupScreen?.()
+  stopStartupScreen = null
   releaseExperienceSessionOnPageExit()
   stopExperienceSessionLifecycle?.()
   stopExperienceSessionLifecycle = null

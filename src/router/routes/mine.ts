@@ -131,6 +131,12 @@ export const mineRoutes: RouteRecordRaw[] = [
                 meta: contentMeta,
               },
               {
+                path: 'reports',
+                name: 'mine-career-club-reports',
+                component: () => import('@/views/mine/career/club/MineClubReportHistoryView.vue'),
+                meta: contentMeta,
+              },
+              {
                 path: 'data',
                 name: 'mine-career-club-data',
                 component: () => import('@/views/mine/career/club/MineClubDataView.vue'),

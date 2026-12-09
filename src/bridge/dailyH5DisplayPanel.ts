@@ -10,43 +10,10 @@ import StorageKey from '@/constants/storageKey'
 import { isChannelPackageHost, isPrivateDomainMode, isTelegramClubContext } from '@/utils/channelPackage'
 import { isClubSplashActive, waitForClubSplashDismiss } from '@/utils/clubSplashState'
 import { BRIDGE_ACTION, BRIDGE_MSG_TYPE, type BridgeMessage } from '@bridge-protocol'
-import { t } from '@/i18n'
 import { localStore } from '@/utils/localStore'
 import { createLogger } from '@/utils/logger'
 import { getLocalDateKey } from '@/utils/time'
-
-// 后台未配置展示内容时的兜底品牌域名。TODO: 替换/确认为正式域名。
-const FALLBACK_BRAND_DOMAIN = 'xyylc888.com'
-
-// 后台三类数据全空时的内置多语言兜底（文案走 i18n，域名/链接为常量）。
-function buildFallbackDisplay(): {
-  download_app: MiscH5DisplayDownloadApp
-  popup_notices: MiscH5DisplayPopupNotice[]
-  find_us: MiscH5DisplayFindUs
-} {
-  const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
-  return {
-    download_app: {
-      name: FALLBACK_BRAND_DOMAIN,
-      icon_url: new URL('icon-192.png', appBaseUrl).toString(),
-      title: `${t('H5Display_DownloadTitle')}<br>${t('H5Display_OfficialSite')}<span style="color:#2681FF">${FALLBACK_BRAND_DOMAIN}</span>`,
-      download_url: `https://${FALLBACK_BRAND_DOMAIN}`,
-    },
-    popup_notices: [
-      {
-        id: -1,
-        title: t('H5Display_RulesTab'),
-        headerTitle: t('H5Display_RulesHeader'),
-        content: t('H5Display_RulesContent'),
-      },
-    ],
-    find_us: {
-      title: t('H5Display_FindUsTitle'),
-      content: t('H5Display_FindUsSub'),
-      link_list: [FALLBACK_BRAND_DOMAIN],
-    },
-  }
-}
+import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 
 const log = createLogger('[h5-display]')
 
@@ -84,14 +51,14 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     return
   }
 
-  const isClub = isChannelPackageHost() || isPrivateDomainMode()
-  const displayStorageKey = isClub
-    ? `${StorageKey.H5_DISPLAY_LAST_SHOWN_DATE}_club`
+  const isClubEntry = isChannelPackageHost() || isPrivateDomainMode()
+  // 同一域名可通过不同链接进入官网或俱乐部，分别记录当天展示状态。
+  const lastShownKey = isClubEntry
+    ? `${StorageKey.H5_DISPLAY_LAST_SHOWN_DATE}_CLUB`
     : StorageKey.H5_DISPLAY_LAST_SHOWN_DATE
-
   const today = getLocalDateKey()
   const lastShown = localStore.getItem<string | null>(
-    displayStorageKey,
+    lastShownKey,
     null,
   )
   if (lastShown === today) {
@@ -103,38 +70,20 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     return
   }
 
-  const data = response.data || {}
-  // 空对象也视为无数据，面板侧会按需跳过对应步骤
-  let downloadApp =
-    data.download_app &&
-    typeof data.download_app === 'object' &&
-    Object.keys(data.download_app).length > 0
-      ? data.download_app
-      : null
-  let popupNotices = Array.isArray(data.popup_notices) ? data.popup_notices : []
-  let findUs =
-    data.find_us && typeof data.find_us === 'object' && Object.keys(data.find_us).length > 0
-      ? data.find_us
-      : null
+  const {
+    download_app: downloadApp,
+    popup_notices: popupNotices = [],
+    find_us: findUs,
+  } = filterH5DisplayByScope(response.data, isClubEntry)
 
-  // 俱乐部版本：仅展示“添加桌面快捷方式”单个弹窗（步骤1），不添加后两个通知面板（步骤2公告和步骤3备用地址）。
-  // 官方网站版本保持原有逻辑不变：三类数据全为空时，用内置多语言 fallback 兜底。
-  if (isClub) {
-    if (!downloadApp) {
-      const fallback = buildFallbackDisplay()
-      downloadApp = fallback.download_app
-    }
-    popupNotices = []
-    findUs = null
-  } else if (!downloadApp && popupNotices.length === 0 && !findUs) {
-    const fallback = buildFallbackDisplay()
-    downloadApp = fallback.download_app
-    popupNotices = fallback.popup_notices
-    findUs = fallback.find_us
+  // 三类数据全为空时不弹窗，但仍标记当天避免重复请求。
+  if (!downloadApp && popupNotices.length === 0 && !findUs) {
+    localStore.setItem(lastShownKey, today)
+    return
   }
 
   // 若处于俱乐部 Splash 启动或加载状态，等待 Splash 完全关闭且主页内容渲染完毕后再弹出引导
-  if (isClub || isClubSplashActive()) {
+  if (isClubSplashActive()) {
     await waitForClubSplashDismiss()
     await new Promise((resolve) => setTimeout(resolve, 400))
   }
@@ -144,13 +93,13 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     title: '',
     props: {
       download_app: downloadApp ?? undefined,
-      popup_notices: isClub ? [] : popupNotices,
-      find_us: isClub ? undefined : (findUs ?? undefined),
-      isClub,
+      popup_notices: popupNotices,
+      find_us: findUs ?? undefined,
+      isClub: isClubEntry,
     },
   })
 
-  localStore.setItem(displayStorageKey, today)
+  localStore.setItem(lastShownKey, today)
 }
 
 function runTrigger(reason: string): void {

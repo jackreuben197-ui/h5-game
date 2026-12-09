@@ -10,8 +10,8 @@
   width: min(100%, var(--app-max-width));
   margin: 0 auto;
   // padding-top: calc(var(--app-top-padding) + env(safe-area-inset-top));
-  padding-left: var(--app-side-padding);
-  padding-right: var(--app-side-padding);
+  padding-left: max(var(--app-side-padding), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--app-side-padding), env(safe-area-inset-right, 0px));
   overflow-y: auto;
   overflow-x: hidden;
   @include safe-bottom-padding(var(--app-bottom-padding));

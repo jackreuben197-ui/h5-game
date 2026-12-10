@@ -33,6 +33,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import shopGlass from '@/assets/officialB/shop-glass.webp'
 import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
+import inviteShareIcon from '@/assets/channelC/invite-share.svg'
 
 const props = defineProps<{
   official?: boolean
@@ -136,8 +137,9 @@ function openAccount(path: string) {
         <span class="c-quick-icon"><img :src="isDark ? action.dark : action.light" alt="" /></span>
         <span>{{ t(action.label) }}</span>
       </button>
+      <!-- 邀请分享与其他快捷入口同一行同一样式（设计稿：纸飞机图标）。 -->
+      <ChannelClubInviteButton v-if="!official" class="c-share-invite" :icon="inviteShareIcon" />
     </div>
-    <ChannelClubInviteButton v-if="!official" class="c-share-invite" />
     <ChannelCThemeSwitch />
   </div>
   <CasinoPromoBanner
@@ -287,16 +289,24 @@ function openAccount(path: string) {
   flex: 1;
   width: auto;
   gap: 0.04rem;
+  // 渠道版快捷入口数量随俱乐部配置变化，再加上邀请分享，统一排成等宽单行。
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 // ChannelClubInviteButton has two root nodes: production builds do not give it this
-// component's scope attribute, so a plain scoped selector would not match.
-.c-quick-row :deep(.c-share-invite) {
-  --club-invite-color: #000c;
+// component's scope attribute, so it gets the quick-action look through :deep.
+.c-quick-actions :deep(.c-share-invite) {
+  --club-invite-color: rgba(255, 255, 255, 0.78);
   --club-invite-icon-size: 0.872rem;
-  align-self: flex-start;
-  margin-top: 0.15rem;
-  min-width: 1.05rem;
-  max-width: 1.4rem;
+  gap: 0.103rem;
+  min-width: 0;
+  max-width: none;
+  font-size: 0.256rem;
+  line-height: 1.4;
+  @include theme-light-own {
+    --club-invite-color: rgba(0, 0, 0, 0.78);
+  }
 }
 .c-quick-actions button {
   display: flex;

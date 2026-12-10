@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { useGameStore } from '@/stores/game'
@@ -40,7 +39,6 @@ function openGuestAuth(mode: 'login' | 'register'): void {
         {{ t('UIClub_Mlist_denglu') }}
       </button>
     </div>
-    <ChannelClubInviteButton class="home-top-bar__invite" />
   </div>
 </template>
 
@@ -95,11 +93,6 @@ function openGuestAuth(mode: 'login' | 'register'): void {
   &:active {
     opacity: 0.85;
   }
-}
-
-// ChannelClubInviteButton has two root nodes, so the scoped attribute does not reach it.
-.home-top-bar :deep(.home-top-bar__invite) {
-  margin-left: auto;
 }
 
 .home-top-bar__btn--register {

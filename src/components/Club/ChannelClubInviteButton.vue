@@ -8,6 +8,8 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { showGameToast } from '@/components/Toast'
 
 defineOptions({ inheritAttrs: false })
+// icon: optional image (e.g. the channel C quick-action artwork) instead of the default share glyph.
+const props = defineProps<{ icon?: string }>()
 
 const ClubInviteShareDialog = defineAsyncComponent(() => import('./ClubInviteShareDialog.vue'))
 const user = useUserInfoStore()
@@ -27,7 +29,10 @@ function openInvite(): void {
 
 <template>
   <button v-if="isChannelPackage" v-bind="$attrs" class="club-invite-button" type="button" @click="openInvite">
-    <AppSvgIcon name="share" class="club-invite-button__icon" />
+    <span v-if="props.icon" class="club-invite-button__image" aria-hidden="true">
+      <img :src="props.icon" alt="" />
+    </span>
+    <AppSvgIcon v-else name="share" class="club-invite-button__icon" />
     <span>{{ t('UIClub_Invite') }}</span>
   </button>
   <ClubInviteShareDialog v-if="showInvite" v-model:show="showInvite" :club="club" />
@@ -56,7 +61,7 @@ function openInvite(): void {
 
   @include theme-light { color: #000c; }
 
-  > span {
+  > span:last-child {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -64,6 +69,23 @@ function openInvite(): void {
     overflow: hidden;
     overflow-wrap: anywhere;
     text-align: center;
+  }
+}
+
+.club-invite-button__image {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: var(--club-invite-icon-size, 0.7rem);
+  height: var(--club-invite-icon-size, 0.7rem);
+
+  // Figma 5310:797: the 28.75 × 28.79 artwork (shadow included) sits at 4,4 in a 34 × 34 slot.
+  img {
+    position: absolute;
+    top: 11.76%;
+    left: 11.76%;
+    width: 84.55%;
+    height: 84.68%;
   }
 }
 

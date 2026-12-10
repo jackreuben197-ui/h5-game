@@ -44,6 +44,7 @@ import {
   buildChannelAgentInviteUrl,
   buildChannelPlayerInviteUrl,
   buildChannelRegisterUrl,
+  isChannelDiamondFreeMode,
   isPrivateDomainMode,
   resolveChannelClubInviteFields,
 } from '@/utils/channelPackage'
@@ -108,6 +109,7 @@ const cachedClub = computed(() => userInfoStore.currentClub)
 const currentClubGold = computed(() => Number(cachedClub.value?.user_gold ?? 0))
 const currentClubCredit = computed(() => Number(cachedClub.value?.user_credit ?? 0))
 const isChannelPackage = isPrivateDomainMode()
+const hideDiamondElements = isChannelDiamondFreeMode()
 
 const quickActions = computed<QuickActionItem[]>(() => {
   if (canManageClub.value) {
@@ -1209,7 +1211,7 @@ onMounted(async () => {
               <img :src="imgChips" alt="" aria-hidden="true" />
               <span>{{ formatUC(toSafeNumber(displayClub?.user_gold)) }}</span>
             </p>
-            <p class="metric-line">
+            <p v-if="!hideDiamondElements" class="metric-line">
               <img :src="imgDiamond" alt="" aria-hidden="true" />
               <span>{{ formatUC(toSafeNumber(displayClub?.user_credit)) }}</span>
             </p>

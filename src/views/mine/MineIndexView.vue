@@ -141,10 +141,11 @@ const displayUser = computed(() => {
     </div>
     <ProfileCard
       class="mine-profile-card"
+      :class="{ 'mine-profile-card--with-shop': !hideDiamondElements }"
       :avatar="String(displayUser.avatar)"
       :nickname="displayUser.nickname"
       :user-id="String(displayUser.userID)"
-      :bg-image="meBanner"
+      :bg-image="hideDiamondElements ? undefined : meBanner"
       @avatar-click="goToProfileEdit"
     >
       <template v-if="!hideDiamondElements" #bottom>
@@ -255,10 +256,10 @@ const displayUser = computed(() => {
     }
   }
 
-  /* Unity 版我的卡片使用整张 me_banner.png，H5 只叠加动态用户信息。 */
+  /* Unity 版我的卡片使用整张 me_banner.png（含右下角商城按钮底图），仅在展示商城入口时启用，H5 只叠加动态用户信息。 */
   @include theme-dark {
     @media (max-width: 599px) {
-      :deep(.mine-profile-card) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop) {
         position: relative;
         aspect-ratio: 1121 / 683;
         padding: 0;
@@ -267,7 +268,7 @@ const displayUser = computed(() => {
         overflow: hidden;
       }
 
-      :deep(.mine-profile-card .profile-card__outer) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .profile-card__outer) {
         position: relative;
         width: 100%;
         height: 100%;
@@ -279,11 +280,11 @@ const displayUser = computed(() => {
         -webkit-backdrop-filter: none;
       }
 
-      :deep(.mine-profile-card .profile-card__outer::before) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .profile-card__outer::before) {
         display: none;
       }
 
-      :deep(.mine-profile-card .profile-card__inner) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .profile-card__inner) {
         position: absolute;
         inset: 0;
         z-index: 1;
@@ -293,7 +294,7 @@ const displayUser = computed(() => {
         display: block;
       }
 
-      :deep(.mine-profile-card .card-line1) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line1) {
         position: absolute;
         top: 16%;
         left: 4%;
@@ -302,7 +303,7 @@ const displayUser = computed(() => {
         gap: 0.5rem;
       }
 
-      :deep(.mine-profile-card .card-line2) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2) {
         position: absolute;
         left: 4%;
         right: 6%;
@@ -314,7 +315,7 @@ const displayUser = computed(() => {
         justify-content: space-between;
       }
 
-      :deep(.mine-profile-card .card-line2 .button) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button) {
         min-width: 30%;
         min-height: 100%;
         padding: 0 4%;
@@ -328,18 +329,18 @@ const displayUser = computed(() => {
         overflow: visible;
       }
 
-      :deep(.mine-profile-card .card-line2 .button::before) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button::before) {
         display: none;
       }
 
-      :deep(.mine-profile-card .card-line2 .button .round-icon) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button .round-icon) {
         background: transparent;
         backdrop-filter: none;
         -webkit-backdrop-filter: none;
         border: 0;
       }
 
-      :deep(.mine-profile-card .card-line2 .button .round-icon img) {
+      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button .round-icon img) {
         display: none;
       }
     }

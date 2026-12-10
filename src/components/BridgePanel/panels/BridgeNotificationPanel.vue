@@ -261,8 +261,6 @@ async function copyAllUrls(): Promise<void> {
 }
 
 // ==================== 步骤1/3 操作 ====================
-// 下载APP按钮（含“点击查看安装教程”）：dev_refactor_1210 修复了 iOS 27 描述文件下载（Blob URL），恢复展示；
-// 如需再次隐藏，改为 false 即可。
 const SHOW_DOWNLOAD_APP_BUTTON = true
 
 const installGuideMode = ref<'shortcut' | 'profile'>('shortcut')

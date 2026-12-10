@@ -272,7 +272,6 @@ export function tColon(label: string): string {
 }
 
 export function ucLabel(): string {
-  // Channel packages show the club's own coin, like upstream's formatClubCoinText in t().
   if (isChannelPackageHost()) return t('UICommon_Coin')
   const locale = currentLocale.value
   if (locale === 'cn') return '联盟币'

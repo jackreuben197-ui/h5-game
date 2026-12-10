@@ -8,7 +8,6 @@ import chipIcon from '@/assets/icons/icon_chip_red.png'
 const game = useGameStore()
 const { isChannelPackage, clubBalance } = useChannelClubAccess()
 
-// 设计稿：千分位 + 两位小数（1,280.00）。
 const balanceFormatter = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -29,7 +28,6 @@ const balanceText = computed(() => balanceFormatter.format(clubBalance.value))
 <style scoped lang="scss">
 @use '@/styles/mixins' as *;
 
-// Figma 5310:895 (375 px frame → 1 px = 0.02667rem).
 .club-balance {
   display: flex;
   flex-direction: column;

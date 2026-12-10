@@ -225,8 +225,6 @@ const canCreateTable = computed(() => {
 })
 
 const { canManageChannelClub } = useChannelClubAccess()
-// isChannelPackage here also covers the Telegram club context; only the real channel host
-// limits the manage entry to club managers, Telegram keeps the old "joined club" rule.
 const canManageClub = computed(() => isChannelPackageHost()
   ? canManageChannelClub.value
   : Boolean(gameStore.isRealUser && currentJoinedClub.value))

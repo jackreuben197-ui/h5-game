@@ -239,7 +239,6 @@ async function generateInviteQrCode(requestId: number): Promise<void> {
     inviteFields.safariBaseUrl ||
     String(userInfoStore.currentClub?.safari_base_url || '').trim()
   const inviterRandomId = userInfoStore.userInfo?.user?.un_id
-  // 私域（渠道包 / Telegram 俱乐部）走渠道邀请链接，主站走注册链接并带上邀请人。
   const url = isAgent.value && agentInviteCode.value
     ? buildChannelAgentInviteUrl(
         agentInviteCode.value,
@@ -816,8 +815,6 @@ onBeforeUnmount(() => {
 <style lang="scss">
 @use '@/styles/mixins' as *;
 
-// The dialog also opens from the home header (ChannelClubInviteButton), where the club
-// detail page styles are not loaded, so the light theme panel has to live here.
 :root[data-theme='light'] .invite-game-dialog {
   @include light-panel-dialog;
 }

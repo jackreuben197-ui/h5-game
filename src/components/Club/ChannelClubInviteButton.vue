@@ -8,7 +8,6 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { showGameToast } from '@/components/Toast'
 
 defineOptions({ inheritAttrs: false })
-// icon: optional image (e.g. the channel C quick-action artwork) instead of the default share glyph.
 const props = defineProps<{ icon?: string }>()
 
 const ClubInviteShareDialog = defineAsyncComponent(() => import('./ClubInviteShareDialog.vue'))
@@ -79,7 +78,6 @@ function openInvite(): void {
   width: var(--club-invite-icon-size, 0.7rem);
   height: var(--club-invite-icon-size, 0.7rem);
 
-  // Figma 5310:797: the 28.75 × 28.79 artwork (shadow included) sits at 4,4 in a 34 × 34 slot.
   img {
     position: absolute;
     top: 11.76%;

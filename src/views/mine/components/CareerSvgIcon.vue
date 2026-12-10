@@ -25,7 +25,7 @@ const ticketMaskId = `career-ticket-mask-${useId()}`
 
 const viewBoxes: Record<CareerSvgIconName, string> = {
   filter: '0 0 23 23',
-  report: '0 0 24 24',
+  report: '0 0 20 20',
   dropdown: '0 0 16 16',
   record: '9.5 9.5 20 20',
   mtt: '9.5 9.5 20 20',
@@ -153,7 +153,17 @@ const viewBoxes: Record<CareerSvgIconName, string> = {
       </g>
     </template>
 
-    <path v-else-if="props.name === 'report'" d="M5 21V4C10 0 14 8 20 4V15C14 19 10 11 5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- 举报记录: щит с «!» вместо тонкого флажка upstream (1208), вес линии как у соседних иконок меню. -->
+    <template v-else-if="props.name === 'report'">
+      <path
+        d="M10 1.4 16.8 4v5.3c0 4.3-2.8 7.6-6.8 9.3C6 16.9 3.2 13.6 3.2 9.3V4Z"
+        stroke="currentColor"
+        stroke-width="1.3"
+        stroke-linejoin="round"
+      />
+      <path d="M10 6v5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      <circle cx="10" cy="13.7" r="0.95" fill="currentColor" />
+    </template>
     <path
       v-else
       d="M0.868881 17.9394C1.09109 17.9394 1.31333 17.855 1.4823 17.6848L9.58357 9.58355C9.92266 9.24446 9.92266 8.69469 9.58357 8.35559L1.4823 0.254322C1.1432 -0.084774 0.593431 -0.084774 0.254335 0.254322C-0.0847607 0.593418 -0.0847607 1.14319 0.254335 1.48228L7.74219 8.97014L0.254335 16.458C-0.0847607 16.7971 -0.0847607 17.3469 0.254335 17.686C0.424462 17.8549 0.646675 17.9394 0.868881 17.9394Z"

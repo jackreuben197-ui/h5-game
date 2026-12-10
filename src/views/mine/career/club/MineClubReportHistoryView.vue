@@ -93,15 +93,20 @@ watch(() => [gameStore.sessionToken, userInfoStore.currentClubId], refresh)
 @use '@/styles/mixins' as *;
 .club-report-page { display: flex; flex-direction: column; height: var(--app-full-height, 100dvh); color: #fff; background: var(--report-bg-dark) center/cover no-repeat; @include theme-light { color: var(--c-text); background-image: var(--report-bg-light); } }
 .report-history-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: .3rem .45rem .8rem; }
-.report-day { margin-bottom: .65rem; h2 { font-weight: 500; font-size: .37rem; margin: .3rem .1rem .35rem; } }
-.report-day-card { background: rgba(33,29,51,.46); border: 1px solid rgba(255,255,255,.12); border-radius: .37rem; padding: 0 .4rem; @include theme-light { background: var(--c-surface); border-color: rgba(0,0,0,.1); } }
-.report-history-record { padding: .24rem 0; min-height: 2.48rem; box-sizing: border-box; border-bottom: 1px solid rgba(255,255,255,.26); &:last-child { border-bottom: 0; } @include theme-light { border-bottom-color: rgba(0,0,0,.1); } p { margin: 0; } }
-.report-record-heading { display: flex; align-items: flex-start; gap: .25rem; justify-content: space-between; > strong { font-size: .45rem; font-weight: 500; min-width: 0; overflow-wrap: anywhere; } }
-.report-status { padding: .06rem .2rem; border-radius: .4rem; font-size: .32rem; line-height: 1.5; white-space: nowrap; background: #ffeabf; color: #724900; }
-.report-status--3 { background: #e5e7ef; color: #4d5363; }
-.report-status--4 { background: #d5f4e5; color: #196043; }
-.report-room-id { font-size: .32rem; opacity: .9; padding: .12rem 0 .45rem; }
-.report-target { display: flex; gap: .16rem; align-items: baseline; flex-wrap: wrap; font-size: .35rem; > span { margin-right: .15rem; opacity: .9; } strong { font-size: .37rem; font-weight: 500; overflow-wrap: anywhere; } small { font-size: .32rem; opacity: .9; } }
+.report-day { margin-bottom: .65rem; h2 { font-weight: 400; font-size: .37rem; margin: .3rem .1rem .35rem; } }
+// Справа отступа нет: разделители и бейдж статуса доходят до края карточки, overflow обрезает бейдж первой записи по её скруглению.
+// Фон/рамка как у .glass-card в MineRecordView («战绩»); скругление своё — при .76rem бейдж первой записи обрезался бы.
+.report-day-card { background: rgba(0,0,0,.2); border: .02rem solid rgba(249,249,249,.2); backdrop-filter: blur(.04rem); -webkit-backdrop-filter: blur(.04rem); border-radius: .37rem; padding: 0 0 0 .4rem; overflow: hidden; @include theme-light { background: var(--c-surface); border-color: rgba(0,0,0,.1); } }
+.report-history-record { padding: .24rem .4rem .24rem 0; min-height: 2.48rem; box-sizing: border-box; border-bottom: 1px solid rgba(255,255,255,.26); &:last-child { border-bottom: 0; } @include theme-light { border-bottom-color: rgba(0,0,0,.1); } p { margin: 0; } }
+.report-record-heading { display: flex; align-items: flex-start; gap: .25rem; justify-content: space-between; > strong { font-size: .405rem; font-weight: 400; min-width: 0; overflow-wrap: anywhere; } }
+// Бейдж-«ярлык» в правом верхнем углу записи (макет тестеров): отрицательные отступы снимают паддинги записи,
+// бейдж остаётся во flex-строке, поэтому длинное название стола переносится, а не уходит под него. Цвета одни для обеих тем.
+.report-status { flex-shrink: 0; margin: -.24rem -.4rem 0 0; padding: 0 .26rem 0 .3rem; height: .62rem; line-height: .62rem; border-radius: 0 0 0 .26rem; font-size: .32rem; white-space: nowrap; background: #eae1fe; color: #4b2470; }
+.report-status--3 { background: #d9e6ee; color: #2e3f4e; }
+.report-status--4 { background: #c9f0ff; color: #0b4a7a; }
+// Размеры/вес текста как у карточки «战绩» (.card-head .405rem, .id .33rem, .meta .304rem/.339rem, вес 400).
+.report-room-id { font-size: .33rem; padding: .12rem 0 .45rem; }
+.report-target { display: flex; gap: .16rem; align-items: baseline; flex-wrap: wrap; font-size: .304rem; > span { margin-right: .15rem; } strong { font-size: .339rem; font-weight: 400; overflow-wrap: anywhere; } small { font-size: .304rem; } }
 .report-history-empty { padding-top: 2rem; text-align: center; font-size: .38rem; opacity: .65; }
 </style>
 

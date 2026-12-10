@@ -98,14 +98,10 @@ async function submit() {
       </div>
       <p class="report-hint">{{ t('UITribeReport_OpponentsHint') }}</p>
       <div class="report-scroll">
-        <div v-if="playersLoading" class="report-empty"><van-loading size=".56rem" color="#55ffe2" /></div>
+        <div v-if="playersLoading" class="report-empty"><van-loading size=".56rem" color="#4099E0" /></div>
         <p v-else-if="playersError" class="report-empty">{{ t('MSG_LoadFail') }}</p>
         <div v-else-if="!players.length" class="report-empty-state">
-          <svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-            <rect x="5" y="6" width="22" height="30" rx="4" transform="rotate(-14 5 6)" fill="#7791B4" stroke="#B6C8E1" stroke-width="1" />
-            <rect x="17" y="11" width="23" height="31" rx="4" fill="#566F90" stroke="#C2D0E4" stroke-width="1" />
-            <path d="M28.5 19L32.5 25L28.5 31L24.5 25L28.5 19Z" fill="#B8DCE4" />
-          </svg>
+          <van-icon name="shield-o" size="0.62rem" />
           <strong>{{ t('UITribeReport_NoOpponents') }}</strong>
           <p>{{ t('UITribeReport_NoOpponentsHint') }}</p>
         </div>
@@ -163,20 +159,21 @@ async function submit() {
 </template>
 
 <style scoped lang="scss">
+// 举报页沿用安全卫士面板的蓝色强调色（页签 #4099E0、统计卡渐变），深浅主题一致；上游原为青绿色。
 .safety-report { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-top: .35rem; font-size: .37rem; text-align: left; }
 .report-heading { display: flex; align-items: center; justify-content: space-between; gap: .2rem; strong { font-size: .44rem; } > span { color: #e0e5ee; font-size: .29rem; flex-shrink: 0; } }
 .report-hint { margin: .1rem 0 .25rem; color: #d2d8e4; font-size: .29rem; }
 .report-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .report-players { background: rgba(19, 32, 57, .48); border-radius: .45rem; overflow: hidden; }
 .report-player { display: flex; align-items: center; gap: .24rem; min-height: 1.6rem; padding: .2rem .3rem; box-sizing: border-box; border-bottom: 1px solid rgba(255,255,255,.12); &:last-child { border-bottom: 0; } }
-.report-player--selected { background: rgba(0, 111, 113, .55); }
+.report-player--selected { background: rgba(63, 153, 224, .4); }
 .report-avatar { width: .853rem; height: .853rem; display: grid; place-items: center; border-radius: 50%; background: #637c98; flex-shrink: 0; font-size: .4rem; }
 .report-identity { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: .1rem; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .35rem; } small { flex-shrink: 0; color: #edf0f5; font-size: .26rem; } }
 .report-presence { flex-shrink: 0; font-size: .26rem; color: #d2d8e4; margin-left: auto; }
-input[type=checkbox] { flex-shrink: 0; appearance: none; width: .48rem; height: .48rem; margin: 0 0 0 .1rem; border: 1px solid #a5b0c3; border-radius: .1rem; &:checked { background: #55ffe2; border-color: #55ffe2; &::after { content: '✓'; display: block; color: #145d59; font-weight: bold; line-height: .46rem; text-align: center; } } }
+input[type=checkbox] { flex-shrink: 0; appearance: none; width: .48rem; height: .48rem; margin: 0 0 0 .1rem; border: 1px solid #a5b0c3; border-radius: .1rem; &:checked { background: #4099E0; border-color: #4099E0; &::after { content: '✓'; display: block; color: #fff; font-weight: bold; line-height: .46rem; text-align: center; } } }
 .report-more { font-size: .26rem; text-align: right; color: #d2d8e4; margin: .2rem 0 0; }
-.report-footer { display: flex; align-items: center; gap: .2rem; justify-content: space-between; margin-top: .3rem; border-top: 1px solid rgba(255,255,255,.16); padding-top: .16rem; > span { font-size: .32rem; } .selected { color: #55ffe2; } }
-.report-submit { min-height: 1.07rem; width: 57%; padding: .2rem .3rem; border: 0; border-radius: .36rem; background: linear-gradient(180deg,#40b8b0,#0a7b88); color: white; font-size: .42rem; font-weight: 700; &:disabled { background: rgba(155,175,205,.28); color: rgba(240,245,255,.5); } }
+.report-footer { display: flex; align-items: center; gap: .2rem; justify-content: space-between; margin-top: .3rem; border-top: 1px solid rgba(255,255,255,.16); padding-top: .16rem; > span { font-size: .32rem; } .selected { color: #4099E0; } }
+.report-submit { min-height: 1.07rem; width: 57%; padding: .2rem .3rem; border: 0; border-radius: .36rem; background: linear-gradient(165deg, rgb(104, 189, 254) 7.5%, rgb(63, 153, 224) 71.9%); color: white; font-size: .42rem; font-weight: 700; &:disabled { background: rgba(155,175,205,.28); color: rgba(240,245,255,.5); } }
 .report-confirm-header { display: flex; align-items: center; justify-content: center; position: relative; border-bottom: 1px solid rgba(255,255,255,.16); padding: .1rem 0 .7rem; margin-bottom: .6rem; strong { font-size: .42rem; } button { position: absolute; left: 0; top: .1rem; border: 0; padding: 0; background: transparent; color: #d2d8e4; font-size: .32rem; &:disabled { opacity: .5; } } }
 .report-scroll--confirmed { flex: 0 1 auto; max-height: 3.3rem; margin-top: .4rem; .report-player { min-height: 1.1rem; padding: .22rem .35rem; } }
 .report-remark-label { display: flex; gap: .25rem; align-items: baseline; margin: .6rem 0 .35rem; small { font-size: .28rem; color: #d2d8e4; } }
@@ -184,5 +181,6 @@ textarea { box-sizing: border-box; width: 100%; min-height: 1.2rem; flex: 1; res
 .report-optional { margin: .65rem 0 .5rem; }
 .report-submit--full { width: 100%; flex-shrink: 0; }
 .report-empty { text-align: center; color: #d2d8e4; padding: 1rem 0; }
-.report-empty-state { min-height: 4.8rem; padding: .55rem .35rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; border-radius: .45rem; background: rgba(19,32,57,.48); text-align: center; strong { font-size: .43rem; } p { margin: 0; color: #d2d8e4; font-size: .32rem; } }
+// 空状态与「封禁名单」一致：盾牌图标 + 文案，无底框，在列表区域内居中。
+.report-empty-state { min-height: 100%; padding: 0 .35rem; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .24rem; color: rgba(249,249,249,.8); text-align: center; strong { font-size: .34rem; font-weight: 400; } p { margin: 0; color: rgba(249,249,249,.6); font-size: .29rem; } }
 </style>

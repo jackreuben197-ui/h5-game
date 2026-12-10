@@ -477,7 +477,14 @@ function startOfDay(date: Date): Date {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   justify-items: center;
+  // 弹层背景在深浅主题下都是深色，显式白字，避免浅色主题继承黑色正文色看不清。
+  color: #fff;
   opacity: 0.7;
+
+  @include theme-light-own {
+    opacity: 1;
+    font-weight: 600;
+  }
 
   span {
     font-size: 0.26667rem;

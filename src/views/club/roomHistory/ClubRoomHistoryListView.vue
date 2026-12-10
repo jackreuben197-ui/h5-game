@@ -760,25 +760,17 @@ onMounted(() => {
     .stats-label,
     .sub-value,
     .history-meta-sub,
-    .fee-line,
     .list-status {
       color: rgba(0, 0, 0, 0.65);
     }
 
     .stats-value,
     .sub-metric strong,
-    .room-name,
-    .fee-value {
+    .room-name {
       color: #000000;
     }
 
-    .fee-chip {
-      background: rgba(0, 0, 0, 0.04);
-    }
-
-    .chevron {
-      filter: invert(1);
-    }
+    // 牌局卡片在深浅主题下都是红底，服务费 / 保险和箭头保持白色，不跟随浅色主题改黑。
   }
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast, showToast } from 'vant'
-import { t } from '@/i18n'
+import { t, textI18n } from '@/i18n'
 import {
   canPromptInstall,
   isStandaloneDisplay,
@@ -13,6 +13,8 @@ import {
   isIosNativeSafari,
 } from '@/utils/iosWebClip'
 import AppInstallGuide from '@/components/AppInstallGuide.vue'
+import addHomeGuide from '@/assets/images/add_home_guide.jpg'
+import addHomeGuideEn from '@/assets/images/add_home_guide_en.jpg'
 import { sanitizeRichHtml } from '@/utils/safeHtml'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost, isPrivateDomainMode } from '@/utils/channelPackage'
@@ -115,6 +117,18 @@ const availableSteps = computed<number[]>(() => {
 const stepIndex = ref(0)
 const currentStep = computed(() => availableSteps.value[stepIndex.value] ?? 0)
 const popupNoticeIndex = ref(0)
+
+// iOS 无法自动安装（第三方浏览器 / 内嵌 WebView）时的手动“添加到主屏幕”引导。
+const showAddHomeGuide = ref(false)
+
+const currentGuideImage = computed(() => {
+  const loc = textI18n.locale.value
+  return loc === 'cn' || loc === 'zh' ? addHomeGuide : addHomeGuideEn
+})
+
+function closeAddHomeGuide(): void {
+  showAddHomeGuide.value = false
+}
 
 // 兜底：三类数据全为空时直接关闭（正常情况下调用方不会打开面板）
 onMounted(() => {
@@ -246,6 +260,9 @@ async function copyAllUrls(): Promise<void> {
 }
 
 // ==================== 步骤1/3 操作 ====================
+// 下载APP按钮（含“点击查看安装教程”）暂时隐藏：等外包修复下载流程后改回 true 即可恢复展示。
+const SHOW_DOWNLOAD_APP_BUTTON = false
+
 const installGuideMode = ref<'shortcut' | 'profile'>('shortcut')
 const showInstallGuide = ref(false)
 const isDownloading = ref(false)
@@ -309,9 +326,9 @@ async function onSecondaryAction(): Promise<void> {
     return
   }
 
-  // 快捷方式只展示分享菜单教程，不下载描述文件，也不要求进入系统设置。
+  // iOS 设备：统一展示 iOS 专用的“添加到主屏幕”图文引导弹窗
   if (isIos()) {
-    openInstallGuide('shortcut')
+    showAddHomeGuide.value = true
     return
   }
 
@@ -349,7 +366,10 @@ async function onSecondaryAction(): Promise<void> {
           <div class="notification-panel__app-title" v-html="downloadAppData.title"></div>
           <!-- eslint-enable vue/no-v-html -->
         </div>
-        <div class="notification-panel__actions">
+        <div
+          class="notification-panel__actions"
+          :class="{ 'notification-panel__actions--single': !SHOW_DOWNLOAD_APP_BUTTON }"
+        >
           <button
             class="notification-panel__btn notification-panel__btn--secondary"
             type="button"
@@ -358,7 +378,7 @@ async function onSecondaryAction(): Promise<void> {
             <img src="@/assets/icons/icon_layer.svg" alt="" />
             <span>{{ t('UILanding_Table') }}</span>
           </button>
-          <div class="notification-panel__download-action">
+          <div v-if="SHOW_DOWNLOAD_APP_BUTTON" class="notification-panel__download-action">
             <button
               class="notification-panel__btn notification-panel__btn--primary"
               type="button"
@@ -509,6 +529,29 @@ async function onSecondaryAction(): Promise<void> {
       </div>
     </div>
     <AppInstallGuide v-model:show="showInstallGuide" :mode="installGuideMode" />
+
+    <Teleport to="body">
+      <Transition name="a2h-pop">
+        <div v-if="showAddHomeGuide" class="a2h-guide-overlay" @click.self="closeAddHomeGuide">
+          <div class="a2h-guide">
+            <button
+              class="a2h-guide__close"
+              type="button"
+              aria-label="Close"
+              @click="closeAddHomeGuide"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="6" y1="6" x2="18" y2="18" />
+                <line x1="18" y1="6" x2="6" y2="18" />
+              </svg>
+            </button>
+            <div class="a2h-guide__body">
+              <img :src="currentGuideImage" alt="" class="a2h-guide__img" />
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -682,6 +725,10 @@ async function onSecondaryAction(): Promise<void> {
   align-items: start;
   gap: 0.2rem;
   justify-content: center;
+
+  &--single {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .notification-panel__btn {
@@ -1038,5 +1085,103 @@ async function onSecondaryAction(): Promise<void> {
   span {
     margin-left: 0.05rem;
   }
+}
+
+/* ============ 手动“添加到主屏幕”引导（tutorial card）============ */
+.a2h-guide-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom, 16px));
+  z-index: 100000006;
+}
+
+.a2h-guide {
+  position: relative;
+  width: 100%;
+  max-width: 380px;
+  max-height: 90vh;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+
+  &__close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.08);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 10;
+    color: #444444;
+    transition: background-color 0.2s, transform 0.15s;
+
+    svg {
+      width: 14px;
+      height: 14px;
+    }
+
+    &:hover {
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    &:active {
+      background: rgba(0, 0, 0, 0.2);
+      transform: scale(0.92);
+    }
+  }
+
+  &__body {
+    position: relative;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  &__img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+}
+
+.a2h-pop-enter-active,
+.a2h-pop-leave-active {
+  transition: opacity 0.4s ease;
+}
+
+.a2h-pop-enter-active .a2h-guide,
+.a2h-pop-leave-active .a2h-guide {
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.a2h-pop-enter-from,
+.a2h-pop-leave-to {
+  opacity: 0;
+}
+
+.a2h-pop-enter-from .a2h-guide,
+.a2h-pop-leave-to .a2h-guide {
+  transform: translateY(100%);
 }
 </style>

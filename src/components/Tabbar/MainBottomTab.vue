@@ -190,9 +190,15 @@ const roomListStore = useRoomListStore()
 const mttListStore = useMttListStore()
 const gameStore = useGameStore()
 // 动态菜单必须等俱乐部配置、牌桌和赛事三份数据全部稳定后一次性出现。
-const tabsReady = ref(!isChannelPackage.value || tabsStore.committedChannelTabs.length > 0)
+// 官网链接（带 channel）的 A/B 由登录前配置的 official_link 决定，返回前同样只保留底栏占位，
+// 否则会先画版本 A 再切到版本 B。
+const tabsReady = ref(
+  isChannelPackage.value
+    ? tabsStore.committedChannelTabs.length > 0
+    : appConfigStore.officialLinkReady,
+)
 const displayedTabs = ref<TabItem[]>([])
-const isStabilizingTabs = ref(isChannelPackage.value)
+const isStabilizingTabs = ref(isChannelPackage.value || !appConfigStore.officialLinkReady)
 
 const channelClubId = computed(() =>
   toSafeInt(
@@ -274,6 +280,7 @@ const stableDynamicItems: Record<'mtt' | 'poker', TabItem> = {
 function resolveCommittedTabs(): TabItem[] {
   if (isVersionC.value) return candidateTabs.value.map(tab => ({ ...tab }))
   if (!isChannelPackage.value) {
+    if (!appConfigStore.officialLinkReady) return []
     return candidateTabs.value.map((tab) => ({ ...tab }))
   }
   // 渠道 A/B 与动态玩法均未确认时保持底栏占位，不能先画版本 A 再切版本 B。
@@ -440,8 +447,14 @@ function handleWindowResize(): void {
   refreshPathByCurrentTab()
 }
 
-watch([activeIndex, () => displayedTabs.value.length], ([newIndex]) => {
+watch([activeIndex, () => displayedTabs.value.length], ([newIndex, tabCount], [, previousCount]) => {
   if (!svgRef.value) return
+  // 占位底栏首次填入菜单时直接定位，不从占位中心滑向当前页签。
+  if (!previousCount && tabCount) {
+    stopAnimation()
+    renderPath(indexToCenter(newIndex))
+    return
+  }
   startPathAnimation(newIndex)
 })
 
@@ -468,6 +481,12 @@ async function stabilizeDynamicTabs(): Promise<void> {
           : Promise.resolve(),
       ])
     }
+  } else if (!appConfigStore.officialLinkReady) {
+    // 与启动流程共用同一个登录前配置请求；失败时按服务端默认的版本 A 展示。
+    await appConfigStore.ensurePlatformDomainsReady().catch((error) => {
+      console.warn('[main-bottom-tab] resolve official link failed:', error)
+      return false
+    })
   }
 
   if (!componentMounted || revision !== stabilizationRevision) return

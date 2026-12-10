@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { useGameStore } from '@/stores/game'
 
-const props = withDefaults(defineProps<{ standalone?: boolean; sticky?: boolean }>(), {
-  standalone: false,
-  sticky: false,
-})
+const props = withDefaults(
+  defineProps<{ standalone?: boolean; sticky?: boolean; hideInvite?: boolean }>(),
+  {
+    standalone: false,
+    sticky: false,
+    hideInvite: false,
+  },
+)
 
 const gameStore = useGameStore()
 
@@ -39,6 +44,7 @@ function openGuestAuth(mode: 'login' | 'register'): void {
         {{ t('UIClub_Mlist_denglu') }}
       </button>
     </div>
+    <ChannelClubInviteButton v-if="!props.hideInvite" class="home-top-bar__invite" />
   </div>
 </template>
 
@@ -93,6 +99,10 @@ function openGuestAuth(mode: 'login' | 'register'): void {
   &:active {
     opacity: 0.85;
   }
+}
+
+.home-top-bar :deep(.home-top-bar__invite) {
+  margin-left: auto;
 }
 
 .home-top-bar__btn--register {

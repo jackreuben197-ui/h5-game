@@ -39,6 +39,8 @@ import GameClubSelector from '@/components/GameClubSelector.vue'
 import HomeBannerSwiper from '@/components/HomeBannerSwiper.vue'
 import ChannelClubInfoPanel from '@/components/Club/ChannelClubInfoPanel.vue'
 import HomeTopBar from '@/components/HomeTopBar.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
+import inviteShareIcon from '@/assets/channelC/invite-share.svg'
 import HomeNewView from '@/views/home/HomeNewView.vue'
 import { useGameStore } from '@/stores/game'
 import PokerGameList from '@/views/home/gameList.vue'
@@ -1098,7 +1100,7 @@ onBeforeUnmount(() => {
     }"
   >
     <!-- 0. 正式首页统一承载游客/真实账号；游客仅额外显示注册、登录入口。 -->
-    <HomeTopBar />
+    <HomeTopBar :hide-invite="homeContentMode === 'zones'" />
 
     <!-- 1. 顶部俱乐部介绍轮播图 -->
     <div class="home-header">
@@ -1167,8 +1169,9 @@ onBeforeUnmount(() => {
           class="home-default-sections home-swap-panel"
         >
           <!-- 4. 游戏模块 -->
-          <div class="section-header">
+          <div class="section-header section-header--game-center">
             <span class="section-title">{{ t('UIHome_Text3') }}</span>
+            <ChannelClubInviteButton class="home-section-invite" :icon="inviteShareIcon" />
           </div>
           <div class="game-center-scroll">
             <div class="game-center-track">
@@ -1689,6 +1692,34 @@ onBeforeUnmount(() => {
     @include theme-light {
       color: #000;
     }
+  }
+}
+
+.section-header--game-center {
+  position: relative;
+}
+
+.section-header--game-center :deep(.home-section-invite) {
+  --club-invite-icon-size: 0.58rem;
+  position: absolute;
+  top: 0.12rem;
+  right: 0;
+  bottom: 0;
+  flex-direction: row;
+  gap: 0.06rem;
+  min-width: 0;
+  max-width: none;
+  color: #f9f9f9;
+  font-size: 0.28rem;
+  line-height: 1;
+  white-space: nowrap;
+
+  @include theme-light-own {
+    color: #000;
+  }
+
+  > span:last-child {
+    display: block;
   }
 }
 

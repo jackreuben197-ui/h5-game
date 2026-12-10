@@ -1,6 +1,6 @@
 import { createApp, watch, type App as VueApp } from 'vue'
-import App from './App.vue'
 import router from './router'
+import App from './App.vue'
 // 函数式 Toast 不会自动按模板组件注入样式，这里在入口统一引入。
 import 'vant/es/dialog/style'
 import 'vant/es/toast/style'

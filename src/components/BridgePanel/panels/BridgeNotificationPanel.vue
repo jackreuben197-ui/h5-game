@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { showFailToast, showSuccessToast, showToast } from 'vant'
+import { showFailToast, showLoadingToast, showSuccessToast, showToast } from 'vant'
 import { t } from '@/i18n'
 import {
   canPromptInstall,
@@ -18,6 +18,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { recordDebugEvent } from '@/utils/debugCapture'
 import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
 import type {
   MiscH5DisplayDownloadApp as DownloadAppData,
@@ -268,8 +269,9 @@ async function onDownload(): Promise<void> {
   }
 
   isDownloading.value = true
+  const loadingToast = showLoadingToast({ message: t('UILanding_Text18') + '…', duration: 0 })
   try {
-    showToast({ message: t('UILanding_Text18') + '…', duration: 1500 })
+    recordDebugEvent('[web-clip]', 'resolve-app-config')
     // 沿用站点子路径和渠道图标/名称配置，生成打开当前 H5 的 Web Clip。
     const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
     const club = isChannelPackageHost()
@@ -279,15 +281,21 @@ async function onDownload(): Promise<void> {
       club,
       new URL('icon-192.png', appBaseUrl).toString(),
     )
+    recordDebugEvent('[web-clip]', 'app-config-ready', { hasCustomIcon: appConfig.hasCustomIcon })
     await installIosWebClip({
       label: appConfig.label,
       url: appBaseUrl,
       iconUrl: appConfig.iconUrl,
     })
+    loadingToast.close()
     // 是否允许下载及是否完成安装由 iOS 确认，前端不提前提示成功。
   } catch (err) {
+    loadingToast.close()
     console.error('[web-clip] install failed:', err)
-    showFailToast(t('UILanding_Fail') + '，' + t('UILanding_Text23'))
+    showFailToast(
+      t('UILanding_Fail') + '，' + t(err instanceof Error && err.name === 'TimeoutError'
+        ? 'adaptation10126' : 'UILanding_Text23'),
+    )
   } finally {
     isDownloading.value = false
   }

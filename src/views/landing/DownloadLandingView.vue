@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { showFailToast, showSuccessToast, showToast } from 'vant'
+import { showFailToast, showLoadingToast, showSuccessToast, showToast } from 'vant'
 import { postMiscH5DisplayApi } from '@/api/misc'
 import type { MiscH5DisplayDownloadApp } from '@/api/models/misc'
 import {
@@ -20,6 +20,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { recordDebugEvent } from '@/utils/debugCapture'
 import { t } from '@/i18n'
 
 const log = createLogger('[download-landing]')
@@ -83,8 +84,9 @@ async function onAddToHomeScreen(): Promise<void> {
 
   // iOS 原生 Safari：下发 mobileconfig 描述文件，一键添加到桌面（安装时需信任未签名描述文件）
   if (isIosNativeSafari()) {
+    const loadingToast = showLoadingToast({ message: t('UILanding_Text18') + '…', duration: 0 })
     try {
-      showToast({ message: t('UILanding_Text18') + "…", duration: 1500 })
+      recordDebugEvent('[web-clip]', 'resolve-app-config')
       // 部署可能位于站点子路径，用 BASE_URL 解析成绝对地址，避免固定 '/' 打到站点根导致 404。
       const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
       const club = isChannelPackageHost()
@@ -95,20 +97,20 @@ async function onAddToHomeScreen(): Promise<void> {
         new URL('icon-192.png', appBaseUrl).toString(),
         appName.value,
       )
+      recordDebugEvent('[web-clip]', 'app-config-ready', { hasCustomIcon: appConfig.hasCustomIcon })
       await installIosWebClip({
         label: appConfig.label,
         url: appBaseUrl,
         iconUrl: appConfig.iconUrl,
       })
-      setTimeout(() => {
-        showToast({
-          message: t('UILanding_Done') + "，" + t('UILanding_Text19') + " " + t('UIMine_btn_setting') + " → " + t('UILanding_Text20') + " → VPN " + t('UILanding_Text21') + " " + t('UILanding_Text22'),
-          duration: 5000,
-        })
-      }, 1500)
+      loadingToast.close()
     } catch (err) {
+      loadingToast.close()
       log.error('[web-clip] install failed:', err)
-      showFailToast(t('UILanding_Fail') + "，" + t('UILanding_Text23'))
+      showFailToast(
+        t('UILanding_Fail') + '，' + t(err instanceof Error && err.name === 'TimeoutError'
+          ? 'adaptation10126' : 'UILanding_Text23'),
+      )
     }
     return
   }

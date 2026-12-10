@@ -17,11 +17,13 @@ import { useAppConfigStore } from '@/stores/appConfig'
 import { useGameStore } from '@/stores/game'
 import { type ClubInfo, useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 
 const router = useRouter()
 const appConfigStore = useAppConfigStore()
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
+const { clubBalance } = useChannelClubAccess()
 const isChannelPackage = computed(() => {
   void appConfigStore.globalConfig
   return isChannelPackageHost()
@@ -52,7 +54,9 @@ const clubNameText = computed(
       .trim() || t('UILobby_Menu_menu_btn_club'),
 )
 const clubGoldText = computed(() =>
-  gameStore.isRealUser ? toSafeNumber(currentClub.value?.user_gold) / 100 : 0,
+  isChannelPackage.value
+    ? clubBalance.value
+    : gameStore.isRealUser ? toSafeNumber(currentClub.value?.user_gold) / 100 : 0,
 )
 
 function toSafeString(value: unknown): string {

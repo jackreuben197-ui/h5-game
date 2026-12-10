@@ -1,3 +1,5 @@
+import { recordDebugEvent } from './debugCapture.ts'
+
 // iOS Web Clip 描述文件（.mobileconfig）生成与下载
 //
 // 用途：iOS 上唯一"一键添加到桌面"的合法手段，绕开 Safari "分享→添加到主屏幕"的三步操作。
@@ -63,18 +65,18 @@ interface WebClipOptions {
  * 将远程图片 URL 读成 base64（不含 data: 前缀）。
  * 注意：图片必须支持 CORS 或与当前页同源，否则 fetch 会失败。
  */
-async function fetchIconAsBase64(iconUrl: string): Promise<string> {
-  if (iconUrl.startsWith('data:')) {
-    const commaIdx = iconUrl.indexOf(',')
-    return commaIdx >= 0 ? iconUrl.slice(commaIdx + 1) : ''
-  }
-
-  const res = await fetch(iconUrl)
+async function readIconAsBase64(iconUrl: string, signal?: AbortSignal): Promise<string> {
+  const res = await fetch(iconUrl, { signal })
+  recordDebugEvent('[web-clip]', 'icon-response', {
+    status: res.status,
+    contentType: res.headers.get('Content-Type'),
+  })
   if (!res.ok) throw new Error(`fetch icon failed: ${res.status}`)
   const blob = await res.blob()
+  recordDebugEvent('[web-clip]', 'icon-body-ready', { bytes: blob.size, type: blob.type })
   return await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
-    reader.onloadend = () => {
+    reader.onload = () => {
       const result = reader.result
       if (typeof result !== 'string') {
         reject(new Error('FileReader result is not string'))
@@ -85,8 +87,32 @@ async function fetchIconAsBase64(iconUrl: string): Promise<string> {
       resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result)
     }
     reader.onerror = () => reject(reader.error ?? new Error('FileReader error'))
+    reader.onabort = () => reject(new Error('FileReader aborted'))
     reader.readAsDataURL(blob)
   })
+}
+
+async function fetchIconAsBase64(iconUrl: string): Promise<string> {
+  if (iconUrl.startsWith('data:')) {
+    const commaIdx = iconUrl.indexOf(',')
+    return commaIdx >= 0 ? iconUrl.slice(commaIdx + 1) : ''
+  }
+
+  const controller =typeof AbortController === 'undefined' ? undefined : new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('Web Clip icon preparation timed out after 15s')
+      error.name = 'TimeoutError'
+      reject(error)
+      controller?.abort()
+    }, 15000)
+  })
+  try {
+    return await Promise.race([readIconAsBase64(iconUrl, controller?.signal), timeout])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 /**
@@ -97,11 +123,13 @@ function uuidV4(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().toUpperCase()
   }
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0
-    const v = c === 'x' ? r : (r & 0x3) | 0x8
-    return v.toString(16)
-  }).toUpperCase()
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'
+    .replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0
+      const v = c === 'x' ? r : (r & 0x3) | 0x8
+      return v.toString(16)
+    })
+    .toUpperCase()
 }
 
 /**
@@ -119,6 +147,9 @@ function escapeXml(s: string): string {
 /**
  * 拼装 .mobileconfig 的 plist XML 字符串。
  * 内层 payload 是 Web Clip，外层是 Configuration profile。
+ * IsRemovable 控制图标能否从主屏幕单独删除，描述文件本身仍允许移除。
+ * 删除入口：设置 → 通用 → VPN 与设备管理 → 对应描述文件 → 移除描述文件；
+ * 移除描述文件时，其添加的主屏幕图标会一并删除。
  */
 function buildMobileConfigXml(opts: Required<WebClipOptions>, iconBase64: string): string {
   const innerUuid = uuidV4()
@@ -143,7 +174,7 @@ function buildMobileConfigXml(opts: Required<WebClipOptions>, iconBase64: string
       <key>IgnoreManifestScope</key>
       <true/>
       <key>IsRemovable</key>
-      <true/>
+      <false/>
       <key>Label</key>
       <string>${label}</string>
       <key>PayloadDescription</key>
@@ -187,20 +218,8 @@ function buildMobileConfigXml(opts: Required<WebClipOptions>, iconBase64: string
 `
 }
 
-/**
- * 把 UTF-8 字符串转 base64（btoa 不支持非 ASCII，必须先 UTF-8 编码）。
- */
-function utf8ToBase64(s: string): string {
-  if (typeof TextEncoder !== 'undefined') {
-    const bytes = new TextEncoder().encode(s)
-    let binary = ''
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i])
-    }
-    return btoa(binary)
-  }
-  return btoa(unescape(encodeURIComponent(s)))
-}
+// Safari 接管下载时页面不会卸载，保留当前 URL 供系统读取；下一次下载时释放上一份。
+let pendingProfileUrl: string | undefined
 
 /**
  * 触发 iOS 安装 Web Clip 描述文件。
@@ -208,12 +227,17 @@ function utf8ToBase64(s: string): string {
  * 调用前应先用 `isIosNativeSafari()` 判断；其他环境调用本函数不会成功，
  * 应在 UI 层引导用户复制链接到 Safari 打开。
  *
- * 工作原理：构造完整的 .mobileconfig XML，base64 后包成 data URL 设置给 location.href。
- * iOS Safari 看到 `application/x-apple-aspen-config` MIME 会弹"是否允许下载描述文件"。
+ * 工作原理：构造完整的 .mobileconfig XML，以正确 MIME 的 Blob URL 交给 Safari。
+ * iOS 27 Safari 对同一内容的 data: 跳转不弹下载提示，Blob URL 可正常触发系统流程。
+ * 是否弹出下载提示由 Safari 决定，设置 location.href 不代表下载成功。
  *
  * @throws 如果 iconUrl 跨域且服务器没开 CORS，fetch 会失败
  */
 export async function installIosWebClip(opts: WebClipOptions): Promise<void> {
+  recordDebugEvent('[web-clip]', 'icon-request', {
+    // 只记录资源路径，避免把 URL 查询参数中的邀请码等内容带入诊断日志。
+    icon: opts.iconUrl.split(/[?#]/)[0],
+  })
   const filled: Required<WebClipOptions> = {
     identifier: 'com.newpkr.webclip',
     fullScreen: true,
@@ -222,11 +246,31 @@ export async function installIosWebClip(opts: WebClipOptions): Promise<void> {
     ...opts,
   }
 
-  const iconBase64 = await fetchIconAsBase64(opts.iconUrl)
+  let iconBase64: string
+  try {
+    iconBase64 = await fetchIconAsBase64(opts.iconUrl)
+  } catch (error) {
+    recordDebugEvent('[web-clip]', 'icon-preparation-failed', error)
+    throw error
+  }
   const xml = buildMobileConfigXml(filled, iconBase64)
-  const dataUrl = `data:application/x-apple-aspen-config;base64,${utf8ToBase64(xml)}`
+  const profile = new Blob([xml], { type: 'application/x-apple-aspen-config' })
+  const profileUrl = URL.createObjectURL(profile)
 
-  // 必须用 location.href 跳转，iOS Safari 才会识别 MIME 触发安装流程。
-  // 用 <a download> 或 window.open 都不行（前者下载到"文件"App，后者新标签页打开会失败）。
-  window.location.href = dataUrl
+  recordDebugEvent('[web-clip]', 'profile-ready', {
+    bytes: profile.size,
+    transport: 'blob',
+    userAgent: window.navigator.userAgent,
+    userActivation: window.navigator.userActivation?.isActive,
+  })
+  recordDebugEvent('[web-clip]', 'navigation-requested')
+  try {
+    window.location.href = profileUrl
+  } catch (error) {
+    URL.revokeObjectURL(profileUrl)
+    throw error
+  }
+  if (pendingProfileUrl) URL.revokeObjectURL(pendingProfileUrl)
+  pendingProfileUrl = profileUrl
+  recordDebugEvent('[web-clip]', 'navigation-dispatched')
 }

@@ -5,6 +5,7 @@ import type { ExtendGameRecord } from '@/api/casino'
 import { useCasinoCatalog } from '@/composables/useCasinoCatalog'
 import { useCasinoGameLaunch } from '@/composables/useCasinoGameLaunch'
 import { useChannelCFeed } from '@/composables/useChannelCFeed'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import { useChannelCDataReady } from '@/composables/useChannelCDataReady'
 import { useChannelCNavigation } from '@/composables/useChannelCNavigation'
 import { buildChannelCSearchFeed } from '@/features/channelC/search'
@@ -31,6 +32,7 @@ const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
 const hasQuery = computed(() => Boolean(query.value.trim()))
+useRoomListPageActive(() => hasQuery.value)
 const cards = computed(() => {
   void multiLanguageTemplateVersion.value
   const locale = getLocale()

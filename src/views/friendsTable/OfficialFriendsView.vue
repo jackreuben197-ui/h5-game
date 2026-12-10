@@ -6,6 +6,7 @@ import { showGameToast } from '@/components/Toast'
 import { getLocale, t } from '@/i18n'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { useFriendsTableFeed } from '@/composables/useFriendsTableFeed'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import { useFriendTableEntry } from '@/composables/useFriendTableEntry'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -23,6 +24,7 @@ const router = useRouter()
 const game = useGameStore()
 const user = useUserInfoStore()
 const { visibleRooms, resolveRoomClub, loading } = useFriendsTableFeed()
+useRoomListPageActive()
 const { enterFriendRoom } = useFriendTableEntry()
 const joiningId = ref<string | null>(null)
 const selectedFilter = ref<FriendsTableFilter>('all')

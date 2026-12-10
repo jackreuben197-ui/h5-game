@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { showFailToast, showSuccessToast, showToast } from 'vant'
+import { showFailToast, showLoadingToast, showSuccessToast, showToast } from 'vant'
 import { t, textI18n } from '@/i18n'
 import {
   canPromptInstall,
@@ -20,6 +20,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost, isPrivateDomainMode } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { recordDebugEvent } from '@/utils/debugCapture'
 import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
 import type {
   MiscH5DisplayDownloadApp as DownloadAppData,
@@ -260,8 +261,9 @@ async function copyAllUrls(): Promise<void> {
 }
 
 // ==================== 步骤1/3 操作 ====================
-// 下载APP按钮（含“点击查看安装教程”）暂时隐藏：等外包修复下载流程后改回 true 即可恢复展示。
-const SHOW_DOWNLOAD_APP_BUTTON = false
+// 下载APP按钮（含“点击查看安装教程”）：dev_refactor_1210 修复了 iOS 27 描述文件下载（Blob URL），恢复展示；
+// 如需再次隐藏，改为 false 即可。
+const SHOW_DOWNLOAD_APP_BUTTON = true
 
 const installGuideMode = ref<'shortcut' | 'profile'>('shortcut')
 const showInstallGuide = ref(false)
@@ -293,8 +295,9 @@ async function onDownload(): Promise<void> {
   }
 
   isDownloading.value = true
+  const loadingToast = showLoadingToast({ message: t('UILanding_Text18') + '…', duration: 0 })
   try {
-    showToast({ message: t('UILanding_Text18') + '…', duration: 1500 })
+    recordDebugEvent('[web-clip]', 'resolve-app-config')
     // 沿用站点子路径和渠道图标/名称配置，生成打开当前 H5 的 Web Clip。
     const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
     const club = isChannelPackageHost()
@@ -304,15 +307,21 @@ async function onDownload(): Promise<void> {
       club,
       new URL('icon-192.png', appBaseUrl).toString(),
     )
+    recordDebugEvent('[web-clip]', 'app-config-ready', { hasCustomIcon: appConfig.hasCustomIcon })
     await installIosWebClip({
       label: appConfig.label,
       url: appBaseUrl,
       iconUrl: appConfig.iconUrl,
     })
+    loadingToast.close()
     // 是否允许下载及是否完成安装由 iOS 确认，前端不提前提示成功。
   } catch (err) {
+    loadingToast.close()
     console.error('[web-clip] install failed:', err)
-    showFailToast(t('UILanding_Fail') + '，' + t('UILanding_Text23'))
+    showFailToast(
+      t('UILanding_Fail') + '，' + t(err instanceof Error && err.name === 'TimeoutError'
+        ? 'adaptation10126' : 'UILanding_Text23'),
+    )
   } finally {
     isDownloading.value = false
   }

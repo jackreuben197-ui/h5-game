@@ -31,6 +31,8 @@ import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import shopGlass from '@/assets/officialB/shop-glass.webp'
+import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 
 const props = defineProps<{
   official?: boolean
@@ -78,7 +80,7 @@ function openAccount(path: string) {
 </script>
 
 <template>
-  <header class="c-header">
+  <header class="c-header" :class="{ 'c-header--channel': !official }">
     <div class="c-logo" role="img" :aria-label="homeLogo ? logoLabel : 'PARTY HOLDEM'">
       <img v-if="homeLogo" class="c-logo-cms" :src="homeLogo" alt="" />
       <template v-else-if="isDark">
@@ -88,6 +90,7 @@ function openAccount(path: string) {
       <span v-else class="c-logo-full"><img :src="logo" alt="" /></span>
     </div>
     <div class="c-header-actions">
+      <ChannelClubBalance v-if="!official" />
       <GuestAuthActions class="c-auth-actions" />
       <button
         v-if="gameStore.isRealUser"
@@ -122,7 +125,7 @@ function openAccount(path: string) {
       </button>
     </div>
   </header>
-  <div class="c-quick-row">
+  <div class="c-quick-row" :class="{ 'c-quick-row--channel': !official }">
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
@@ -134,6 +137,7 @@ function openAccount(path: string) {
         <span>{{ t(action.label) }}</span>
       </button>
     </div>
+    <ChannelClubInviteButton v-if="!official" class="c-share-invite" />
     <ChannelCThemeSwitch />
   </div>
   <CasinoPromoBanner
@@ -213,6 +217,10 @@ function openAccount(path: string) {
   align-items: center;
   gap: 0.256rem;
 }
+.c-header--channel {
+  .c-logo { width: 3rem; }
+  .c-header-actions { gap: 0.14rem; }
+}
 .c-auth-actions {
   --guest-auth-button-height: 0.82rem;
   --guest-auth-button-padding: 0 0.4rem;
@@ -275,6 +283,21 @@ function openAccount(path: string) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.14rem;
 }
+.c-quick-actions:not(.c-quick-actions--official) {
+  flex: 1;
+  width: auto;
+  gap: 0.04rem;
+}
+// ChannelClubInviteButton has two root nodes: production builds do not give it this
+// component's scope attribute, so a plain scoped selector would not match.
+.c-quick-row :deep(.c-share-invite) {
+  --club-invite-color: #000c;
+  --club-invite-icon-size: 0.872rem;
+  align-self: flex-start;
+  margin-top: 0.15rem;
+  min-width: 1.05rem;
+  max-width: 1.4rem;
+}
 .c-quick-actions button {
   display: flex;
   flex-direction: column;
@@ -329,5 +352,9 @@ function openAccount(path: string) {
   .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
     max-height: clamp(100px, 9vw, 130px);
   }
+}
+.c-quick-row--channel .c-theme-switch {
+  transform: scale(1.5);
+  margin-left: 0.2rem;
 }
 </style>

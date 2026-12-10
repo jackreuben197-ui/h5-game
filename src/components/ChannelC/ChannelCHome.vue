@@ -19,6 +19,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useOfficialSupport } from '@/composables/useOfficialSupport'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { useChannelCFeed } from '@/composables/useChannelCFeed'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import { useChannelCFilters } from '@/composables/useChannelCFilters'
 import { useChannelCDataReady } from '@/composables/useChannelCDataReady'
 import { useChannelCNavigation } from '@/composables/useChannelCNavigation'
@@ -89,6 +90,7 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
 }
 const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, popularGames } =
   useChannelCFeed()
+useRoomListPageActive(() => section.value !== 'mtt')
 useChannelCVersionRouting()
 const ready = useChannelCDataReady(toRef(props, 'ready'))
 const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)

@@ -5,6 +5,8 @@ import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
 import { formatTxtMessage, type FormatArg, type FormatArgs } from './parser'
 import { createLogger } from '@/utils/logger'
+import { isChannelPackageHost } from '@/utils/channelPackage'
+import { formatClubCoinText } from './clubCoinText'
 
 const log = createLogger('[i18n]')
 
@@ -237,9 +239,12 @@ export function t(key: string, ...args: FormatArg[] | [FormatArgs]): string {
   applyPackageLocale(locale)
   const raw = i18n.get(key, key)
   const fallback = UPSTREAM_I18N_FALLBACK[key]
-  const message =
+  let message =
     (raw && raw !== key ? raw : fallback?.[locale as 'cn' | 'zh' | 'en' | 'pt'] ?? fallback?.en) ||
     key
+  if (message !== key && isChannelPackageHost()) {
+    message = formatClubCoinText(message, i18n.get('UICommon_Coin', 'UICommon_Coin'))
+  }
   return formatTxtMessage(message, args)
 }
 
@@ -267,6 +272,8 @@ export function tColon(label: string): string {
 }
 
 export function ucLabel(): string {
+  // Channel packages show the club's own coin, like upstream's formatClubCoinText in t().
+  if (isChannelPackageHost()) return t('UICommon_Coin')
   const locale = currentLocale.value
   if (locale === 'cn') return '联盟币'
   if (locale === 'zh') return '聯盟幣'

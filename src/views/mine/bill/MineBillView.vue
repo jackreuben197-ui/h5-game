@@ -40,33 +40,13 @@ const backgroundStyle = computed(() => ({
 
 const title = computed(() => t('UIMine_Bill'))
 
-const tabGoldTypes = [
-  {
-    get label() {
-      return ucLabel()
-    },
-    value: 1,
-  },
-  {
-    get label() {
-      return t('UIMine_ClubChips')
-    },
-    value: 2,
-  },
-  {
-    get label() {
-      return t('UIClub_Table')
-    },
-    value: 3,
-  },
-  {
-    get label() {
-      return t('UIMine_VIP_diamond')
-    },
-    value: 4,
-  },
+const tabGoldTypes = computed(() => [
+  { label: ucLabel(), value: 1 },
+  { label: t('UIMine_ClubChips'), value: 2 },
+  { label: t('UIClub_Table'), value: 3 },
+  { label: t('UIMine_VIP_diamond'), value: 4 },
 ].filter((item) => !hideDiamondElements || item.value !== 4)
-  .filter((item) => !isChannelPackage || (item.value !== 2 && item.value !== 3))
+  .filter((item) => !isChannelPackage || (item.value !== 2 && item.value !== 3)))
 
 const activeTab = ref(1)
 const loading = ref(false)

@@ -127,7 +127,12 @@ export function configurePlatformDomains(
 
   // 三种平台域名本身都属于官方包；只有其下的邀请码子域名按渠道包处理。
   platformMainDomains = Array.from(
-    new Set([...BUILT_IN_OFFICIAL_DOMAINS, ...typeOneDomains, ...typeTwoDomains, ...typeThreeDomains]),
+    new Set([
+      ...BUILT_IN_OFFICIAL_DOMAINS,
+      ...typeOneDomains,
+      ...typeTwoDomains,
+      ...typeThreeDomains,
+    ]),
   )
   platformOfficialMainDomains = typeTwoDomains
   // domain_type=1 专门用于生成俱乐部邀请二维码链接。
@@ -229,16 +234,21 @@ export function isTemporaryInviteHost(hostname: string = getEntryLocation().host
 
 export function isChannelPackageHost(hostname: string = window.location.hostname): boolean {
   if (isTemporaryInviteHost(hostname)) {
-    return isTemporaryInviteHost() &&
+    return (
+      isTemporaryInviteHost() &&
       !readOfficialChannel(getEntryLocation().href) &&
       Boolean(parseInviteParamsFromLocation().inviteCode)
+    )
   }
   // 本地带邀请码联调时仍走真实渠道接口，不注入演示俱乐部或牌桌。
   const localHost = hostname === 'localhost' || /^127(?:\.\d{1,3}){3}$/.test(hostname)
   if (
-    import.meta.env?.DEV && localHost &&
-    !readOfficialChannel(getEntryLocation().href) && parseInviteParamsFromLocation().inviteCode
-  ) return true
+    import.meta.env?.DEV &&
+    localHost &&
+    !readOfficialChannel(getEntryLocation().href) &&
+    parseInviteParamsFromLocation().inviteCode
+  )
+    return true
   // 渠道包联调：取消下面两行注释可强制按渠道域名处理。
   // void hostname
   if (TEST_CHANNEL_INVITE_CODE) return true
@@ -761,9 +771,7 @@ export function hasClubLinkParams(url: URL = new URL(window.location.href)): boo
   return false
 }
 
-export function parseInviteParamsFromLocation(
-  url: URL = getEntryLocation(),
-): ParsedQueryParams {
+export function parseInviteParamsFromLocation(url: URL = getEntryLocation()): ParsedQueryParams {
   const searchParams = url.searchParams
   const hashParams = getHashQueryParams(url.hash || '')
   const agentInviteCode = readParam(searchParams, hashParams, 'i')

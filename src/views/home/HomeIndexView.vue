@@ -63,6 +63,7 @@ import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { isH5OnlyDevMode } from '@/utils/h5OnlyDev'
 import ChannelCHome from '@/components/ChannelC/ChannelCHome.vue'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 
 import imgPa from '@/assets/images/minigame-newui/pa.svg'
 import imgMahjong from '@/assets/images/minigame-newui/ma.svg'
@@ -657,9 +658,7 @@ const showCasinoZoneCard = computed(() => !isChannelPackage.value || channelSect
 const showHotGamesSection = computed(() => !isChannelPackage.value || channelSections.value.casino)
 
 const currentJoinedClub = computed(() => userInfoStore.currentJoinedClub)
-const canManageChannelClub = computed(
-  () => isChannelPackage.value && Boolean(gameStore.isRealUser && currentJoinedClub.value),
-)
+const { canManageChannelClub } = useChannelClubAccess()
 const showChannelFloatingActions = computed(
   () => isHomeLayoutReady.value && canManageChannelClub.value,
 )

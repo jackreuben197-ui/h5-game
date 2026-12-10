@@ -22,7 +22,7 @@ test('channel menu version B keeps club management entry on match and table page
 
 test('club management entry is version-B-only and does not expose table creation', () => {
   assert.match(manageButtonSource, /isVersionB\.value/)
-  assert.match(manageButtonSource, /userInfoStore\.currentJoinedClub/)
+  assert.match(manageButtonSource, /canManageChannelClub\.value/)
   assert.match(manageButtonSource, /router\.push\('\/club\/detail'\)/)
   assert.doesNotMatch(manageButtonSource, /createTable|UIGuild_CreateTable/)
 })

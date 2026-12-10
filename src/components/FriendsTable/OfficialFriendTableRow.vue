@@ -72,7 +72,7 @@ function onAvatarError(event: Event): void {
         <span class="friend-table-name">{{ displayName }}</span>
         <span class="friend-table-footer">
           <span class="friend-table-duration"><AppSvgIcon name="clock" />{{ duration }}</span>
-          <img v-if="showUnionCoin" class="friend-table-currency" :src="chips" alt="UC" />
+          <img v-if="showUnionCoin" class="friend-table-currency" :src="chips" :alt="t('UIChannelC_AllianceCoin')" />
           <AppSvgIcon v-if="media" class="friend-table-media" :name="media.icon" :title="t(media.label)" />
           <span v-if="participated" class="friend-table-participated">{{ t('UIFriendsTable_Text3') }}</span>
         </span>

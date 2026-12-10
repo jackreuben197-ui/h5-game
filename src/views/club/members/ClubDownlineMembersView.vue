@@ -546,8 +546,8 @@ onMounted(async () => {
 
           <div class="member-assets" @click="openFundSheet(member)">
             <p class="asset-item">
-              <img :src="imgChips" alt="uc" />
-              <span class="asset-label">UC</span>
+              <img :src="imgChips" :alt="t('UIChannelC_AllianceCoin')" />
+              <span class="asset-label">{{ t('UIChannelC_AllianceCoin') }}</span>
               <strong class="asset-value">{{ formatUC(member.uc) }}</strong>
             </p>
             <p class="asset-item">

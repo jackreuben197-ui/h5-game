@@ -30,6 +30,7 @@ import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { isH5OnlyDevMode } from '@/utils/h5OnlyDev'
 import ChannelCHome from '@/components/ChannelC/ChannelCHome.vue'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 
 const router = useRouter()
 const route = useRoute()
@@ -249,10 +250,7 @@ function commitHomeContentMode(): void {
   homeContentMode.value = homeContentModeRaw.value
 }
 
-const currentJoinedClub = computed(() => userInfoStore.currentJoinedClub)
-const canManageChannelClub = computed(
-  () => isChannelPackage.value && Boolean(gameStore.isRealUser && currentJoinedClub.value),
-)
+const { canManageChannelClub } = useChannelClubAccess()
 const showChannelFloatingActions = computed(() => canManageChannelClub.value)
 
 function toSafeNumber(value: unknown): number {

@@ -466,7 +466,7 @@ onBeforeUnmount(() => {
   <nav
     class="bottom-tab"
     :class="{
-      'bottom-tab--channel-c': isVersionC || isOfficialVersionB,
+      'bottom-tab--channel-c': isChannelPackage || isOfficialVersionB,
       'bottom-tab--official-a': !isChannelPackage && !isOfficialVersionB,
     }"
     :aria-label="t('UITabbar_Text')"

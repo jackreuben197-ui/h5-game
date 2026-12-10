@@ -147,7 +147,7 @@ const pageTitle = computed(() => {
 
   if (pageType.value === 'system') return t('Msg3')
   if (pageType.value === 'credit') return t('UIClub_RoomSitApplyRecords_title')
-  if (pageType.value === 'uc') return "UC" + t('UIGuild_Fund_Apply')
+  if (pageType.value === 'uc') return t('UIChannelC_AllianceCoin') + t('UIGuild_Fund_Apply')
   return t('UIMine_MsgSystemContent')
 })
 
@@ -1095,7 +1095,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="request-footer request-footer--uc">
-            <img :src="iconPeople" alt="uc" />
+            <img :src="iconPeople" :alt="t('UIChannelC_AllianceCoin')" />
             <p>{{ t('UIPlatformrecharge') }}：{{ item.amount }}</p>
           </div>
         </article>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import GuestAuthActions from '@/components/GuestAuthActions.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 
 withDefaults(defineProps<{ standalone?: boolean }>(), {
   standalone: false,
@@ -9,7 +10,10 @@ withDefaults(defineProps<{ standalone?: boolean }>(), {
 <template>
   <div class="home-top-bar" :class="{ 'home-top-bar--standalone': standalone }">
     <span class="home-top-bar__logo">POKER</span>
-    <GuestAuthActions />
+    <div class="home-top-bar__actions">
+      <ChannelClubInviteButton />
+      <GuestAuthActions />
+    </div>
   </div>
 </template>
 
@@ -20,6 +24,8 @@ withDefaults(defineProps<{ standalone?: boolean }>(), {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem;
   flex-shrink: 0;
   padding: 0.2rem 0 0;
 }
@@ -28,6 +34,13 @@ withDefaults(defineProps<{ standalone?: boolean }>(), {
   position: relative;
   z-index: 2;
   padding: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 0.6rem) 0.4rem 0;
+}
+
+.home-top-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
 }
 
 .home-top-bar__logo {

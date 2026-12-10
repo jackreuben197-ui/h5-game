@@ -148,7 +148,7 @@ const renameHintText = computed(() => {
   const firstFreeText = renameRule.value.first_free === 1 ? t('UIClub_Text8') : t('UIClub_Text9')
   const costText = isPrivateUcPackage
     ? showPrivateUcCharge.value
-      ? '，' + t('UIClub_Text10') + price + ' UC'
+      ? '，' + t('UIClub_Text10') + price + ' ' + t('UIChannelC_AllianceCoin')
       : ''
     : hideDiamondElements
       ? ''
@@ -247,7 +247,7 @@ async function onConfirm(): Promise<void> {
 
         <div v-if="showChargeElements" class="wallet-row">
           <div class="wallet-info">
-            <img :src="chargeIcon" :alt="isPrivateUcPackage ? 'UC' : t('UIMine_VIP_diamond')" />
+            <img :src="chargeIcon" :alt="isPrivateUcPackage ? t('UIChannelC_AllianceCoin') : t('UIMine_VIP_diamond')" />
             <span class="wallet-label">
               {{ isPrivateUcPackage ? t('UIMine_UserInfoSettingNick_coin_left') : t('UIMineAllDiamond') + ':' }}
             </span>
@@ -266,7 +266,7 @@ async function onConfirm(): Promise<void> {
           :aria-label="t('UIClub_Name')"
         >
           <span>{{ t('UICommunityFundConsumeTip') }}</span>
-          <img :src="chargeIcon" :alt="isPrivateUcPackage ? 'UC' : t('UIMine_VIP_diamond')" />
+          <img :src="chargeIcon" :alt="isPrivateUcPackage ? t('UIChannelC_AllianceCoin') : t('UIMine_VIP_diamond')" />
           <span class="cost-value">{{ renameCost }}</span>
         </p>
 

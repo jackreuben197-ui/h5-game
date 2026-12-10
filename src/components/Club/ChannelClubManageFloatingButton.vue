@@ -4,23 +4,15 @@ import { useRouter } from 'vue-router'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
-import { useGameStore } from '@/stores/game'
-import { useUserInfoStore } from '@/stores/userInfo'
-import { isChannelPackageHost } from '@/utils/channelPackage'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 
 const router = useRouter()
-const gameStore = useGameStore()
-const userInfoStore = useUserInfoStore()
-const isChannelPackage = isChannelPackageHost()
+const { canManageChannelClub } = useChannelClubAccess()
 const { isVersionB } = useChannelBottomMenu()
 
 // 版本 B 没有俱乐部底部 Tab，赛事页和牌桌页必须保留独立的俱乐部管理入口。
 const canManageClub = computed(
-  () =>
-    isChannelPackage &&
-    isVersionB.value &&
-    gameStore.isRealUser &&
-    Boolean(userInfoStore.currentJoinedClub),
+  () => isVersionB.value && canManageChannelClub.value,
 )
 
 function goToClubDetail(): void {

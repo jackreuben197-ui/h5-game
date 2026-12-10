@@ -246,7 +246,7 @@ async function onSave(): Promise<void> {
           <span class="label">
             {{ isPrivateUcPackage ? t('UIMine_UserInfoSettingNick_cost_title') : t('UIClub_FundRecharge_9jO4mlS6') }}
           </span>
-          <img class="diamond" :src="chargeIcon" :alt="isPrivateUcPackage ? 'UC' : 'diamond'" />
+          <img class="diamond" :src="chargeIcon" :alt="isPrivateUcPackage ? t('UIChannelC_AllianceCoin') : 'diamond'" />
           <span v-if="!isPrivateUcPackage" class="origin">{{ nicknameCost.original }}</span>
           <span class="current">{{ nicknameCost.current }}</span>
         </div>
@@ -255,7 +255,7 @@ async function onSave(): Promise<void> {
           <span class="label">
             {{ isPrivateUcPackage ? t('UIMine_UserInfoSettingNick_coin_left') : t('UIMineAllDiamond') }}
           </span>
-          <img class="diamond" :src="chargeIcon" :alt="isPrivateUcPackage ? 'UC' : 'diamond'" />
+          <img class="diamond" :src="chargeIcon" :alt="isPrivateUcPackage ? t('UIChannelC_AllianceCoin') : 'diamond'" />
           <span class="balance">{{ isPrivateUcPackage ? displayUser.uc : displayUser.diamond }}</span>
         </div>
       </section>

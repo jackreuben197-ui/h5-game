@@ -99,12 +99,12 @@ function persistSelectedClub(): void {
 }
 
 // 货币类型定义：1-联盟币 2-USDT 3-记分牌 4-钻石
-const currencyTypes = [
-  { label: 'UC', value: 1 },
+const currencyTypes = computed(() => [
+  { label: t('UIChannelC_AllianceCoin'), value: 1 },
   // { label: 'USDT', value: 2 },
   { label: t('UIGuild_CoinType1'), value: 3 },
   { label: t('UIMine_VIP_diamond'), value: 4 },
-] as const
+] as const)
 const selectedCurrencyIndex = ref(0)
 
 interface CareerMetric {
@@ -237,7 +237,7 @@ function resolveSelectedClubId(): number {
 }
 
 function resolveCurrencyType(): number {
-  return isChannelPackage ? 1 : currencyTypes[selectedCurrencyIndex.value].value
+  return isChannelPackage ? 1 : currencyTypes.value[selectedCurrencyIndex.value].value
 }
 
 /**

@@ -161,11 +161,11 @@ const statRows = computed(() => [
   { label: t('UITexasInfo_games'), value: formatCount(statsData.value.game_num) },
   { label: t('UITexasGameEnding_allhand'), value: formatCount(statsData.value.hand_num) },
   {
-    label: t('UIClub_FundDetail_5iSXE2Uj') + 'UC',
+    label: t('UIClub_FundDetail_5iSXE2Uj') + t('UIChannelC_AllianceCoin'),
     value: formatAmount(statsData.value.grant_gold_amount),
   },
   {
-    label: t('UIClub_FundDetail_recycle') + 'UC',
+    label: t('UIClub_FundDetail_recycle') + t('UIChannelC_AllianceCoin'),
     value: formatAmount(statsData.value.recover_gold_amount),
   },
   { label: t('UIMine_Paipu_win'), value: formatAmount(statsData.value.profit) },

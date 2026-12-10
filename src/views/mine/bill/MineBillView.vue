@@ -39,13 +39,13 @@ const backgroundStyle = computed(() => ({
 
 const title = computed(() => t('UIMine_Bill'))
 
-const tabGoldTypes = [
-  { label: 'UC', value: 1 },
+const tabGoldTypes = computed(() => [
+  { label: t('UIChannelC_AllianceCoin'), value: 1 },
   { label: 'Club' + t('UIClub_Text34'), value: 2 },
   { label: t('UIClub_Table'), value: 3 },
   { label: t('UIMine_VIP_diamond'), value: 4 },
 ].filter((item) => !hideDiamondElements || item.value !== 4)
-  .filter((item) => !isChannelPackage || (item.value !== 2 && item.value !== 3))
+  .filter((item) => !isChannelPackage || (item.value !== 2 && item.value !== 3)))
 
 const activeTab = ref(1)
 const loading = ref(false)
@@ -749,7 +749,7 @@ onMounted(() => {
 
       <section v-if="activeTab !== 3" class="glass-card total-card">
         <div v-if="activeTab === 1" class="label">
-          {{ isChannelPackage ? t('Wallet_BalanceLabel') : 'UC' + t('UIClub_Text33') }}
+          {{ isChannelPackage ? t('Wallet_BalanceLabel') : t('UIChannelC_AllianceCoin') + t('UIClub_Text33') }}
         </div>
         <div v-else-if="activeTab === 2" class="label">{{ t('UIMineAllClub') }}</div>
         <div v-else-if="activeTab === 4" class="label">{{ t('UIMineAllDiamond') }}</div>

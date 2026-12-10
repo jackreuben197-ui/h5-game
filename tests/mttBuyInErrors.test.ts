@@ -23,6 +23,7 @@ const stubUrl = moduleUrl(`
   } };
   export const forwardRoomsListToCocos = () => {};
   export const createLogger = () => ({ warn() {} });
+  export const isChannelPackageHost = () => false;
 `)
 const toastUrl = moduleUrl(`
   import { state } from ${JSON.stringify(stubUrl)};
@@ -36,10 +37,12 @@ const aliases = new Map([
   ['@/components/Toast/resolveMessage', new URL('../src/components/Toast/resolveMessage.ts', import.meta.url).href],
   ['@/bridge/sync', stubUrl],
   ['@/utils/logger', stubUrl],
+  ['@/utils/channelPackage', stubUrl],
   ['@/i18n', new URL('../src/i18n/index.ts', import.meta.url).href],
   ['@/constants/storageKey', new URL('../src/constants/storageKey.ts', import.meta.url).href],
   ['@/utils/localStore', new URL('../src/utils/localStore.ts', import.meta.url).href],
   ['./parser', new URL('../src/i18n/parser.ts', import.meta.url).href],
+  ['./clubCoinText', new URL('../src/i18n/clubCoinText.ts', import.meta.url).href],
 ])
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {

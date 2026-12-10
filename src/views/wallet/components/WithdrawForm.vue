@@ -506,7 +506,7 @@ async function confirmWithdraw(): Promise<void> {
       <p class="wf__confirm-note">
         {{ t('UIMineMallUSDTShopPayDialogReferencePriceTip') }}1USDT={{
           formatAmount(Number(pendingWithdraw.channel.usdt_rate))
-        }}UC
+        }}{{ t('UIChannelC_AllianceCoin') }}
       </p>
       <strong class="wf__confirm-amount">{{ formatAmount(pendingWithdraw.payPrice) }} USDT</strong>
       <span class="wf__confirm-label">{{ t('UITribeRechargeUSDTShopWithdrawGold') }}</span>

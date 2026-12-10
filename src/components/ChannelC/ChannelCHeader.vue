@@ -25,6 +25,8 @@ import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import shop from '@/assets/officialB/shop.svg'
+import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 
 const props = defineProps<{
   official?: boolean
@@ -65,7 +67,7 @@ function openAccount(path: string) {
 </script>
 
 <template>
-  <header class="c-header">
+  <header class="c-header" :class="{ 'c-header--channel': !official }">
     <img
 class="c-logo"
 :src="logo"
@@ -73,6 +75,7 @@ class="c-logo"
       @error="($event.target as HTMLImageElement).src = defaultLogo"
 />
     <div class="c-header-actions">
+      <ChannelClubBalance v-if="!official" />
       <GuestAuthActions class="c-auth-actions" />
       <button
         type="button"
@@ -106,7 +109,7 @@ class="c-logo"
       </button>
     </div>
   </header>
-  <div class="c-quick-row">
+  <div class="c-quick-row" :class="{ 'c-quick-row--channel': !official }">
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
@@ -118,6 +121,7 @@ class="c-logo"
         <span>{{ t(action.label) }}</span>
       </button>
     </div>
+    <ChannelClubInviteButton v-if="!official" class="c-share-invite" />
     <ThemeQuickSwitch class="c-theme-switch" />
   </div>
   <HomeBannerSwiper
@@ -151,6 +155,10 @@ class="c-logo"
   flex-shrink: 0;
   align-items: center;
   gap: 0.256rem;
+}
+.c-header--channel {
+  .c-logo { width: 3rem; }
+  .c-header-actions { gap: 0.14rem; }
 }
 .c-auth-actions {
   --guest-auth-button-height: 0.82rem;
@@ -206,6 +214,19 @@ class="c-logo"
   gap: 0.14rem;
   margin-top: 0.15rem;
 }
+.c-quick-actions:not(.c-quick-actions--official) {
+  flex: 1;
+  width: auto;
+  gap: 0.04rem;
+}
+.c-share-invite {
+  --club-invite-color: #000c;
+  --club-invite-icon-size: 0.872rem;
+  align-self: flex-start;
+  margin-top: 0.15rem;
+  min-width: 1.05rem;
+  max-width: 1.4rem;
+}
 .c-quick-actions button {
   display: flex;
   flex-direction: column;
@@ -252,5 +273,9 @@ class="c-logo"
   transform: scale(1.85);
   transform-origin: right center;
   margin: 0 0.05rem 0 0.4rem;
+}
+.c-quick-row--channel .c-theme-switch {
+  transform: scale(1.5);
+  margin-left: 0.2rem;
 }
 </style>

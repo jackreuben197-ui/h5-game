@@ -522,7 +522,7 @@ function handleRecharge() {
         <div v-if="recordFee.show" class="cost-detail">
           <span class="cost-label">{{ t('UITexasJLF') }}</span>
           <div class="cost-item">
-            <img class="cost-item-icon" :src="recordFeeIcon" :alt="isPrivateUcPackage ? 'UC' : ''" />
+            <img class="cost-item-icon" :src="recordFeeIcon" :alt="isPrivateUcPackage ? t('UIChannelC_AllianceCoin') : ''" />
             <!-- 报名费暂不显示 -->
             <!-- <span v-if="isFreeJoin" class="cost-item-free">FREE</span> -->
             <!-- <span v-else class="cost-item-value">{{ feeBreakdown.displayTotal }}</span> -->

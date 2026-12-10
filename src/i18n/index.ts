@@ -5,6 +5,8 @@ import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
 import { formatTxtMessage, type FormatArg, type FormatArgs } from './parser'
 import { createLogger } from '@/utils/logger'
+import { isChannelPackageHost } from '@/utils/channelPackage'
+import { formatClubCoinText } from './clubCoinText'
 
 const log = createLogger('[i18n]')
 
@@ -64,7 +66,10 @@ export function t(key: string, ...args: FormatArg[] | [FormatArgs]): string {
   // H5 是语言状态来源；读取时保证页面级词典与 H5 当前状态一致，
   // setLocale 产生的变化会通过 syncLanguage 同步给 Cocos。
   applyPackageLocale(locale)
-  const message = i18n.get(key, key) || key
+  let message = i18n.get(key, key) || key
+  if (message !== key && isChannelPackageHost()) {
+    message = formatClubCoinText(message, i18n.get('UICommon_Coin', 'UICommon_Coin'))
+  }
   return formatTxtMessage(message, args)
 }
 

@@ -35,6 +35,7 @@ import { useMainTabsStore } from '@/stores/mainTabs'
 import { useRoomListStore } from '@/stores/roomList'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 import { useCachedImage } from '@/utils/imageCache'
 import { localStore } from '@/utils/localStore'
 import {
@@ -208,9 +209,10 @@ const canCreateTable = computed(() => {
   return userLevel >= 1 && userLevel <= 3
 })
 
-const canManageClub = computed(() => {
-  return Boolean(gameStore.isRealUser && currentJoinedClub.value)
-})
+const { canManageChannelClub } = useChannelClubAccess()
+const canManageClub = computed(() => isChannelPackage
+  ? canManageChannelClub.value
+  : Boolean(gameStore.isRealUser && currentJoinedClub.value))
 
 const showFloatingActionArea = computed(() => {
   return canCreateTable.value || canManageClub.value

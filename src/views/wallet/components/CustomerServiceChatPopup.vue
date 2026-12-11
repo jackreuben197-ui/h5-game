@@ -26,6 +26,7 @@ const props = withDefaults(
     orderType?: 'recharge' | 'withdraw'
     /** 撮合聊天频道所属 club_id（联盟级频道为 0），优先于 currentClub */
     clubId?: number
+    orderClubId?: number
   }>(),
   {
     orderType: 'recharge',
@@ -202,16 +203,19 @@ let isInitialLoad = true
 
 const isApproved = computed(() => orderStatus.value === 2)
 
-const clubName = computed(
-  () => (userInfoStore.currentClub ?? userInfoStore.clubList[0])?.club_name || '',
+const headerClub = computed(
+  () =>
+    userInfoStore.clubList.find((club) => Number(club.club_id) === props.orderClubId) ??
+    userInfoStore.currentClub ??
+    userInfoStore.clubList[0],
 )
 
-const clubAvatar = computed(
-  () => (userInfoStore.currentClub ?? userInfoStore.clubList[0])?.logo || customerServiceIcon,
-)
+const clubName = computed(() => headerClub.value?.club_name || '')
+
+const clubAvatar = computed(() => headerClub.value?.logo || customerServiceIcon)
 
 async function checkOrderStatus() {
-  const clubId = chatClubId.value
+  const clubId = props.orderClubId ?? chatClubId.value
   const firstOrder = orderList.value[0]
   if (!firstOrder) {
     if (statusTimer) {

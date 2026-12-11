@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { postChatSupportChannelListApi } from '@/api/chat'
+import { showToast } from 'vant'
+import { t } from '@/i18n'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useWalletStore } from '@/stores/wallet'
 import BellButton from '@/components/Button/BellButton.vue'
 import CustomerServiceChatPopup from '@/views/wallet/components/CustomerServiceChatPopup.vue'
-import { subscribeCsOrderChat } from './channel'
+import { resolveMatchOrderChatTarget, subscribeCsOrderChat } from './channel'
 import type { ClubFundOrderListOrderInfo } from '@/api/models/order'
 
 const userInfoStore = useUserInfoStore()
@@ -13,10 +14,16 @@ const walletStore = useWalletStore()
 
 const hasSeen = ref(false)
 const csChatOpen = ref(false)
-const csChatProps = ref<{ tribeId: number; supportUserId: number; clubId: number | undefined }>({
+const csChatProps = ref<{
+  tribeId: number
+  supportUserId: number
+  clubId: number | undefined
+  orderClubId: number | undefined
+}>({
   tribeId: 0,
   supportUserId: 0,
   clubId: undefined,
+  orderClubId: undefined,
 })
 
 const isLoggedIn = computed(() => !!userInfoStore.userInfo?.user?.p_u_id)
@@ -33,7 +40,14 @@ watch(activeCsOrder, (next, prev) => {
   if (next && !prev) hasSeen.value = false
 })
 
-async function openChat() {
+function resolveOrderClubId(clubId?: number): number {
+  if (clubId && clubId > 0) return clubId
+  const orderClubId = Number(activeCsOrder.value?.club_id || 0)
+  if (orderClubId > 0) return orderClubId
+  return Number(userInfoStore.currentClub?.club_id || 0)
+}
+
+async function openChat(clubId?: number) {
   hasSeen.value = true
   if (!walletStore.csChatOrders.length) {
     if (isLoggedIn.value) {
@@ -42,41 +56,28 @@ async function openChat() {
     if (!walletStore.csChatOrders.length) return
   }
 
-  try {
-    const res = await postChatSupportChannelListApi({ im_service_types: [4], limit: 1, offset: 0 })
-    if (res.code === 0 && res.data?.list?.length) {
-      const channel = res.data.list[0]
-      csChatProps.value = {
-        tribeId: channel.tribe_id || 0,
-        supportUserId: channel.support_user_id || 0,
-        clubId: channel.club_id,
-      }
-    } else {
-      csChatProps.value = {
-        tribeId: 0,
-        supportUserId: 0,
-        clubId: undefined,
-      }
-    }
-  } catch (e) {
-    console.error('[GlobalCsOrderFloat] open chat failed', e)
-    csChatProps.value = {
-      tribeId: 0,
-      supportUserId: 0,
-      clubId: undefined,
-    }
-  } finally {
-    csChatOpen.value = true
+  const orderClubId = resolveOrderClubId(clubId)
+  const target = await resolveMatchOrderChatTarget(orderClubId)
+  if (!target) {
+    showToast(t('UIGlobalCustomerServiceChat_CurrentClubNot'))
+    return
   }
+  csChatProps.value = {
+    tribeId: target.tribeId,
+    supportUserId: target.supportUserId,
+    clubId: target.clubId,
+    orderClubId,
+  }
+  csChatOpen.value = true
 }
 
 let refreshTimer: number | null = null
 let stopOpenListener: (() => void) | null = null
 
 // 外部（创建订单后）触发：刷新待处理订单后打开同一个浮动聊天，展示全部订单。
-async function openFromExternal() {
+async function openFromExternal(clubId?: number) {
   if (isLoggedIn.value) await walletStore.refreshPendingCsOrder()
-  await openChat()
+  await openChat(clubId)
 }
 
 function scheduleRefresh() {
@@ -88,8 +89,8 @@ function scheduleRefresh() {
 onMounted(() => {
   if (isLoggedIn.value) void walletStore.refreshPendingCsOrder()
   scheduleRefresh()
-  stopOpenListener = subscribeCsOrderChat(() => {
-    void openFromExternal()
+  stopOpenListener = subscribeCsOrderChat((clubId) => {
+    void openFromExternal(clubId)
   })
 })
 
@@ -110,7 +111,7 @@ watch(isLoggedIn, (val) => {
       <BellButton
         :count="walletStore.pendingCsOrderCount"
         :show-badge="!hasSeen"
-        @click="openChat"
+        @click="openChat()"
       />
     </div>
     <CustomerServiceChatPopup
@@ -118,6 +119,7 @@ watch(isLoggedIn, (val) => {
       :tribe-id="csChatProps.tribeId"
       :support-user-id="csChatProps.supportUserId"
       :club-id="csChatProps.clubId"
+      :order-club-id="csChatProps.orderClubId"
       :orders="walletStore.csChatOrders"
       @close="csChatOpen = false"
     />

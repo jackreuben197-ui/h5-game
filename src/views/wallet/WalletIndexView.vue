@@ -23,7 +23,10 @@ import UnfinishedOrderPopup from '@/views/wallet/components/UnfinishedOrderPopup
 import UsdtPaymentDetailsPopup from '@/views/wallet/components/UsdtPaymentDetailsPopup.vue'
 import OnlinePaymentPopup from '@/views/wallet/components/OnlinePaymentPopup.vue'
 import CustomerServicePaymentPopup from '@/views/wallet/components/CustomerServicePaymentPopup.vue'
-import { openCsOrderChat } from '@/components/GlobalCsOrderFloat/channel'
+import {
+  openCsOrderChat,
+  resolveMatchOrderChatTarget,
+} from '@/components/GlobalCsOrderFloat/channel'
 import FixedDepositPanel from '@/views/wallet/components/FixedDepositPanel.vue'
 import {
   subscribeRechargeOrderSucceeded,
@@ -47,7 +50,6 @@ import {
   postOrderUserClubOrderCancelApi,
   postOrderClubOrderDetailApi,
 } from '@/api/order'
-import { postChatSupportChannelListApi } from '@/api/chat'
 import { generateQrCodeUrl } from '@/utils/qrcode'
 import { showToast } from 'vant'
 import { getUserClubApi, getUserInfoApi } from '@/api/user'
@@ -340,19 +342,14 @@ async function openMatchOrderChat(
   subType: number,
 ): Promise<boolean> {
   try {
-    const channelRes = await postChatSupportChannelListApi({
-      im_service_types: [4],
-      limit: 1,
-      offset: 0,
-    })
-    const channel = channelRes.code === 0 ? channelRes.data?.list?.[0] : undefined
-    if (!channel) return false
+    const target = await resolveMatchOrderChatTarget(Number(walletClubId.value || 0))
+    if (!target) return false
 
     openGlobalCustomerServiceChat({
       imServiceType: 4,
-      clubId: Number(channel.club_id || walletClubId.value || 0),
-      tribeId: Number(channel.tribe_id || 0),
-      supportUserId: Number(channel.support_user_id || 0),
+      clubId: target.clubId,
+      tribeId: target.tribeId,
+      supportUserId: target.supportUserId,
       orderMessage: buildMatchOrderMessage(orderData, subType),
     })
     return true
@@ -526,7 +523,7 @@ async function handleUnfinishedContinue(order: ClubFundOrderListOrderInfo) {
         Number((fullOrder as any).order_type) === 2 ? 'withdraw' : 'recharge',
       )
       await refreshPendingCsOrder()
-      openCsOrderChat()
+      openCsOrderChat(walletClubId.value)
     }
   } else if (orderType === 1) {
     // Standard USDT flow
@@ -1075,32 +1072,21 @@ async function onWithdrawCsChat(orderData: Record<string, unknown>) {
   if (!requireRealUser(() => onWithdrawCsChat(orderData))) return
   const opened = await openMatchOrderChat(orderData, 2)
   if (!opened) {
-    try {
-      const channelRes = await postChatSupportChannelListApi({
-        im_service_types: [4],
-        limit: 1,
-        offset: 0,
-      })
-      if (channelRes.code === 0 && channelRes.data?.list?.length) {
-        if (orderData?.order_no) {
-          walletStore.addOptimisticCsOrder(
-            {
-              order_no: String(orderData.order_no),
-              gold_num: Number(orderData.gold_num) || 0,
-              pay_price: Number(orderData.pay_price) || 0,
-              pay_type_name: String(orderData.pay_type_name ?? ''),
-              create_time: String(orderData.create_time ?? ''),
-              account_type: 0,
-            } as ClubFundOrderListOrderInfo,
-            'withdraw',
-          )
-        }
-        await refreshPendingCsOrder()
-        openCsOrderChat()
-      }
-    } catch (e) {
-      console.error('Failed to fetch chat channel for withdraw', e)
+    if (orderData?.order_no) {
+      walletStore.addOptimisticCsOrder(
+        {
+          order_no: String(orderData.order_no),
+          gold_num: Number(orderData.gold_num) || 0,
+          pay_price: Number(orderData.pay_price) || 0,
+          pay_type_name: String(orderData.pay_type_name ?? ''),
+          create_time: String(orderData.create_time ?? ''),
+          account_type: 0,
+        } as ClubFundOrderListOrderInfo,
+        'withdraw',
+      )
     }
+    await refreshPendingCsOrder()
+    openCsOrderChat(walletClubId.value)
   }
 }
 
@@ -1197,7 +1183,7 @@ async function onCsSubmit() {
         'recharge',
       )
 
-      openCsOrderChat()
+      openCsOrderChat(walletClubId.value)
       void refreshPendingCsOrder()
 
       activePreset.value = NO_PRESET
@@ -1205,7 +1191,7 @@ async function onCsSubmit() {
     } else if (res.code === 20066 || res.code === 90016) {
       showToast(t('Wallet_OrderUnderReview'))
       await refreshPendingCsOrder()
-      openCsOrderChat()
+      openCsOrderChat(walletClubId.value)
     } else {
       alert(`Recharge failed: ${res.message}`)
     }

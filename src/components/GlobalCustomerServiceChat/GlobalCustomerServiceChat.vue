@@ -221,7 +221,7 @@ const availableChannels = computed(() => {
   }
 
   if (contextType === MATCH_ORDER_IM_SERVICE_TYPE) {
-    return channels.value.filter((item) => isMatchOrderChannel(item))
+    return activeChannel.value ? [activeChannel.value] : []
   }
 
   const existsClubIds = new Set<string>()
@@ -309,6 +309,9 @@ function resolveEffectiveClubId(
 ): number {
   const serviceType = resolveEffectiveImServiceType(channel)
   if (serviceType !== CLUB_IM_SERVICE_TYPE && serviceType !== MATCH_ORDER_IM_SERVICE_TYPE) return 0
+  if (serviceType === MATCH_ORDER_IM_SERVICE_TYPE && Number(channel?.tribe_id || 0) > 0) {
+    return Math.max(0, Number(channel?.club_id || 0))
+  }
   const clubId = Number(channel?.club_id || targetClubId.value || 0)
   return clubId > 0 ? clubId : 0
 }
@@ -355,6 +358,28 @@ function pickChannel(
   }
 
   return list[0] || null
+}
+
+function pickMatchOrderChannel(
+  list: ChatSupportChannelListServiceData[],
+): ChatSupportChannelListServiceData | null {
+  const { clubId, tribeId, supportUserId } = chatContext.value
+  if (clubId <= 0 && tribeId <= 0) return null
+
+  const matched = list.find(
+    (item) =>
+      Number(item.club_id || 0) === clubId && Number(item.tribe_id || 0) === tribeId,
+  )
+  return (
+    matched || {
+      im_service_type: MATCH_ORDER_IM_SERVICE_TYPE,
+      club_id: clubId,
+      tribe_id: tribeId,
+      support_user_id: supportUserId,
+      user_id: currentUserId.value,
+      unread_count: 0,
+    }
+  )
 }
 
 function toChannelSortTime(value: unknown): number {
@@ -551,6 +576,13 @@ async function fetchChannel(): Promise<void> {
 
   const sortedList = sortChannels(validList)
   channels.value = sortedList
+
+  if (contextType === MATCH_ORDER_IM_SERVICE_TYPE) {
+    requestedClubMissing.value = false
+    activeChannel.value = pickMatchOrderChannel(sortedList)
+    hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
+    return
+  }
   const requestedClubId = Number(chatContext.value.clubId || 0)
   const requestedByClubService = contextType === CLUB_IM_SERVICE_TYPE
   const requestedClubMatched =

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMainTabsStore, type MainTabKey } from '@/stores/mainTabs'
 import { t } from '@/i18n'
@@ -16,6 +16,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 defineProps<{ compact?: boolean }>()
 const emit = defineEmits<{ expand: [] }>()
+const glassId = useId()
 
 type TabIconKey =
   | 'home'
@@ -497,8 +498,26 @@ onBeforeUnmount(() => {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <path :d="fillPath" class="tabbar-fill" />
-      <path :d="strokePath" class="tabbar-stroke" />
+      <defs>
+        <linearGradient :id="`${glassId}-rim`" x1="0%" y1="0%" x2="35%" y2="100%">
+          <stop offset="0%" stop-color="var(--tabbar-rim-top)" />
+          <stop offset="55%" stop-color="var(--tabbar-rim-middle)" />
+          <stop offset="100%" stop-color="var(--tabbar-rim-bottom)" />
+        </linearGradient>
+        <linearGradient :id="`${glassId}-sheen`" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--tabbar-sheen-top)" />
+          <stop offset="48%" stop-color="white" stop-opacity="0" />
+          <stop offset="100%" stop-color="var(--tabbar-sheen-bottom)" />
+        </linearGradient>
+        <filter :id="`${glassId}-shadow`" x="-10%" y="-50%" width="120%" height="200%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="6" />
+          <feOffset dy="4" />
+          <feComposite in2="SourceAlpha" operator="out" />
+        </filter>
+      </defs>
+      <path :d="fillPath" class="tabbar-shadow" :filter="`url(#${glassId}-shadow)`" />
+      <path :d="fillPath" class="tabbar-fill" :fill="`url(#${glassId}-sheen)`" />
+      <path :d="strokePath" class="tabbar-stroke" :stroke="`url(#${glassId}-rim)`" />
     </svg>
 
     <div class="tabs-row">
@@ -630,6 +649,12 @@ onBeforeUnmount(() => {
 @use '@/styles/mixins' as *;
 
 .bottom-tab {
+  --tabbar-rim-top: rgba(255, 255, 255, 0.46);
+  --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
+  --tabbar-rim-bottom: rgba(255, 255, 255, 0.2);
+  --tabbar-sheen-top: rgba(255, 255, 255, 0.09);
+  --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
+
   position: fixed;
   left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
   bottom: calc(env(safe-area-inset-bottom) + 0.58rem);
@@ -641,6 +666,14 @@ onBeforeUnmount(() => {
   max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   height: 2.05rem;
   overflow: visible;
+
+  @include theme-light {
+    --tabbar-rim-top: rgba(255, 255, 255, 0.95);
+    --tabbar-rim-middle: rgba(255, 255, 255, 0.28);
+    --tabbar-rim-bottom: rgba(255, 255, 255, 0.6);
+    --tabbar-sheen-top: rgba(255, 255, 255, 0.22);
+    --tabbar-sheen-bottom: rgba(255, 255, 255, 0.04);
+  }
 }
 
 .bottom-tab--compact {
@@ -651,12 +684,13 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: rgba(32, 32, 34, 0.72);
-  -webkit-backdrop-filter: blur(20px) saturate(1.2);
-  backdrop-filter: blur(20px) saturate(1.2);
+  // 底色只负责明暗，真实内容透色、表面反光和边缘高光分别绘制。
+  background: rgba(28, 28, 30, 0.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  backdrop-filter: blur(12px) saturate(1.5);
 
   @include theme-light {
-    background: rgba(255, 253, 250, 0.76);
+    background: rgba(255, 253, 250, 0.5);
   }
 }
 
@@ -670,18 +704,18 @@ onBeforeUnmount(() => {
   z-index: 0;
 }
 
-.tabbar-fill {
-  fill: transparent;
+.tabbar-shadow {
+  fill: #000;
+  opacity: 0.2;
+
+  @include theme-light {
+    opacity: 0.12;
+  }
 }
 
 .tabbar-stroke {
   fill: none;
-  stroke: rgba(255, 255, 255, 0.14);
-  stroke-width: 0.451px;
-
-  @include theme-light {
-    stroke: rgba(255, 255, 255, 0.55);
-  }
+  stroke-width: 1px;
 }
 
 .tabs-row {

@@ -33,7 +33,8 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import shopGlass from '@/assets/officialB/shop-glass.webp'
 import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
-import inviteShareIcon from '@/assets/channelC/invite-share.svg'
+import inviteShareDark from '@/assets/channelC/invite-share-dark.webp'
+import inviteShareLight from '@/assets/channelC/invite-share-light.webp'
 
 const props = defineProps<{
   official?: boolean
@@ -137,7 +138,11 @@ function openAccount(path: string) {
         <span class="c-quick-icon"><img :src="isDark ? action.dark : action.light" alt="" /></span>
         <span>{{ t(action.label) }}</span>
       </button>
-      <ChannelClubInviteButton v-if="!official" class="c-share-invite" :icon="inviteShareIcon" />
+      <ChannelClubInviteButton
+        v-if="!official"
+        class="c-share-invite"
+        :icon="isDark ? inviteShareDark : inviteShareLight"
+      />
     </div>
     <ChannelCThemeSwitch />
   </div>

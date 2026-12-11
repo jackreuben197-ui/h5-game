@@ -72,18 +72,15 @@ function openInvite(): void {
 }
 
 .club-invite-button__image {
-  position: relative;
   display: block;
   flex-shrink: 0;
   width: var(--club-invite-icon-size, 0.7rem);
   height: var(--club-invite-icon-size, 0.7rem);
 
   img {
-    position: absolute;
-    top: 11.76%;
-    left: 11.76%;
-    width: 84.55%;
-    height: 84.68%;
+    display: block;
+    width: 100%;
+    height: 100%;
   }
 }
 

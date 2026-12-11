@@ -40,7 +40,8 @@ import HomeBannerSwiper from '@/components/HomeBannerSwiper.vue'
 import ChannelClubInfoPanel from '@/components/Club/ChannelClubInfoPanel.vue'
 import HomeTopBar from '@/components/HomeTopBar.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
-import inviteShareIcon from '@/assets/channelC/invite-share.svg'
+import inviteShareDark from '@/assets/channelC/invite-share-dark.webp'
+import inviteShareLight from '@/assets/channelC/invite-share-light.webp'
 import HomeNewView from '@/views/home/HomeNewView.vue'
 import { useGameStore } from '@/stores/game'
 import PokerGameList from '@/views/home/gameList.vue'
@@ -1171,7 +1172,10 @@ onBeforeUnmount(() => {
           <!-- 4. 游戏模块 -->
           <div class="section-header section-header--game-center">
             <span class="section-title">{{ t('UIHome_Text3') }}</span>
-            <ChannelClubInviteButton class="home-section-invite" :icon="inviteShareIcon" />
+            <ChannelClubInviteButton
+              class="home-section-invite"
+              :icon="isLightTheme ? inviteShareLight : inviteShareDark"
+            />
           </div>
           <div class="game-center-scroll">
             <div class="game-center-track">

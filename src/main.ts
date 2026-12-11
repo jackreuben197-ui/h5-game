@@ -35,7 +35,9 @@ import { useGameStore } from './stores/game'
 import { useAppConfigStore } from './stores/appConfig'
 import { useUserInfoStore } from './stores/userInfo'
 import { applySafariWebAppConfig } from './utils/safariWebApp'
+import { useWebAppBranding } from './composables/useWebAppBranding'
 import { setupViewportZoomGuard } from './utils/viewportZoomGuard'
+import { setupNativeMenuGuard } from './utils/nativeMenuGuard'
 import { setupStartupScreen } from './utils/startupScreen'
 import {
   cacheAgentInviteCodeIfPresent,
@@ -56,7 +58,7 @@ let stopH5VisibilityBridgeChannel: (() => void) | null = null
 let stopCcStorageProxy: (() => void) | null = null
 let stopCurrentClubSync: (() => void) | null = null
 let stopPlatformBootstrap: (() => void) | null = null
-let stopOfficialBranding: (() => void) | null = null
+let stopWebAppBranding: (() => void) | null = null
 let stopNativeMenuGuard: (() => void) | null = null
 let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
@@ -75,44 +77,6 @@ if (debugConsoleEnabled) {
   void import('./utils/debugConsole')
     .then(({ initDebugConsole }) => initDebugConsole())
     .catch((error) => console.warn('[h5] debug console load failed:', error))
-}
-
-function setupNativeMenuGuard(): () => void {
-  if (import.meta.env.VITE_NATIVE_MENU_GUARD === 'open') {
-    return () => {}
-  }
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return () => {}
-  }
-
-  const onContextMenu = (event: MouseEvent): void => {
-    const target = event.target
-    if (!(target instanceof HTMLElement)) {
-      event.preventDefault()
-      return
-    }
-
-    // 分享图片需要使用浏览器原生长按菜单保存到相册。
-    if (target.closest('[data-allow-native-menu="true"]')) {
-      return
-    }
-
-    // 在可编辑区域保留系统菜单，避免输入能力受影响。
-    const editable = target.closest(
-      'input, textarea, [contenteditable="true"], [contenteditable=""]',
-    )
-    if (editable) {
-      return
-    }
-
-    event.preventDefault()
-  }
-
-  document.addEventListener('contextmenu', onContextMenu, { capture: true })
-
-  return () => {
-    document.removeEventListener('contextmenu', onContextMenu, { capture: true })
-  }
 }
 
 function setupNativeDragGuard(): () => void {
@@ -200,22 +164,16 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
         if (isChannel) {
           void useUserInfoStore(pinia)
             .ensureChannelDefaultClub()
-            .then((club) => {
-              if (isChannelPackageHost()) applySafariWebAppConfig(club)
-            })
             .catch((error) => console.warn('[safariWebApp] load config failed:', error))
         }
       },
       { immediate: true, flush: 'sync' },
     )
-    stopOfficialBranding = watch(
-      [() => appConfigStore.officialLink, () => appConfigStore.globalConfig],
-      ([officialLink]) => {
-        if (isChannelPackageHost()) return
-        applySafariWebAppConfig({
-          safari_label: officialLink.desktop_name,
-          safari_icon_url: officialLink.desktop_icon,
-        })
+    const { source: webAppBrandSource } = useWebAppBranding()
+    stopWebAppBranding = watch(
+      [() => appConfigStore.platformDomainsReady, () => appConfigStore.officialLinkReady, webAppBrandSource],
+      ([domainsReady, linkReady, source]) => {
+        if (domainsReady && linkReady) applySafariWebAppConfig(source)
       },
       { immediate: true },
     )
@@ -261,8 +219,8 @@ export function unmountH5App(): void {
   stopCcStorageProxy = null
   stopPlatformBootstrap?.()
   stopPlatformBootstrap = null
-  stopOfficialBranding?.()
-  stopOfficialBranding = null
+  stopWebAppBranding?.()
+  stopWebAppBranding = null
   stopCurrentClubSync?.()
   stopCurrentClubSync = null
   stopNativeMenuGuard?.()

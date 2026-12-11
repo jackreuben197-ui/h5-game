@@ -24,6 +24,7 @@ import support from '@/assets/channelC/support.svg'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useWebAppBranding } from '@/composables/useWebAppBranding'
 import shop from '@/assets/officialB/shop.svg'
 import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
@@ -36,9 +37,10 @@ const props = defineProps<{
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
 const { officialLink, isOfficialActivityEnabled } = useOfficialWebsite()
+const { branding } = useWebAppBranding()
 const logo = computed(() => props.official
-  ? officialLink.value?.lobby_icon || defaultLogo
-  : user.channelDefaultClub?.home_logo || defaultLogo)
+  ? officialLink.value?.lobby_icon || branding.value.iconUrl
+  : user.channelDefaultClub?.home_logo || branding.value.iconUrl)
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
@@ -71,7 +73,7 @@ function openAccount(path: string) {
     <img
 class="c-logo"
 :src="logo"
-:alt="officialLink?.desktop_name || 'POKER'"
+:alt="branding.label"
       @error="($event.target as HTMLImageElement).src = defaultLogo"
 />
     <div class="c-header-actions">

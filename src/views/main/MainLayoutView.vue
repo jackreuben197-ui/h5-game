@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 import mainBgLightUrl from '@/assets/images/main_bg_light.png'
@@ -35,6 +35,68 @@ const isChannelCPage = computed(
 const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
 const isGuestPreview = computed(() => !gameStore.isRealUser)
 
+const isBottomTabCompact = ref(false)
+const SCROLL_COLLAPSE_DISTANCE = 24
+const SCROLL_EXPAND_DISTANCE = 12
+const TAB_EXPAND_SETTLE_MS = 360
+interface ScrollState {
+  top: number
+  direction: number
+  distance: number
+  revision: number
+}
+const scrollStates = new WeakMap<HTMLElement, ScrollState>()
+let scrollRevision = 0
+let expandUntil = performance.now() + TAB_EXPAND_SETTLE_MS
+
+function expandBottomTab(): void {
+  isBottomTabCompact.value = false
+  scrollRevision += 1
+  // 点击和路由切换后的惯性滚动、滚动位置恢复不能立即把底栏再次缩小。
+  expandUntil = performance.now() + TAB_EXPAND_SETTLE_MS
+}
+
+function handleContentScroll(event: Event): void {
+  const element = event.target
+  if (!(element instanceof HTMLElement)) return
+  const maxTop = Math.max(0, element.scrollHeight - element.clientHeight)
+  if (maxTop === 0) return
+  // 兼容 Safari 顶部/底部回弹；每个嵌套滚动区分别累计方向和距离。
+  const top = Math.min(maxTop, Math.max(0, element.scrollTop))
+  const state = scrollStates.get(element) ?? { top: 0, direction: 0, distance: 0, revision: scrollRevision }
+  scrollStates.set(element, state)
+  if (state.revision !== scrollRevision) {
+    // 保留点击前的位置基线，避免停在列表中段时 1px 的滚动也触发缩小。
+    state.direction = 0
+    state.distance = 0
+    state.revision = scrollRevision
+  }
+  const delta = top - state.top
+  state.top = top
+  if (performance.now() < expandUntil) {
+    state.direction = 0
+    state.distance = 0
+    return
+  }
+  if (delta === 0) return
+  if (top <= 0) {
+    isBottomTabCompact.value = false
+    state.direction = 0
+    state.distance = 0
+    return
+  }
+  const direction = Math.sign(delta)
+  state.distance = direction === state.direction ? state.distance + Math.abs(delta) : Math.abs(delta)
+  state.direction = direction
+  const threshold = direction > 0 ? SCROLL_COLLAPSE_DISTANCE : SCROLL_EXPAND_DISTANCE
+  if (state.distance >= threshold) {
+    isBottomTabCompact.value = direction > 0
+    state.distance = 0
+  }
+}
+
+watch(() => route.fullPath, expandBottomTab, { flush: 'post' })
+
 // 路由变化时同步底部 Tab 共享状态，确保子页面也能维持正确高亮。
 watch(
   () => route.meta.tabKey,
@@ -61,7 +123,7 @@ watch(
     }"
     :style="backgroundStyle"
   >
-    <div class="main-layout-content">
+    <div class="main-layout-content" @scroll.capture.passive="handleContentScroll">
       <!-- 首页首次完成服务端初始化后保活，底部导航返回时直接恢复最终布局，不再出现空白帧。 -->
       <section class="module-slot">
         <RouterView v-slot="{ Component }">
@@ -73,7 +135,11 @@ watch(
       </section>
     </div>
     <!-- 公共底部导航：跨模块复用。 -->
-    <MainBottomTab v-if="!hideBottomMenu" />
+    <MainBottomTab
+      v-if="!hideBottomMenu"
+      :compact="isBottomTabCompact"
+      @expand="expandBottomTab"
+    />
   </div>
 </template>
 

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import GuestAuthActions from '@/components/GuestAuthActions.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
+import { useWebAppBranding } from '@/composables/useWebAppBranding'
+
+const { branding } = useWebAppBranding()
 
 withDefaults(defineProps<{ standalone?: boolean }>(), {
   standalone: false,
@@ -9,7 +12,7 @@ withDefaults(defineProps<{ standalone?: boolean }>(), {
 
 <template>
   <div class="home-top-bar" :class="{ 'home-top-bar--standalone': standalone }">
-    <span class="home-top-bar__logo">POKER</span>
+    <span class="home-top-bar__logo">{{ branding.label }}</span>
     <div class="home-top-bar__actions">
       <ChannelClubInviteButton />
       <GuestAuthActions />

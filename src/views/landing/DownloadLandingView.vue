@@ -16,10 +16,9 @@ import {
   isIosThirdPartyBrowser,
 } from '@/utils/iosWebClip'
 import { createLogger } from '@/utils/logger'
-import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
-import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { useWebAppBranding } from '@/composables/useWebAppBranding'
 import { recordDebugEvent } from '@/utils/debugCapture'
 import { t } from '@/i18n'
 
@@ -29,11 +28,12 @@ const log = createLogger('[download-landing]')
 const downloadApp = ref<MiscH5DisplayDownloadApp>({})
 const loading = ref(true)
 
-const appName = computed(() => downloadApp.value.name || 'Newpkr')
+const { branding, prepareWebClip } = useWebAppBranding()
+const appName = computed(() => branding.value.label)
 const appTitle = computed(
   () => downloadApp.value.title || t('UILanding_Text8') + "，" + t('UILanding_Text9') + "，" + t('UILanding_Text10'),
 )
-const appIcon = computed(() => downloadApp.value.icon_url || '')
+const appIcon = computed(() => branding.value.iconUrl)
 
 onMounted(async () => {
   try {
@@ -87,20 +87,11 @@ async function onAddToHomeScreen(): Promise<void> {
     const loadingToast = showLoadingToast({ message: t('UILanding_Text18') + '…', duration: 0 })
     try {
       recordDebugEvent('[web-clip]', 'resolve-app-config')
-      // 部署可能位于站点子路径，用 BASE_URL 解析成绝对地址，避免固定 '/' 打到站点根导致 404。
-      const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
-      const club = isChannelPackageHost()
-        ? await useUserInfoStore().ensureChannelDefaultClub()
-        : null
-      const appConfig = resolveSafariWebAppConfig(
-        club,
-        new URL('icon-192.png', appBaseUrl).toString(),
-        appName.value,
-      )
+      const appConfig = await prepareWebClip()
       recordDebugEvent('[web-clip]', 'app-config-ready', { hasCustomIcon: appConfig.hasCustomIcon })
       await installIosWebClip({
         label: appConfig.label,
-        url: appBaseUrl,
+        url: appConfig.url,
         iconUrl: appConfig.iconUrl,
       })
       loadingToast.close()

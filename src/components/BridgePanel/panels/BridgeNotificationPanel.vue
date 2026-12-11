@@ -14,10 +14,9 @@ import {
 } from '@/utils/iosWebClip'
 import AppInstallGuide from '@/components/AppInstallGuide.vue'
 import { sanitizeRichHtml } from '@/utils/safeHtml'
-import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
-import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { useWebAppBranding } from '@/composables/useWebAppBranding'
 import { recordDebugEvent } from '@/utils/debugCapture'
 import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
 import type {
@@ -31,6 +30,7 @@ const props = defineProps<{
   emitPanelEvent: (event: string, payload?: unknown) => void
   closePanel: (reason?: string, payload?: unknown) => void
 }>()
+const { branding, prepareWebClip } = useWebAppBranding()
 
 // ==================== 类型定义（对齐 /api/misc/h5/display 返回结构） ====================
 interface PopupNoticeItem extends MiscH5DisplayPopupNotice {
@@ -272,19 +272,11 @@ async function onDownload(): Promise<void> {
   const loadingToast = showLoadingToast({ message: t('UILanding_Text18') + '…', duration: 0 })
   try {
     recordDebugEvent('[web-clip]', 'resolve-app-config')
-    // 沿用站点子路径和渠道图标/名称配置，生成打开当前 H5 的 Web Clip。
-    const appBaseUrl = new URL(import.meta.env.BASE_URL, window.location.href).toString()
-    const club = isChannelPackageHost()
-      ? await useUserInfoStore().ensureChannelDefaultClub()
-      : null
-    const appConfig = resolveSafariWebAppConfig(
-      club,
-      new URL('icon-192.png', appBaseUrl).toString(),
-    )
+    const appConfig = await prepareWebClip()
     recordDebugEvent('[web-clip]', 'app-config-ready', { hasCustomIcon: appConfig.hasCustomIcon })
     await installIosWebClip({
       label: appConfig.label,
-      url: appBaseUrl,
+      url: appConfig.url,
       iconUrl: appConfig.iconUrl,
     })
     loadingToast.close()
@@ -338,12 +330,12 @@ async function onSecondaryAction(): Promise<void> {
         <div class="notification-panel__app-row">
           <div class="notification-panel__app-info">
             <img
-              v-if="downloadAppData.icon_url"
+              v-if="branding.iconUrl"
               class="notification-panel__app-icon"
-              :src="downloadAppData.icon_url"
+              :src="branding.iconUrl"
               alt="icon"
             />
-            <span class="notification-panel__app-name">{{ downloadAppData.name }}</span>
+            <span class="notification-panel__app-name">{{ branding.label }}</span>
           </div>
           <div class="notification-panel__app-title">{{ downloadAppData.title }}</div>
         </div>

@@ -50,7 +50,12 @@ const candidateTabs = computed<TabItem[]>(() => {
   if (isOfficialVersionB.value) {
     return [
       { key: 'home', label: t('UILobby_Menu_menu_btn_lobby'), path: '/home', icon: 'home' },
-      { key: 'friendsTable', label: t('UILanding_Table2'), path: '/official/friends', icon: 'friendsTable' },
+      {
+        key: 'friendsTable',
+        label: t('UILanding_Table2'),
+        path: '/official/friends',
+        icon: 'friendsTable',
+      },
       { key: 'message', label: t('UIMine_MsgSystemContent'), path: '/message', icon: 'message' },
       { key: 'mine', label: t('UIMine_title'), path: '/mine', icon: 'mine' },
     ]
@@ -240,7 +245,7 @@ const stableDynamicItems: Record<'mtt' | 'poker', TabItem> = {
 }
 
 function resolveCommittedTabs(): TabItem[] {
-  if (isVersionC.value) return candidateTabs.value.map(tab => ({ ...tab }))
+  if (isVersionC.value) return candidateTabs.value.map((tab) => ({ ...tab }))
   if (!isChannelPackage.value) {
     return candidateTabs.value.map((tab) => ({ ...tab }))
   }
@@ -251,8 +256,9 @@ function resolveCommittedTabs(): TabItem[] {
   const itemMap = new Map(candidateTabs.value.map((tab) => [tab.key, tab]))
   // 登录切换的中间态可能暂时没有牌桌/赛事，必须仍能还原已提交项。
   return tabsStore.committedChannelTabs
-    .map((key) =>
-      itemMap.get(key) || (key === 'mtt' || key === 'poker' ? stableDynamicItems[key] : null),
+    .map(
+      (key) =>
+        itemMap.get(key) || (key === 'mtt' || key === 'poker' ? stableDynamicItems[key] : null),
     )
     .filter((tab): tab is TabItem => tab !== null)
 }
@@ -300,8 +306,7 @@ function buildTabbarPath(bumpCenterX: number): string {
   const cornerRadius = bodyHeight / 2
   const inset = width * (TABBAR_SIDE_PADDING_REM / TABBAR_WIDTH_REM)
   const availableWidth = Math.max(width - inset * 2, 1)
-  const bumpWidth =
-    (availableWidth / Math.max(displayedTabs.value.length, 1)) * BUMP_WIDTH_IN_TAB
+  const bumpWidth = (availableWidth / Math.max(displayedTabs.value.length, 1)) * BUMP_WIDTH_IN_TAB
   // 凸起中心约束按“tab 有效宽度”计算，避免首尾被圆角挤压导致偏移。
   const minCenter = inset + bumpWidth / 2
   const maxCenter = width - inset - bumpWidth / 2
@@ -422,10 +427,7 @@ async function stabilizeDynamicTabs(): Promise<void> {
       // 真实登录事务尚未完成时保留上一份完整快照。身份同步完成后
       // syncedIdentityToken watcher 会使用最终 user scope 重新执行本流程。
       if (!sessionReady) return
-      await Promise.allSettled([
-        roomListStore.bootstrapRoomList(),
-        mttListStore.bootstrapMttList(),
-      ])
+      await Promise.allSettled([roomListStore.bootstrapRoomList(), mttListStore.bootstrapMttList()])
     }
   }
 
@@ -652,7 +654,7 @@ onBeforeUnmount(() => {
   --tabbar-rim-top: rgba(255, 255, 255, 0.46);
   --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
   --tabbar-rim-bottom: rgba(255, 255, 255, 0.2);
-  --tabbar-sheen-top: rgba(255, 255, 255, 0.09);
+  --tabbar-sheen-top: rgba(255, 255, 255, 0.06);
   --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
 
   position: fixed;
@@ -671,8 +673,8 @@ onBeforeUnmount(() => {
     --tabbar-rim-top: rgba(255, 255, 255, 0.95);
     --tabbar-rim-middle: rgba(255, 255, 255, 0.28);
     --tabbar-rim-bottom: rgba(255, 255, 255, 0.6);
-    --tabbar-sheen-top: rgba(255, 255, 255, 0.22);
-    --tabbar-sheen-bottom: rgba(255, 255, 255, 0.04);
+    --tabbar-sheen-top: rgba(255, 255, 255, 0.12);
+    --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
   }
 }
 
@@ -684,13 +686,13 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  // 底色只负责明暗，真实内容透色、表面反光和边缘高光分别绘制。
-  background: rgba(28, 28, 30, 0.4);
-  -webkit-backdrop-filter: blur(12px) saturate(1.5);
-  backdrop-filter: blur(12px) saturate(1.5);
+  // 低遮盖、轻模糊：文字滚到导航后方时仍保留可辨认的轮廓。
+  background: rgba(28, 28, 30, 0.3);
+  -webkit-backdrop-filter: blur(3px) saturate(1.15);
+  backdrop-filter: blur(3px) saturate(1.15);
 
   @include theme-light {
-    background: rgba(255, 253, 250, 0.5);
+    background: rgba(255, 253, 250, 0.3);
   }
 }
 

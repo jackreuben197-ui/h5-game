@@ -4,7 +4,7 @@ import type { useAppConfigStore } from '@/stores/appConfig'
 import { officialActivityCacheKey } from '@/features/officialLink/config'
 import { getEntryLocation } from '@/utils/entryLocation'
 import { isChannelPackageHost } from '@/utils/channelPackage'
-import { resolveSafariWebAppConfig } from '@/utils/safariWebApp'
+import { useWebAppBranding } from '@/composables/useWebAppBranding'
 import { t } from '@/i18n'
 
 // index.html 在 Vue 下载前读取同一份缓存。仅供启动页展示，不恢复官网版本。
@@ -17,6 +17,7 @@ export function setupStartupScreen(
 ): () => void {
   const screen = document.getElementById('h5-startup-screen')
   if (!screen) return () => {}
+  const { source, branding } = useWebAppBranding()
 
   const logo = screen.querySelector<HTMLImageElement>('.h5-startup-screen__logo')!
   const name = screen.querySelector<HTMLElement>('.h5-startup-screen__name')!
@@ -47,19 +48,18 @@ export function setupStartupScreen(
   })
   const stopBrand = watchEffect(() => {
     if (!config.platformDomainsReady || !config.officialLinkReady) return
-    if (isChannelPackageHost()) {
+    if (isChannelPackageHost() && !source.value) {
       logo.hidden = true
       name.hidden = true
       return
     }
-    const brand = resolveSafariWebAppConfig({
-      safari_label: config.officialLink.desktop_name,
-      safari_icon_url: config.officialLink.desktop_icon,
-    })
+    const brand = branding.value
     logo.setAttribute('src', brand.iconUrl)
     logo.hidden = false
     name.textContent = brand.label
     name.hidden = false
+    // 俱乐部临时主域名承载多个邀请入口，不写入仅按官网渠道隔离的首帧缓存。
+    if (isChannelPackageHost()) return
     try {
       window.localStorage.setItem(BRAND_CACHE_KEY, JSON.stringify({
         key: officialActivityCacheKey(getEntryLocation().href),

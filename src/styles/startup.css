@@ -1,3 +1,11 @@
+/* Cover blank page space before the application and its global guard mount. */
+html,
+body {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* 在业务脚本下载、配置请求和首个路由渲染期间共用同一个启动页。 */
 .h5-startup-screen {
   position: fixed;

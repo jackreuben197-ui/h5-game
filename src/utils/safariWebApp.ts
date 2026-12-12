@@ -63,6 +63,19 @@ export interface SafariAppConfigSource {
   safari_label?: string
 }
 
+/** 从桌面重新进入时保留品牌渠道及俱乐部身份，不保存当前业务路由和临时登录参数。 */
+export function resolveWebAppStartUrl(baseUrl: string, entryHref: string): string {
+  const url = new URL(baseUrl, entryHref)
+  const entry = new URL(entryHref)
+  const hashQuery = entry.hash.includes('?') ? entry.hash.slice(entry.hash.indexOf('?') + 1) : ''
+  const hashParams = new URLSearchParams(hashQuery)
+  const channel = normalizedText(hashParams.get('channel')) || normalizedText(entry.searchParams.get('channel'))
+  const inviteCode = normalizedText(entry.searchParams.get('invite_code')) || normalizedText(hashParams.get('invite_code'))
+  if (channel) url.searchParams.set('channel', channel)
+  if (inviteCode) url.searchParams.set('invite_code', inviteCode)
+  return url.href
+}
+
 export function resolveSafariWebAppConfig(
   club: SafariAppConfigSource | null | undefined,
   platformIconUrl: string = DEFAULT_CLUB_ICON,

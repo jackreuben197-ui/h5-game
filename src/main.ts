@@ -36,6 +36,7 @@ import { useUserInfoStore } from './stores/userInfo'
 import { useAppConfigStore } from './stores/appConfig'
 import { applyOfficialBranding, applySafariWebAppConfig } from './utils/safariWebApp'
 import { setupViewportZoomGuard } from './utils/viewportZoomGuard'
+import { setupNativeMenuGuard } from './utils/nativeMenuGuard'
 import { setupStartupScreen } from './utils/startupScreen'
 import {
   cacheAgentInviteCodeIfPresent,
@@ -78,44 +79,6 @@ if (debugConsoleEnabled) {
   void import('./utils/debugConsole')
     .then(({ initDebugConsole }) => initDebugConsole())
     .catch((error) => console.warn('[h5] debug console load failed:', error))
-}
-
-function setupNativeMenuGuard(): () => void {
-  if (import.meta.env.VITE_NATIVE_MENU_GUARD === 'open') {
-    return () => {}
-  }
-  if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return () => {}
-  }
-
-  const onContextMenu = (event: MouseEvent): void => {
-    const target = event.target
-    if (!(target instanceof HTMLElement)) {
-      event.preventDefault()
-      return
-    }
-
-    // 分享图片需要使用浏览器原生长按菜单保存到相册。
-    if (target.closest('[data-allow-native-menu="true"]')) {
-      return
-    }
-
-    // 在可编辑区域保留系统菜单，避免输入能力受影响。
-    const editable = target.closest(
-      'input, textarea, [contenteditable="true"], [contenteditable=""]',
-    )
-    if (editable) {
-      return
-    }
-
-    event.preventDefault()
-  }
-
-  document.addEventListener('contextmenu', onContextMenu, { capture: true })
-
-  return () => {
-    document.removeEventListener('contextmenu', onContextMenu, { capture: true })
-  }
 }
 
 function setupNativeDragGuard(): () => void {

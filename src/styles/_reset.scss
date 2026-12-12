@@ -98,6 +98,9 @@ button:disabled,
 input,
 textarea,
 [contenteditable=''],
-[contenteditable='true'] {
+[contenteditable='true'],
+[contenteditable='plaintext-only'] {
   -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }

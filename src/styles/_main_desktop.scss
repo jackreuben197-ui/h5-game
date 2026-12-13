@@ -7,7 +7,7 @@
     --main-content-max: 1360px;
     --main-page-gutter: clamp(28px, 2.7778vw, 40px);
     --main-page-top: clamp(23px, 2.2222vw, 32px);
-    --main-bottom-tab-offset: max(calc(18px + env(safe-area-inset-bottom, 0px)), calc((var(--app-full-height, 100dvh) - 1024px) / 2 + 18px));
+    --main-bottom-tab-offset: max(calc(18px + var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px))), calc((var(--app-full-height, 100dvh) - 1024px) / 2 + 18px));
     --main-bottom-tab-height: 63px;
     --app-max-width: 1360px;
     --app-side-padding: 0px;

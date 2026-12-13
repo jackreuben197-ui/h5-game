@@ -545,6 +545,7 @@
         --h5-shell-bg-color: #000;
         --app-bottom-bleed: 0px;
         --app-content-safe-area-top: env(safe-area-inset-top);
+        --app-bottom-menu-safe-area: env(safe-area-inset-bottom, 0px);
         --app-visual-safe-area-top: 0px;
         /* 软键盘只改变下面三个位移值，不改变 Cocos 的逻辑画布尺寸。 */
         --app-keyboard-inset: 0px;
@@ -568,6 +569,8 @@
         --app-bottom-bleed: max(env(safe-area-inset-bottom), 120px);
         /* Keep H5 controls below the iOS status bar in Home Screen mode. */
         --app-content-safe-area-top: env(safe-area-inset-top);
+        /* 主屏幕底栏按可见底边定位，避免在设计底距上再叠加 Home Indicator 安全区。 */
+        --app-bottom-menu-safe-area: 0px;
       }
 
       html {

@@ -42,7 +42,7 @@ function goToClubDetail(): void {
 .club-manage-floating-action {
   position: fixed;
   right: 0.48rem;
-  bottom: calc(2.82rem + env(safe-area-inset-bottom));
+  bottom: calc(2.82rem + var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)));
   z-index: 23;
 }
 

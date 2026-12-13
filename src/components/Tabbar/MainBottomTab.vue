@@ -653,15 +653,15 @@ onBeforeUnmount(() => {
 
 .bottom-tab {
   --tabbar-unit: 1rem;
-  --tabbar-rim-top: rgba(255, 255, 255, 0.46);
-  --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
-  --tabbar-rim-bottom: rgba(255, 255, 255, 0.2);
+  --tabbar-rim-top: rgba(255, 255, 255, 0.32);
+  --tabbar-rim-middle: rgba(255, 255, 255, 0.32);
+  --tabbar-rim-bottom: rgba(255, 255, 255, 0.32);
   --tabbar-sheen-top: rgba(255, 255, 255, 0.06);
   --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
 
   position: fixed;
   left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
-  bottom: calc(env(safe-area-inset-bottom) + 0.48 * var(--tabbar-unit));
+  bottom: calc(var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)) + 0.48 * var(--tabbar-unit));
   transform: translateX(-50%);
   transform-origin: center bottom;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -685,15 +685,16 @@ onBeforeUnmount(() => {
 }
 
 .tabbar-material {
+  display: block;
   position: absolute;
   inset: 0;
   pointer-events: none;
-  // 深色压住画面细节，仅让明亮内容经过时透出轻微亮度变化。
-  background: rgba(24, 26, 30, 0.54);
+  background: transparent;
   -webkit-backdrop-filter: blur(8px) saturate(1.05);
   backdrop-filter: blur(8px) saturate(1.05);
 
   @include theme-light {
+    display: block;
     // 浅色保留乳白底和背景色，黑字进入覆盖区后融成模糊轮廓。
     background: rgba(255, 253, 250, 0.4);
     -webkit-backdrop-filter: blur(6px) saturate(1.15);
@@ -712,17 +713,31 @@ onBeforeUnmount(() => {
 }
 
 .tabbar-shadow {
+  display: none;
   fill: #000;
   opacity: 0.2;
 
   @include theme-light {
+    display: block;
     opacity: 0.12;
+  }
+}
+
+.tabbar-fill {
+  display: none;
+
+  @include theme-light {
+    display: block;
   }
 }
 
 .tabbar-stroke {
   fill: none;
-  stroke-width: 1px;
+  stroke-width: 0.5px;
+
+  @include theme-light {
+    stroke-width: 1px;
+  }
 }
 
 .tabs-row {
@@ -750,7 +765,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: flex-start;
   gap: 0;
-  color: #7b7b7b;
+  color: #fff;
   padding: 0 calc(0.06 * var(--tabbar-unit));
   border-radius: calc(0.44 * var(--tabbar-unit));
   -webkit-tap-highlight-color: transparent;
@@ -809,7 +824,11 @@ onBeforeUnmount(() => {
 
 .bottom-tab--channel-c {
   .tab-button {
-    color: #a7a7a7;
+    color: #fff;
+
+    @include theme-light {
+      color: #a7a7a7;
+    }
   }
   .tab-button.is-active {
     color: #fff;
@@ -821,8 +840,11 @@ onBeforeUnmount(() => {
 }
 
 .bottom-tab--official-a .tab-button.is-active {
-  // 官网 A 深浅主题统一蓝色；官网 B 沿用上方的深白浅蓝。
-  color: #69beff;
+  color: #fff;
+
+  @include theme-light {
+    color: #69beff;
+  }
 }
 
 .tab-icon-mask--mini-game {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMainTabsStore, type MainTabKey } from '@/stores/mainTabs'
 import { useCasinoStore } from '@/stores/casino'
@@ -13,6 +13,10 @@ import { useGameStore } from '@/stores/game'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+
+defineProps<{ compact?: boolean }>()
+const emit = defineEmits<{ expand: [] }>()
+const glassId = useId()
 
 type TabIconKey =
   | 'home'
@@ -246,7 +250,8 @@ const strokePath = ref('')
 const BASE_HEIGHT_REM = 1.75
 const BUMP_HEIGHT_REM = 0.25
 const TOTAL_HEIGHT_REM = BASE_HEIGHT_REM + BUMP_HEIGHT_REM
-const TABBAR_WIDTH_REM = 9
+// Figma 375px 画布中的导航外框为 329 × 63px，距底部 18px。
+const TABBAR_WIDTH_REM = 329 / 37.5
 const TABBAR_SIDE_PADDING_REM = 0.72
 const BUMP_WIDTH_IN_TAB = 0.9
 const TABBAR_Y_OFFSET_REM = 0.08
@@ -261,6 +266,7 @@ let animStart: number | null = null
 let rafId: number | null = null
 let componentMounted = false
 let stabilizationRevision = 0
+let resizeObserver: ResizeObserver | undefined
 
 const stableDynamicItems: Record<'mtt' | 'poker', TabItem> = {
   mtt: {
@@ -313,10 +319,10 @@ function easeInOutQuart(t: number): number {
 }
 
 function getSvgSize(): { width: number; height: number } {
-  const rect = svgRef.value?.getBoundingClientRect()
+  // 路径使用布局尺寸，避免缩小后切换 tab 或 resize 时把 transform 的缩放重复算进去。
   return {
-    width: rect?.width && rect.width > 0 ? rect.width : 360,
-    height: rect?.height && rect.height > 0 ? rect.height : 84,
+    width: svgRef.value?.clientWidth || 329,
+    height: svgRef.value?.clientHeight || 63,
   }
 }
 
@@ -433,6 +439,8 @@ function refreshPathByCurrentTab(): void {
 refreshPathByCurrentTab()
 
 function onTabClick(tab: TabItem) {
+  // 重复点击当前项时路由不会变化，也必须恢复完整尺寸。
+  emit('expand')
   tabsStore.setActiveTab(tab.key)
   if (tab.key === 'casino' && isChannelPackage.value && channelClubId.value > 0) {
     return router.push({ path: '/casino', query: { clubId: String(channelClubId.value) } })
@@ -515,7 +523,13 @@ watch(candidateTabs, (nextTabs) => {
 
 onMounted(() => {
   componentMounted = true
-  window.addEventListener('resize', handleWindowResize)
+  if (typeof ResizeObserver !== 'undefined' && svgRef.value) {
+    // rem 与桌面样式会在 window.resize 之后更新，按实际布局尺寸重新裁切玻璃层。
+    resizeObserver = new ResizeObserver(handleWindowResize)
+    resizeObserver.observe(svgRef.value)
+  } else {
+    window.addEventListener('resize', handleWindowResize)
+  }
   void nextTick().then(() => {
     if (componentMounted) refreshPathByCurrentTab()
   })
@@ -530,6 +544,7 @@ onActivated(() => {
 onBeforeUnmount(() => {
   componentMounted = false
   stopAnimation()
+  resizeObserver?.disconnect()
   window.removeEventListener('resize', handleWindowResize)
 })
 </script>
@@ -537,24 +552,42 @@ onBeforeUnmount(() => {
 <template>
   <nav
     class="bottom-tab"
+    :class="{ 'bottom-tab--compact': compact }"
     data-app-overlay
     :aria-label="t('UITabbar_Text')"
   >
+    <div
+      class="tabbar-material"
+      :style="{ clipPath: `path('${fillPath}')` }"
+      aria-hidden="true"
+    ></div>
     <svg
       ref="svgRef"
       class="tabbar-svg"
       xmlns="http://www.w3.org/2000/svg"
+      preserveAspectRatio="none"
       aria-hidden="true"
     >
       <defs>
-        <linearGradient id="tabbar-fill-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" class="tabbar-fill-stop-start" />
-          <stop offset="74.34%" class="tabbar-fill-stop-end" />
-          <stop offset="100%" class="tabbar-fill-stop-end" />
+        <linearGradient :id="`${glassId}-rim`" x1="0%" y1="0%" x2="35%" y2="100%">
+          <stop offset="0%" stop-color="var(--tabbar-rim-top)" />
+          <stop offset="55%" stop-color="var(--tabbar-rim-middle)" />
+          <stop offset="100%" stop-color="var(--tabbar-rim-bottom)" />
         </linearGradient>
+        <linearGradient :id="`${glassId}-sheen`" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--tabbar-sheen-top)" />
+          <stop offset="48%" stop-color="white" stop-opacity="0" />
+          <stop offset="100%" stop-color="var(--tabbar-sheen-bottom)" />
+        </linearGradient>
+        <filter :id="`${glassId}-shadow`" x="-10%" y="-50%" width="120%" height="200%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="6" />
+          <feOffset dy="4" />
+          <feComposite in2="SourceAlpha" operator="out" />
+        </filter>
       </defs>
-      <path :d="fillPath" class="tabbar-fill" />
-      <path :d="strokePath" class="tabbar-stroke" />
+      <path :d="fillPath" class="tabbar-shadow" :filter="`url(#${glassId}-shadow)`" />
+      <path :d="fillPath" class="tabbar-fill" :fill="`url(#${glassId}-sheen)`" />
+      <path :d="strokePath" class="tabbar-stroke" :stroke="`url(#${glassId}-rim)`" />
     </svg>
 
     <div class="tabs-row">
@@ -692,61 +725,93 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/mixins' as *;
+
 .bottom-tab {
+  --tabbar-unit: 1rem;
+  --tabbar-rim-top: rgba(255, 255, 255, 0.46);
+  --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
+  --tabbar-rim-bottom: rgba(255, 255, 255, 0.2);
+  --tabbar-sheen-top: rgba(255, 255, 255, 0.06);
+  --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
+
   position: fixed;
   left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
-  bottom: calc(env(safe-area-inset-bottom) + 0.24rem);
+  bottom: calc(env(safe-area-inset-bottom) + 0.48 * var(--tabbar-unit));
   transform: translateX(-50%);
+  transform-origin: center bottom;
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 24;
-  width: 9rem;
+  width: calc(329 / 37.5 * var(--tabbar-unit));
   max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  height: 2.05rem;
+  height: calc(63 / 37.5 * var(--tabbar-unit));
   overflow: visible;
+
+  @include theme-light-own {
+    --tabbar-rim-top: rgba(255, 255, 255, 0.95);
+    --tabbar-rim-middle: rgba(255, 255, 255, 0.28);
+    --tabbar-rim-bottom: rgba(255, 255, 255, 0.6);
+    --tabbar-sheen-top: rgba(255, 255, 255, 0.12);
+    --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
+  }
+}
+
+.bottom-tab--compact {
+  transform: translateX(-50%) scale(0.84);
+}
+
+.tabbar-material {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
+  // 深色压住画面细节，仅让明亮内容经过时透出轻微亮度变化。
+  background: rgba(24, 26, 30, 0.54);
+  -webkit-backdrop-filter: blur(8px) saturate(1.05);
+  backdrop-filter: blur(8px) saturate(1.05);
+
+  @include theme-light-own {
+    // 浅色保留乳白底和背景色，黑字进入覆盖区后融成模糊轮廓。
+    background: rgba(255, 253, 250, 0.4);
+    -webkit-backdrop-filter: blur(6px) saturate(1.15);
+    backdrop-filter: blur(6px) saturate(1.15);
+  }
 }
 
 .tabbar-svg {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   width: 100%;
-  height: 2.05rem;
+  height: 100%;
   overflow: visible;
   pointer-events: none;
   z-index: 0;
 }
 
-.tabbar-fill {
-  fill: var(--tabbar-surface);
+.tabbar-shadow {
+  fill: #000;
+  opacity: 0.2;
+
+  @include theme-light-own {
+    opacity: 0.12;
+  }
 }
 
 .tabbar-stroke {
   fill: none;
-  stroke: var(--tabbar-border);
-  stroke-width: 0.451px;
-}
-
-.tabbar-fill-stop-start {
-  stop-color: var(--tabbar-surface);
-}
-
-.tabbar-fill-stop-end {
-  stop-color: var(--tabbar-surface);
+  stroke-width: 1px;
 }
 
 .tabs-row {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 1.75rem;
-  padding: 0 0.72rem;
+  bottom: calc(6.196 / 37.5 * var(--tabbar-unit));
+  height: calc(50.608 / 37.5 * var(--tabbar-unit));
+  padding: 0 calc(0.72 * var(--tabbar-unit));
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
   z-index: 1;
-  pointer-events: auto;
 }
 
 .tab-button {
@@ -762,8 +827,8 @@ onBeforeUnmount(() => {
   justify-content: flex-start;
   gap: 0;
   color: var(--tabbar-item);
-  padding: 0rem 0.06rem 0.08rem;
-  border-radius: 0.44rem;
+  padding: 0 calc(0.06 * var(--tabbar-unit));
+  border-radius: calc(0.44 * var(--tabbar-unit));
   transition: color 0.22s ease;
   -webkit-tap-highlight-color: transparent;
 }
@@ -773,19 +838,21 @@ onBeforeUnmount(() => {
 }
 
 .tab-icon {
-  width: 1rem; /* 固定最终尺寸 */
-  height: 1rem;
+  width: var(--tabbar-unit);
+  height: calc(34.162 / 37.5 * var(--tabbar-unit));
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
-  transform-origin: center calc(100% + 0.25rem);
+  // 未选中图标下移约 12.35px，与设计稿中各项共用的文字基线对齐。
+  transform-origin: center 90.4%;
   transform: scale(0.6); /* 0.5 / 0.8 = 0.625 */
   transition: transform 0.22s ease;
 }
 
 .tab-button.is-active .tab-icon {
-  transform: scale(0.85);
+  transform: scale(1);
 }
 
 .tab-icon-svg {
@@ -815,17 +882,25 @@ onBeforeUnmount(() => {
 }
 .tab-label {
   width: 100%;
-  height: 0.62rem;
-  margin-top: 0.12rem;
+  height: calc(0.32 * var(--tabbar-unit));
+  flex-shrink: 0;
+  margin-top: calc(4.446 / 37.5 * var(--tabbar-unit));
   display: grid;
   place-items: center;
   text-align: center;
-  font-size: 0.27rem;
+  font-size: calc(0.27 * var(--tabbar-unit));
   line-height: 1.15;
   font-weight: 400;
   white-space: normal;
   word-break: break-word;
   overflow: hidden;
   text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-tab,
+  .tab-icon {
+    transition-duration: 0.01ms;
+  }
 }
 </style>

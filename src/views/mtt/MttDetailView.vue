@@ -64,6 +64,7 @@ const mttListStore = useMttListStore()
 const log = createLogger('[mttDetail]')
 const activeTab = ref<DetailTabName>('status')
 const detailData = ref<RoomcenterMttDetailData | null>(null)
+let loadedMatchId = 0
 const btnLoading = ref(false)
 const showBuyinModal = ref(false)
 const buyinModalTitle = ref<string | undefined>(undefined)
@@ -96,7 +97,8 @@ const rewardData = ref<RoomcenterMttRealPrize | null>(null)
 
 const matchId = computed(() => {
   const id = route.query.id
-  return id ? Number(id) : 0
+  const value = typeof id === 'string' ? Number(id) : 0
+  return Number.isSafeInteger(value) && value > 0 ? value : 0
 })
 
 const pageTitle = computed(() => {
@@ -163,9 +165,11 @@ async function loadDetail(force = false): Promise<void> {
   }
   const request = (async () => {
     const id = matchId.value
+    if (!id) return
     try {
       const res = await getRoomcenterMttDetailApi(id)
-      if (res.code === 0 && res.data) {
+      if (detailMounted && id === matchId.value && res.code === 0 && res.data) {
+        loadedMatchId = id
         detailData.value = res.data
         log.debug('MTT detail participant response', {
           matchId: id,
@@ -417,6 +421,7 @@ onMounted(() => {
   }
   const initialDetail = takeMttDetailForNavigation(matchId.value, gameStore.sessionToken)
   if (initialDetail) {
+    loadedMatchId = matchId.value
     detailData.value = initialDetail
     void loadRankList()
   } else {
@@ -480,23 +485,7 @@ async function handleBtnClick(): Promise<void> {
 
   // 进入牌桌：通知 Cocos 进入 MTT 房间（对齐 Unity ShowGameplayUI + EnterForegroundAsync）
   if (s === MttPlayerStatus.CAN_JOIN) {
-    btnLoading.value = true
-    try {
-      const wsPort = await LoginSession.EnsureWS().catch(() => 0)
-      const mttData = detailData.value?.mtt
-      const payload: EnterMttPayload = {
-        userName: gameStore.loginNickname || gameStore.loginAccount || 'guest',
-        userId: gameStore.loginUserId || gameStore.loginAccount || '',
-        token: gameStore.sessionToken,
-        websocketPort: typeof wsPort === 'number' ? wsPort : 0,
-        from: 'h5-mtt',
-        matchId: matchId.value,
-        matchInfo: mttData ?? {},
-      }
-      enterMtt(payload)
-    } finally {
-      btnLoading.value = false
-    }
+    await enterCurrentMatch()
     return
   }
 
@@ -600,25 +589,52 @@ function handlePlayersRefresh(mode: 'rank' | 'hunter'): void {
 }
 
 async function handleEnterTable(rid: number): Promise<void> {
-  if (btnLoading.value) return
+  if (btnLoading.value || !Number.isSafeInteger(rid) || rid <= 0) return
   if (!gameStore.sessionToken) {
     requireRealUser(() => handleEnterTable(rid))
     return
   }
+  await enterCurrentMatch(rid)
+}
+
+function currentEntryId(): number {
+  if (!detailMounted || route.name !== 'mtt-detail') return 0
+  const detailId = detailData.value?.mtt?.match_id
+  // 仅在原详情仍挂载、请求和响应的比赛 ID 一致时，才允许补回丢失的 id。
+  if (route.query.id === undefined) {
+    return Number(detailId) === loadedMatchId ? loadedMatchId : 0
+  }
+  const id = matchId.value
+  if (loadedMatchId && loadedMatchId !== id) return 0
+  if (detailId != null && Number(detailId) !== id) return 0
+  return id
+}
+
+async function enterCurrentMatch(rid?: number): Promise<void> {
+  const id = currentEntryId()
+  const token = gameStore.sessionToken
+  if (!id || !token.trim()) {
+    showGameToast(t('curr_not_enter'))
+    return
+  }
+  const stillCurrent = () => currentEntryId() === id && gameStore.sessionToken === token
   btnLoading.value = true
   try {
+    if (route.query.id === undefined) {
+      await router.replace({ path: route.path, query: { ...route.query, id }, hash: route.hash })
+      if (!stillCurrent() || matchId.value !== id) return
+    }
     const wsPort = await LoginSession.EnsureWS().catch(() => 0)
-    const mttData = detailData.value?.mtt
+    if (!stillCurrent()) return
     const payload: EnterMttPayload = {
       userName: gameStore.loginNickname || gameStore.loginAccount || 'guest',
       userId: gameStore.loginUserId || gameStore.loginAccount || '',
-      token: gameStore.sessionToken,
+      token,
       websocketPort: typeof wsPort === 'number' ? wsPort : 0,
       from: 'h5-mtt',
-      matchId: matchId.value,
-      matchInfo: mttData ?? {},
-      roomId: rid,
-      isLookOn: true,
+      matchId: id,
+      matchInfo: detailData.value?.mtt ?? {},
+      ...(rid !== undefined ? { roomId: rid, isLookOn: true } : {}),
     }
     enterMtt(payload)
   } finally {

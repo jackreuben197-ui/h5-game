@@ -81,7 +81,7 @@ function normalizeNavigateTarget(payload: unknown): {
 } | null {
   if (typeof payload === 'string' && payload.trim()) {
     return {
-      route: { path: payload.trim() },
+      route: payload.trim(),
       replace: false,
       ensureVisible: false,
       openLoginModal: false,
@@ -105,23 +105,28 @@ function normalizeNavigateTarget(payload: unknown): {
   const shouldOpenLoginModal = raw.openLoginModal === true || name === 'login' || name === 'login1'
   const tableAuthOverlay =
     shouldOpenLoginModal && raw.loginContext === H5_LOGIN_CONTEXT.TABLE_SITDOWN
-  const routeObject: Record<string, unknown> = hasPath
-    ? { path }
-    : {
-        name: shouldOpenLoginModal ? 'lobby' : name,
-      }
-  if (isRecord(raw.params)) {
-    routeObject.params = raw.params
-  }
-  if (isRecord(raw.query)) {
-    routeObject.query = raw.query
-  }
-  if (typeof raw.hash === 'string' && raw.hash) {
-    routeObject.hash = raw.hash
+  const query = isRecord(raw.query) ? raw.query : undefined
+  const hash = typeof raw.hash === 'string' && raw.hash ? raw.hash : undefined
+  // DX 退桌时 path 是完整地址。Vue Router 的对象式 path 会丢弃内嵌的 query 和 hash。
+  let route: RouteLocationRaw = path
+  if (!hasPath) {
+    route = {
+      name: shouldOpenLoginModal ? 'lobby' : name,
+      params: isRecord(raw.params) ? raw.params : undefined,
+      query,
+      hash,
+    } as RouteLocationRaw
+  } else if (query || hash) {
+    const parsed = router.resolve(path)
+    route = {
+      path: parsed.path,
+      query: { ...parsed.query, ...query },
+      hash: hash ?? parsed.hash,
+    } as RouteLocationRaw
   }
 
   return {
-    route: routeObject as RouteLocationRaw,
+    route,
     replace: raw.replace === true,
     ensureVisible: raw.ensureVisible === true,
     openLoginModal: shouldOpenLoginModal,

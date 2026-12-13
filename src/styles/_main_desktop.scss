@@ -7,7 +7,8 @@
     --main-content-max: 1360px;
     --main-page-gutter: clamp(28px, 2.7778vw, 40px);
     --main-page-top: clamp(23px, 2.2222vw, 32px);
-    --main-bottom-tab-offset: max(calc(23px + env(safe-area-inset-bottom, 0px)), calc((var(--app-full-height, 100dvh) - 1024px) / 2 + 23px));
+    --main-bottom-tab-offset: max(calc(18px + env(safe-area-inset-bottom, 0px)), calc((var(--app-full-height, 100dvh) - 1024px) / 2 + 18px));
+    --main-bottom-tab-height: 63px;
     --app-max-width: 1360px;
     --app-side-padding: 0px;
     --app-top-padding: 0px;
@@ -99,7 +100,7 @@
     right: auto;
     bottom: var(--main-bottom-tab-offset);
     width: var(--main-stage-width);
-    height: 82px;
+    height: var(--main-bottom-tab-height);
     transform: translateX(-50%);
     display: block;
     pointer-events: none;
@@ -116,7 +117,7 @@
   html[data-main-layout='primary'] .main-layout--home .floating-menu-btn {
     position: absolute;
     right: var(--main-page-gutter);
-    bottom: calc((82px - 0.86rem) / 2);
+    bottom: calc((var(--main-bottom-tab-height) - 0.86rem) / 2);
     pointer-events: auto;
   }
 
@@ -968,10 +969,11 @@
   }
 
   html[data-main-layout='primary'] .bottom-tab {
+    --tabbar-unit: 37.5px;
     // 高于 1024px 的浏览器中仍贴着内容舞台底部，而不是浏览器底部。
     bottom: var(--main-bottom-tab-offset);
-    width: 360px;
-    height: 82px;
+    width: 329px;
+    height: var(--main-bottom-tab-height);
   }
 }
 

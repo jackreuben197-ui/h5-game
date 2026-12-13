@@ -212,7 +212,8 @@ const strokePath = ref('')
 const BASE_HEIGHT_REM = 1.75
 const BUMP_HEIGHT_REM = 0.25
 const TOTAL_HEIGHT_REM = BASE_HEIGHT_REM + BUMP_HEIGHT_REM
-const TABBAR_WIDTH_REM = 9
+// Figma 375px 画布中的导航外框为 329 × 63px，距底部 18px。
+const TABBAR_WIDTH_REM = 329 / 37.5
 const TABBAR_SIDE_PADDING_REM = 0.72
 const BUMP_WIDTH_IN_TAB = 0.9
 const TABBAR_Y_OFFSET_REM = 0.08
@@ -282,8 +283,8 @@ function easeInOutQuart(t: number): number {
 function getSvgSize(): { width: number; height: number } {
   // 路径使用布局尺寸，避免缩小后切换 tab 或 resize 时把 transform 的缩放重复算进去。
   return {
-    width: svgRef.value?.clientWidth || 360,
-    height: svgRef.value?.clientHeight || 84,
+    width: svgRef.value?.clientWidth || 329,
+    height: svgRef.value?.clientHeight || 63,
   }
 }
 
@@ -651,6 +652,7 @@ onBeforeUnmount(() => {
 @use '@/styles/mixins' as *;
 
 .bottom-tab {
+  --tabbar-unit: 1rem;
   --tabbar-rim-top: rgba(255, 255, 255, 0.46);
   --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
   --tabbar-rim-bottom: rgba(255, 255, 255, 0.2);
@@ -659,14 +661,14 @@ onBeforeUnmount(() => {
 
   position: fixed;
   left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
-  bottom: calc(env(safe-area-inset-bottom) + 0.58rem);
+  bottom: calc(env(safe-area-inset-bottom) + 0.48 * var(--tabbar-unit));
   transform: translateX(-50%);
   transform-origin: center bottom;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 24;
-  width: 9rem;
+  width: calc(329 / 37.5 * var(--tabbar-unit));
   max-width: calc(100% - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
-  height: 2.05rem;
+  height: calc(63 / 37.5 * var(--tabbar-unit));
   overflow: visible;
 
   @include theme-light {
@@ -686,13 +688,16 @@ onBeforeUnmount(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  // 低遮盖、轻模糊：文字滚到导航后方时仍保留可辨认的轮廓。
-  background: rgba(28, 28, 30, 0.3);
-  -webkit-backdrop-filter: blur(3px) saturate(1.15);
-  backdrop-filter: blur(3px) saturate(1.15);
+  // 深色压住画面细节，仅让明亮内容经过时透出轻微亮度变化。
+  background: rgba(24, 26, 30, 0.54);
+  -webkit-backdrop-filter: blur(8px) saturate(1.05);
+  backdrop-filter: blur(8px) saturate(1.05);
 
   @include theme-light {
-    background: rgba(255, 253, 250, 0.3);
+    // 浅色保留乳白底和背景色，黑字进入覆盖区后融成模糊轮廓。
+    background: rgba(255, 253, 250, 0.4);
+    -webkit-backdrop-filter: blur(6px) saturate(1.15);
+    backdrop-filter: blur(6px) saturate(1.15);
   }
 }
 
@@ -724,9 +729,9 @@ onBeforeUnmount(() => {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 1.75rem;
-  padding: 0 0.72rem;
+  bottom: calc(6.196 / 37.5 * var(--tabbar-unit));
+  height: calc(50.608 / 37.5 * var(--tabbar-unit));
+  padding: 0 calc(0.72 * var(--tabbar-unit));
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
@@ -746,8 +751,8 @@ onBeforeUnmount(() => {
   justify-content: flex-start;
   gap: 0;
   color: #7b7b7b;
-  padding: 0rem 0.06rem 0.08rem;
-  border-radius: 0.44rem;
+  padding: 0 calc(0.06 * var(--tabbar-unit));
+  border-radius: calc(0.44 * var(--tabbar-unit));
   -webkit-tap-highlight-color: transparent;
 
   @include theme-light {
@@ -764,13 +769,15 @@ onBeforeUnmount(() => {
 }
 
 .tab-icon {
-  width: 1rem; /* 固定最终尺寸 */
-  height: 1rem;
+  width: var(--tabbar-unit);
+  height: calc(34.162 / 37.5 * var(--tabbar-unit));
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 
-  transform-origin: center calc(100% + 0.25rem);
+  // 未选中图标下移约 12.35px，与设计稿中各项共用的文字基线对齐。
+  transform-origin: center 90.4%;
   transform: scale(0.6); /* 0.5 / 0.8 = 0.625 */
   transition: transform 0.22s ease;
 }
@@ -824,12 +831,13 @@ onBeforeUnmount(() => {
 }
 .tab-label {
   width: 100%;
-  height: 0.62rem;
-  margin-top: 0.12rem;
+  height: calc(0.32 * var(--tabbar-unit));
+  flex-shrink: 0;
+  margin-top: calc(4.446 / 37.5 * var(--tabbar-unit));
   display: grid;
   place-items: center;
   text-align: center;
-  font-size: 0.27rem;
+  font-size: calc(0.27 * var(--tabbar-unit));
   line-height: 1.15;
   font-weight: 400;
   white-space: normal;

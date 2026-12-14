@@ -37,7 +37,8 @@ const fragmentSource = `
     float strength = softPokerGlass ? 18.0 : 28.0;
     vec2 offset = (texture2D(displacementMap, uv).rg - 0.5) * strength * scale;
     vec2 screenPoint = lens.xy + uv * lens.zw;
-    if (softPokerGlass && (screenPoint.y < bandY.x || screenPoint.y >= bandY.y)) discard;
+    float edge = softPokerGlass ? smoothstep(0.85, 5.2, length(offset)) : 1.0;
+    if (softPokerGlass && (edge <= 0.0 || screenPoint.y < bandY.x || screenPoint.y >= bandY.y)) discard;
     vec2 samplePoint = screenPoint + offset;
     if (any(lessThan(samplePoint, sourceClip.xy)) || any(greaterThan(samplePoint, sourceClip.zw))) discard;
     vec2 local = (samplePoint - tile.xy) / tile.zw;
@@ -45,16 +46,15 @@ const fragmentSource = `
     vec4 card = texture2D(artwork, local);
     if (card.a < 0.01) discard;
     if (softPokerGlass) {
-      // 位移后的纹理不能覆盖实时头像，也不能把半透明卡片边缘变成实色亮边。
-      float coverage = min(card.a, texture2D(artwork, (screenPoint - tile.xy) / tile.zw).a);
+      vec4 original = texture2D(artwork, (screenPoint - tile.xy) / tile.zw);
+      float coverage = min(card.a, original.a);
       if (coverage < 0.01) discard;
-      vec2 radius = vec2(0.65) / tile.zw;
-      vec4 softened = 0.25 * (
-        texture2D(artwork, local + radius) + texture2D(artwork, local - radius)
-        + texture2D(artwork, local + vec2(radius.x, -radius.y))
-        + texture2D(artwork, local + vec2(-radius.x, radius.y))
-      );
-      gl_FragColor = vec4(softened.rgb / max(softened.a, 0.01), coverage * 0.82);
+      vec3 sourceColor = original.rgb / original.a;
+      vec3 refractedColor = card.rgb / card.a;
+      float delta = dot(refractedColor - sourceColor, vec3(0.2126, 0.7152, 0.0722));
+      // 只合成边缘位移产生的明暗变化，整块卡片的颜色仍来自实时背景。
+      float opacity = coverage * edge * smoothstep(0.025, 0.18, abs(delta)) * 0.72;
+      gl_FragColor = vec4(clamp(sourceColor + clamp(delta, -0.45, 0.18), 0.0, 1.0), opacity);
       return;
     }
     vec3 base = texture2D(wallpaper, (samplePoint - background.xy) / background.zw).rgb;

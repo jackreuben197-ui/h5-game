@@ -17,6 +17,7 @@ const IMAGE_LIMIT = 12
 const BAND_HEIGHT = 96
 const SAMPLE_MARGIN = 16
 const SOFT_POKER_MARGIN = 10
+const BAND_WARMUP_DELAY = 120
 const textures = new Map<number | HTMLElement, WebGLTexture | null>()
 const images = new Map<string, HTMLImageElement | null>()
 let renderer: ReturnType<typeof createTabbarRefractionRenderer> = null
@@ -43,6 +44,7 @@ let resizeObserver: ResizeObserver | undefined
 let contentObserver: MutationObserver | undefined
 let themeObserver: MutationObserver | undefined
 let animationFrame = 0
+let warmupTimer = 0
 let dirty = true
 let transitioning = false
 let disposed = false
@@ -60,6 +62,7 @@ function scheduleDraw(): void {
 
 function invalidate(): void {
   dirty = true
+  window.clearTimeout(warmupTimer)
   scheduleDraw()
 }
 
@@ -219,21 +222,43 @@ function getClubTiles(bounds: RefractionRect, originX: number, originY: number):
   return tiles
 }
 
+function getBandTile(index: number, root: HTMLElement, originX: number, originY: number, padding: number): RefractionTile | null {
+  const band = {
+    x: bandX + originX, y: index * BAND_HEIGHT + originY - padding,
+    width: bandWidth, height: BAND_HEIGHT + padding * 2,
+  }
+  const texture = getTexture(index, () => {
+    artwork ??= document.createElement('canvas')
+    return rasterizeTabbarBand(artwork, root, band, resolution, getBackgroundImage, !!props.softPokerGlass) ? artwork : null
+  })
+  return texture ? { ...band, texture, padding } : null
+}
+
 function getBandTiles(bounds: RefractionRect, root: HTMLElement, originX: number, originY: number): RefractionTile[] {
   const first = Math.floor((bounds.y - originY - SAMPLE_MARGIN) / BAND_HEIGHT)
   const last = Math.floor((bounds.y - originY + bounds.height + SAMPLE_MARGIN) / BAND_HEIGHT)
   const padding = props.softPokerGlass ? SOFT_POKER_MARGIN : 0
   const tiles: RefractionTile[] = []
   for (let index = first; index <= last; index++) {
-    const band = {
-      x: bandX + originX, y: index * BAND_HEIGHT + originY - padding,
-      width: bandWidth, height: BAND_HEIGHT + padding * 2,
+    const tile = getBandTile(index, root, originX, originY, padding)
+    if (tile) tiles.push(tile)
+  }
+
+  if (props.softPokerGlass) {
+    window.clearTimeout(warmupTimer)
+    const nearby = [first - 1, last + 1].filter(index => !textures.has(index))
+    if (nearby.length) {
+      const scrollTop = root.scrollTop
+      // 等滚动停稳再预画相邻区域，慢拖跨越分块时优先使用缓存。
+      warmupTimer = window.setTimeout(() => {
+        if (dirty || transitioning || document.hidden || root !== scroller || root.scrollTop !== scrollTop || root.scrollLeft !== scrollX) return
+        try {
+          for (const index of nearby) getBandTile(index, root, originX, originY, padding)
+        } catch {
+          stopRendering()
+        }
+      }, BAND_WARMUP_DELAY)
     }
-    const texture = getTexture(index, () => {
-      artwork ??= document.createElement('canvas')
-      return rasterizeTabbarBand(artwork, root, band, resolution, getBackgroundImage, !!props.softPokerGlass) ? artwork : null
-    })
-    if (texture) tiles.push({ ...band, texture, padding })
   }
   return tiles
 }
@@ -268,6 +293,7 @@ function draw(): void {
 
 function stopRendering(): void {
   cancelAnimationFrame(animationFrame)
+  window.clearTimeout(warmupTimer)
   animationFrame = 0
   backgroundRevision++
   textures.clear()
@@ -330,7 +356,14 @@ function handleTheme(): void {
 }
 
 function handleContentChanges(records: MutationRecord[]): void {
-  if (records.some(({ target }) => !nav?.contains(target))) invalidate()
+  const affectsArtwork = records.some(({ target, type }) => {
+    if (nav?.contains(target)) return false
+    if (!props.softPokerGlass || type === 'attributes') return true
+    const element = target instanceof Element ? target : target.parentElement
+    // 计时文字由原生背景合成，且占位固定，秒变时无需重画牌桌纹理。
+    return !element?.closest('[data-tabbar-refraction-clock]')
+  })
+  if (affectsArtwork) invalidate()
 }
 
 function unbindSource(): void {

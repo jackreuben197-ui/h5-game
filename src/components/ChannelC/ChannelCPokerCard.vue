@@ -114,7 +114,9 @@ function fallbackDesktopIcon(event: Event) {
           </span>
         </div>
         <strong v-else>{{ gameName }}</strong>
-        <span class="c-table-time">{{ timeText }}</span>
+        <span class="c-table-time" data-tabbar-refraction-live :data-tabbar-refraction-clock="official ? '' : undefined">
+          {{ timeText }}
+        </span>
       </div>
       <img
         v-for="seat in seats"
@@ -324,6 +326,10 @@ function fallbackDesktopIcon(event: Event) {
   line-height: 1.1;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.c-table-time[data-tabbar-refraction-clock] {
+  align-self: stretch;
 }
 
 .c-special-modes > span {

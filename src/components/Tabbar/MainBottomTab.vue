@@ -747,19 +747,21 @@ onBeforeUnmount(() => {
 .bottom-tab--soft-poker {
   --tabbar-backdrop: blur(1.15px);
   --tabbar-refracted-backdrop: blur(1.35px);
-  --tabbar-tint: rgba(14, 19, 27, 0.24);
+  --tabbar-tint: rgba(0, 0, 0, 0.04);
   --tabbar-rim-top: rgba(255, 255, 255, 0.22);
   --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
   --tabbar-rim-bottom: rgba(255, 255, 255, 0.07);
+  --tabbar-body-edge: rgba(0, 0, 0, 0.045);
+  --tabbar-body-center: rgba(0, 0, 0, 0.12);
 
   @include theme-light {
-    --tabbar-tint: rgba(234, 240, 245, 0.27);
+    --tabbar-tint: rgba(0, 0, 0, 0.035);
     --tabbar-backdrop: blur(1.15px);
     --tabbar-rim-top: rgba(255, 255, 255, 0.25);
     --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
     --tabbar-rim-bottom: rgba(255, 255, 255, 0.07);
-    --tabbar-body-edge: rgba(230, 237, 243, 0.18);
-    --tabbar-body-center: rgba(234, 240, 245, 0.36);
+    --tabbar-body-edge: rgba(0, 0, 0, 0.045);
+    --tabbar-body-center: rgba(0, 0, 0, 0.12);
   }
 }
 

@@ -5,7 +5,7 @@ import defaultAvatarUrl from '@/assets/images/club_default_logo.png'
 import { canReadImageUrl, rasterizeClubCard, rasterizeTabbarBand } from './tabbarRefractionArtwork'
 import { createTabbarRefractionRenderer, type RefractionRect, type RefractionTile } from './tabbarRefractionRenderer'
 
-const props = defineProps<{ contentRoot: HTMLElement; sceneKey: string; compact?: boolean }>()
+const props = defineProps<{ contentRoot: HTMLElement; sceneKey: string; compact?: boolean; softPokerGlass?: boolean }>()
 const surface = ref<HTMLCanvasElement | null>(null)
 
 interface CardBounds extends RefractionRect {
@@ -16,6 +16,7 @@ const TILE_LIMIT = 8
 const IMAGE_LIMIT = 12
 const BAND_HEIGHT = 96
 const SAMPLE_MARGIN = 16
+const SOFT_POKER_MARGIN = 10
 const textures = new Map<number | HTMLElement, WebGLTexture | null>()
 const images = new Map<string, HTMLImageElement | null>()
 let renderer: ReturnType<typeof createTabbarRefractionRenderer> = null
@@ -188,7 +189,7 @@ function getTexture(key: number | HTMLElement, rasterize: () => HTMLCanvasElemen
   } else {
     const bitmap = rasterize()
     try {
-      texture = bitmap ? renderer.uploadArtwork(bitmap) : null
+      texture = bitmap ? renderer.uploadArtwork(bitmap, !!props.softPokerGlass) : null
     } catch (error) {
       // 同源地址可能重定向到不允许读取像素的 CDN。
       if (!(error instanceof DOMException) || error.name !== 'SecurityError') throw error
@@ -221,14 +222,18 @@ function getClubTiles(bounds: RefractionRect, originX: number, originY: number):
 function getBandTiles(bounds: RefractionRect, root: HTMLElement, originX: number, originY: number): RefractionTile[] {
   const first = Math.floor((bounds.y - originY - SAMPLE_MARGIN) / BAND_HEIGHT)
   const last = Math.floor((bounds.y - originY + bounds.height + SAMPLE_MARGIN) / BAND_HEIGHT)
+  const padding = props.softPokerGlass ? SOFT_POKER_MARGIN : 0
   const tiles: RefractionTile[] = []
   for (let index = first; index <= last; index++) {
-    const band = { x: bandX + originX, y: index * BAND_HEIGHT + originY, width: bandWidth, height: BAND_HEIGHT }
+    const band = {
+      x: bandX + originX, y: index * BAND_HEIGHT + originY - padding,
+      width: bandWidth, height: BAND_HEIGHT + padding * 2,
+    }
     const texture = getTexture(index, () => {
       artwork ??= document.createElement('canvas')
-      return rasterizeTabbarBand(artwork, root, band, resolution, getBackgroundImage) ? artwork : null
+      return rasterizeTabbarBand(artwork, root, band, resolution, getBackgroundImage, !!props.softPokerGlass) ? artwork : null
     })
-    if (texture) tiles.push({ ...band, texture })
+    if (texture) tiles.push({ ...band, texture, padding })
   }
   return tiles
 }
@@ -252,7 +257,7 @@ function draw(): void {
     const tiles = !intersectsSource ? []
       : clubList ? getClubTiles(lens, originX, originY)
         : getBandTiles(lens, scroller, originX, originY)
-    renderer.draw(lens, { ...wallpaperBounds, texture: backgroundTexture }, sourceClip, tiles)
+    renderer.draw(lens, { ...wallpaperBounds, texture: backgroundTexture }, sourceClip, tiles, !!props.softPokerGlass)
     const active = tiles.length ? '1' : '0'
     if (canvas.dataset.active !== active) canvas.dataset.active = active
     if (transitioning) scheduleDraw()
@@ -355,6 +360,7 @@ function bindSource(): void {
 }
 
 watch(() => [props.contentRoot, props.sceneKey], bindSource, { flush: 'post' })
+watch(() => props.softPokerGlass, invalidate, { flush: 'post' })
 watch(() => props.compact, () => {
   lens = null
   scheduleDraw()

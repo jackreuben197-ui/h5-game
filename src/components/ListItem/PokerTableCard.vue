@@ -244,7 +244,7 @@ function shortName(name?: string): string {
       <span v-if="showParticipation" class="participation-status">
         {{ t('UIFriendsTable_Text3') }}
       </span>
-      <div v-if="featureIcons.length" class="feature-icons">
+      <div v-if="featureIcons.length" class="feature-icons" data-tabbar-refraction-live>
         <img
           v-for="item in featureIcons"
           :key="item.key"
@@ -267,6 +267,7 @@ function shortName(name?: string): string {
           v-for="(seatUser, idx) in seatUsers"
           :key="`${room.rid}-${idx}`"
           class="seat-avatar"
+          data-tabbar-refraction-live
           :class="{ empty: !seatUser }"
           :style="seatStyle(idx)"
         >

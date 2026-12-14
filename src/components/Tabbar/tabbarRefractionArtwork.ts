@@ -204,6 +204,7 @@ export function rasterizeTabbarBand(
   band: RefractionRect,
   ratio: number,
   getBackgroundImage: (url: string) => HTMLImageElement | undefined,
+  preserveLiveDetails: boolean,
 ): boolean {
   canvas.width = Math.ceil(band.width * ratio)
   canvas.height = Math.ceil(band.height * ratio)
@@ -229,6 +230,17 @@ export function rasterizeTabbarBand(
 
     const box = { x: bounds.x - band.x, y: bounds.y - band.y, width: bounds.width, height: bounds.height }
     const radius = parseFloat(style.borderTopLeftRadius) || 0
+    if (inside && preserveLiveDetails && element.hasAttribute('data-tabbar-refraction-live')) {
+      // 这些小图保留浏览器合成的实时画面。圆形裁切留出抗锯齿边缘。
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.globalAlpha = 1
+      ctx.fillStyle = '#000'
+      roundedRect(ctx, box.x - 1, box.y - 1, box.width + 2, box.height + 2, radius ? radius + 1 : 0)
+      ctx.fill()
+      ctx.restore()
+      return
+    }
     const clips = style.overflowX !== 'visible' || style.overflowY !== 'visible'
     // 主布局的 flex 包装层可能比页内长列表短，仍需访问溢出的子节点。
     if (!inside && clips) return

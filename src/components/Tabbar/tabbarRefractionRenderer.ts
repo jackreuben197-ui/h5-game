@@ -7,6 +7,7 @@ export interface RefractionRect {
 
 export interface RefractionTile extends RefractionRect {
   texture: WebGLTexture
+  padding?: number
 }
 
 const vertexSource = `
@@ -28,16 +29,34 @@ const fragmentSource = `
   uniform vec4 tile;
   uniform vec4 background;
   uniform vec4 sourceClip;
+  uniform vec2 bandY;
   uniform vec2 scale;
+  uniform bool softPokerGlass;
 
   void main() {
-    vec2 offset = (texture2D(displacementMap, uv).rg - 0.5) * 28.0 * scale;
-    vec2 samplePoint = lens.xy + uv * lens.zw + offset;
+    float strength = softPokerGlass ? 18.0 : 28.0;
+    vec2 offset = (texture2D(displacementMap, uv).rg - 0.5) * strength * scale;
+    vec2 screenPoint = lens.xy + uv * lens.zw;
+    if (softPokerGlass && (screenPoint.y < bandY.x || screenPoint.y >= bandY.y)) discard;
+    vec2 samplePoint = screenPoint + offset;
     if (any(lessThan(samplePoint, sourceClip.xy)) || any(greaterThan(samplePoint, sourceClip.zw))) discard;
     vec2 local = (samplePoint - tile.xy) / tile.zw;
     if (any(lessThan(local, vec2(0.0))) || any(greaterThan(local, vec2(1.0)))) discard;
     vec4 card = texture2D(artwork, local);
     if (card.a < 0.01) discard;
+    if (softPokerGlass) {
+      // 位移后的纹理不能覆盖实时头像，也不能把半透明卡片边缘变成实色亮边。
+      float coverage = min(card.a, texture2D(artwork, (screenPoint - tile.xy) / tile.zw).a);
+      if (coverage < 0.01) discard;
+      vec2 radius = vec2(0.65) / tile.zw;
+      vec4 softened = 0.25 * (
+        texture2D(artwork, local + radius) + texture2D(artwork, local - radius)
+        + texture2D(artwork, local + vec2(radius.x, -radius.y))
+        + texture2D(artwork, local + vec2(-radius.x, radius.y))
+      );
+      gl_FragColor = vec4(softened.rgb / max(softened.a, 0.01), coverage * 0.82);
+      return;
+    }
     vec3 base = texture2D(wallpaper, (samplePoint - background.xy) / background.zw).rgb;
     gl_FragColor = vec4(mix(base, card.rgb, card.a), min(card.a / 0.82, 1.0));
   }
@@ -101,7 +120,7 @@ export function createTabbarRefractionRenderer(
     gl.deleteBuffer(vertices)
     gl.deleteProgram(program)
   }
-  const upload = (source: TexImageSource, unit: number): WebGLTexture => {
+  const upload = (source: TexImageSource, unit: number, premultiply = false): WebGLTexture => {
     const texture = gl.createTexture()
     if (!texture) throw new Error('Unable to allocate a refraction texture')
     textures.add(texture)
@@ -112,6 +131,7 @@ export function createTabbarRefractionRenderer(
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     try {
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, premultiply ? 1 : 0)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source)
       return texture
     } catch (error) {
@@ -134,7 +154,9 @@ export function createTabbarRefractionRenderer(
     const tileUniform = gl.getUniformLocation(program, 'tile')
     const backgroundUniform = gl.getUniformLocation(program, 'background')
     const sourceClipUniform = gl.getUniformLocation(program, 'sourceClip')
+    const bandYUniform = gl.getUniformLocation(program, 'bandY')
     const scaleUniform = gl.getUniformLocation(program, 'scale')
+    const softGlassUniform = gl.getUniformLocation(program, 'softPokerGlass')
 
     // Safari 从 Canvas 上传普通像素，避免直接上传 SVG 图片的兼容问题。
     const mapCanvas = document.createElement('canvas')
@@ -146,15 +168,16 @@ export function createTabbarRefractionRenderer(
     upload(mapCanvas, 0)
 
     return {
-      uploadArtwork: (source: HTMLCanvasElement) => upload(source, 1),
+      uploadArtwork: (source: HTMLCanvasElement, softPokerGlass: boolean) => upload(source, 1, softPokerGlass),
       uploadBackground: (source: HTMLImageElement | HTMLCanvasElement) => upload(source, 2),
       deleteTexture,
       dispose,
-      draw(lens: RefractionRect, background: RefractionTile, sourceClip: RefractionRect, tiles: RefractionTile[]) {
+      draw(lens: RefractionRect, background: RefractionTile, sourceClip: RefractionRect, tiles: RefractionTile[], softPokerGlass: boolean) {
         gl.viewport(0, 0, canvas.width, canvas.height)
         gl.clear(gl.COLOR_BUFFER_BIT)
         gl.uniform4f(lensUniform, lens.x, lens.y, lens.width, lens.height)
         gl.uniform2f(scaleUniform, lens.width / canvas.clientWidth, lens.height / canvas.clientHeight)
+        gl.uniform1i(softGlassUniform, softPokerGlass ? 1 : 0)
         gl.uniform4f(backgroundUniform, background.x, background.y, background.width, background.height)
         gl.uniform4f(sourceClipUniform, sourceClip.x, sourceClip.y, sourceClip.x + sourceClip.width, sourceClip.y + sourceClip.height)
         gl.activeTexture(gl.TEXTURE2)
@@ -163,10 +186,12 @@ export function createTabbarRefractionRenderer(
         gl.enable(gl.SCISSOR_TEST)
         for (const tile of tiles) {
           const scaleY = canvas.height / lens.height
-          const top = Math.max(0, Math.floor((tile.y - lens.y - 16) * scaleY))
-          const bottom = Math.min(canvas.height, Math.ceil((tile.y + tile.height - lens.y + 16) * scaleY))
+          const padding = softPokerGlass ? tile.padding ?? 0 : -16
+          const top = Math.max(0, Math.floor((tile.y + padding - lens.y) * scaleY))
+          const bottom = Math.min(canvas.height, Math.ceil((tile.y + tile.height - padding - lens.y) * scaleY))
           if (top >= bottom) continue
           gl.scissor(0, canvas.height - bottom, canvas.width, bottom - top)
+          gl.uniform2f(bandYUniform, tile.y + padding, tile.y + tile.height - padding)
           gl.bindTexture(gl.TEXTURE_2D, tile.texture)
           gl.uniform4f(tileUniform, tile.x, tile.y, tile.width, tile.height)
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)

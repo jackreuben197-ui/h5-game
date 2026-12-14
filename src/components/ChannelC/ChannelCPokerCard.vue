@@ -102,12 +102,12 @@ function fallbackDesktopIcon(event: Event) {
         <span v-if="isRoomParticipated(room)" class="c-participation">
           {{ t('UIFriendsTable_Text3') }}
         </span>
-        <span v-if="official && media" class="c-media-icon">
+        <span v-if="official && media" class="c-media-icon" data-tabbar-refraction-live>
           <img :src="media.icon" :alt="t(media.label)" />
         </span>
       </div>
       <div class="c-table-label">
-        <div v-if="specialModes.length" class="c-special-modes">
+        <div v-if="specialModes.length" class="c-special-modes" data-tabbar-refraction-live>
           <span v-for="mode in specialModes" :key="mode.label">
             <span class="c-mode-name" :title="t(mode.label)">{{ t(mode.label) }}</span>
             <img :src="mode.icon" alt="" />
@@ -123,6 +123,7 @@ function fallbackDesktopIcon(event: Event) {
         :src="seat.user.avatar || defaultAvatar"
         :alt="t('UIChannelC_SeatPlayer', seat.seat, seat.user.name || '')"
         :data-seat="seat.seat"
+        data-tabbar-refraction-live
         :style="{ left: `${seat.x}%`, top: `${seat.y}%` }"
         @error="fallbackAvatar"
       />
@@ -135,6 +136,7 @@ function fallbackDesktopIcon(event: Event) {
     <div class="c-room-details">
       <img
         class="c-club-avatar"
+        data-tabbar-refraction-live
         :src="desktopIcon"
         :alt="official ? '' : t('UIClub_Info')"
         @error="fallbackDesktopIcon"

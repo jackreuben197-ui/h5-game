@@ -210,6 +210,11 @@ const activeTabKey = computed<MainTabKey>(() => {
   return typeof routeTabKey === 'string' ? (routeTabKey as MainTabKey) : tabsStore.activeTab
 })
 
+const softPokerGlass = computed(() => {
+  if (isOfficialVersionB.value) return route.name === 'lobby' && route.query.section === 'poker'
+  return isVersionB.value && (route.name === 'game-list' || (route.name === 'lobby' && activeTabKey.value === 'poker'))
+})
+
 const activeIndex = computed(() => {
   const index = displayedTabs.value.findIndex((item) => item.key === activeTabKey.value)
   return index >= 0 ? index : 0
@@ -497,6 +502,7 @@ onBeforeUnmount(() => {
       'bottom-tab--compact': compact,
       'bottom-tab--channel-c': isChannelPackage || isOfficialVersionB,
       'bottom-tab--official-a': !isChannelPackage && !isOfficialVersionB,
+      'bottom-tab--soft-poker': softPokerGlass,
     }"
     :aria-label="t('UITabbar_Text')"
   >
@@ -511,6 +517,7 @@ onBeforeUnmount(() => {
         :content-root="refractionSource"
         :scene-key="String(route.name)"
         :compact="compact"
+        :soft-poker-glass="softPokerGlass"
       />
     </div>
     <svg
@@ -552,7 +559,7 @@ onBeforeUnmount(() => {
           <feDisplacementMap
             in="SourceGraphic"
             in2="displacement"
-            scale="28"
+            :scale="softPokerGlass ? 18 : 28"
             xChannelSelector="R"
             yChannelSelector="G"
           />
@@ -701,6 +708,7 @@ onBeforeUnmount(() => {
   --tabbar-tint: rgba(14, 19, 27, 0.12);
   --tabbar-fallback-tint: rgba(14, 19, 27, 0.86);
   --tabbar-backdrop: blur(4px) saturate(1.15);
+  --tabbar-refracted-backdrop: blur(0.7px) saturate(1.12);
   --tabbar-rim-top: rgba(255, 255, 255, 0.44);
   --tabbar-rim-middle: rgba(255, 255, 255, 0.16);
   --tabbar-rim-bottom: rgba(255, 255, 255, 0.16);
@@ -736,6 +744,25 @@ onBeforeUnmount(() => {
   transform: translateX(-50%) scale(0.84);
 }
 
+.bottom-tab--soft-poker {
+  --tabbar-backdrop: blur(1.15px);
+  --tabbar-refracted-backdrop: blur(1.35px);
+  --tabbar-tint: rgba(14, 19, 27, 0.24);
+  --tabbar-rim-top: rgba(255, 255, 255, 0.22);
+  --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
+  --tabbar-rim-bottom: rgba(255, 255, 255, 0.07);
+
+  @include theme-light {
+    --tabbar-tint: rgba(234, 240, 245, 0.27);
+    --tabbar-backdrop: blur(1.15px);
+    --tabbar-rim-top: rgba(255, 255, 255, 0.25);
+    --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
+    --tabbar-rim-bottom: rgba(255, 255, 255, 0.07);
+    --tabbar-body-edge: rgba(230, 237, 243, 0.18);
+    --tabbar-body-center: rgba(234, 240, 245, 0.36);
+  }
+}
+
 .tabbar-material {
   position: absolute;
   inset: 0;
@@ -751,7 +778,7 @@ onBeforeUnmount(() => {
 }
 
 .tabbar-material--refracted {
-  backdrop-filter: var(--tabbar-refraction) blur(0.7px) saturate(1.12);
+  backdrop-filter: var(--tabbar-refraction) var(--tabbar-refracted-backdrop);
 }
 
 .tabbar-svg {

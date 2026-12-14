@@ -381,10 +381,11 @@ export async function getGuestAllMttSngIdsApi(
 // 对齐 Unity HttpMTTUserWalletProtocol.API。
 export async function getMttUserWalletApi(
   mttId: number | string,
+  clubId?: number,
 ): Promise<ApiResponse<MttUserWalletData>> {
   const response = await http.post<ApiResponse<MttUserWalletData>>(
     `/roomcenter/mtt/${mttId}/user_wallet`,
-    {},
+    clubId ? { club_id: clubId } : {},
   )
   return response.data
 }

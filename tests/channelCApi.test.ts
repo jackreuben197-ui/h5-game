@@ -16,6 +16,8 @@ const stubUrl = moduleUrl(`
   export const isExperienceUserInfo = () => false;
 `)
 const aliases = new Map([
+  ['@/features/officialLink/config', new URL('../src/features/officialLink/config.ts', import.meta.url).href],
+  ['@/utils/entryLocation', new URL('../src/utils/entryLocation.ts', import.meta.url).href],
   [
     '@/utils/lobbyDisplayFields',
     new URL('../src/utils/lobbyDisplayFields.ts', import.meta.url).href,
@@ -42,6 +44,32 @@ const user = await import('../src/api/user.ts')
 const org = await import('../src/api/org.ts')
 const { state } = await import(stubUrl)
 hooks.deregister()
+
+test('official login and registration forward the active URL channel', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  const location = { href: 'https://play.example.com/#/login?channel=Ab0123' }
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: location })
+  try {
+    state.calls = []
+    state.data = { token: 'auth-fixture' }
+    await user.loginApi({} as never)
+    await user.loginV2Api({} as never)
+    await user.postUserRegisterApi({} as never)
+    await user.postUserInviteRegisterApi({} as never)
+    assert.deepEqual(state.calls.map(([path, body]) => [path, body.official_channel]), [
+      ['/user/login', 'Ab0123'],
+      ['/user/login2', 'Ab0123'],
+      ['/user/register', 'Ab0123'],
+      ['/user/invite_register', 'Ab0123'],
+    ])
+    location.href = 'https://play.example.com/#/login'
+    await user.loginV2Api({} as never)
+    assert.deepEqual(state.calls.at(-1)?.[1], {})
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'location', previous)
+    else Reflect.deleteProperty(globalThis, 'location')
+  }
+})
 
 test('invited membership requests retain their captured account token and omit club headers when applying', async () => {
   state.calls = []

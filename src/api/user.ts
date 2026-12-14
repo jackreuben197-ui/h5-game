@@ -83,8 +83,15 @@ import { pinia } from '@/stores/pinia'
 import { type ClubInfo, useUserInfoStore } from '@/stores/userInfo'
 import { writeClubListCache } from '@/utils/userClubListCache'
 import { isExperienceUserInfo } from '@/session/experienceIdentity'
+import { readOfficialChannel } from '@/features/officialLink/config'
+import { getEntryLocation } from '@/utils/entryLocation'
 
 type ApiRequestExtOptions = HttpRequestOptionsExt
+
+function withOfficialChannel<T extends object>(payload: T) {
+  const channel = readOfficialChannel(getEntryLocation().href)
+  return channel ? { ...payload, official_channel: channel } : payload
+}
 
 function isClubInfo(raw: unknown): raw is ClubInfo {
   if (!raw || typeof raw !== 'object') {
@@ -202,7 +209,7 @@ export async function postUserLogoutApi(token: string): Promise<ApiResponse<unkn
 
 // 登录：返回 token 等登录态信息。
 export async function loginApi(payload: LoginRequest): Promise<LoginResponse> {
-  const res = await http.post<{ data?: LoginResponse; token?: string }>('/user/login', payload)
+  const res = await http.post<{ data?: LoginResponse; token?: string }>('/user/login', withOfficialChannel(payload))
   const token = res.data?.data?.token ?? res.data?.token
 
   if (!token) {
@@ -215,7 +222,7 @@ export async function loginApi(payload: LoginRequest): Promise<LoginResponse> {
 // 对齐 Cocos Login2：支持手机号/邮箱登录。
 export async function loginV2Api(payload: LoginV2Request): Promise<LoginResponse> {
   try {
-    const res = await http.post<{ data?: LoginResponse; token?: string }>('/user/login2', payload)
+    const res = await http.post<{ data?: LoginResponse; token?: string }>('/user/login2', withOfficialChannel(payload))
     const token = res.data?.data?.token ?? res.data?.token
     if (!token) {
       throw new Error('登录接口返回缺少 token')
@@ -417,7 +424,7 @@ export async function postUserInviteRegisterApi(
 ): Promise<ApiResponse<UserInviteRegisterData>> {
   const response = await http.post<ApiResponse<UserInviteRegisterData>>(
     '/user/invite_register',
-    payload,
+    withOfficialChannel(payload),
   )
   return response.data
 }
@@ -425,7 +432,7 @@ export async function postUserInviteRegisterApi(
 export async function postUserRegisterApi(
   payload: UserRegisterRequest,
 ): Promise<ApiResponse<UserRegisterData>> {
-  const response = await http.post<ApiResponse<UserRegisterData>>('/user/register', payload)
+  const response = await http.post<ApiResponse<UserRegisterData>>('/user/register', withOfficialChannel(payload))
   return response.data
 }
 

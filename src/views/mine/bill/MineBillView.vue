@@ -749,7 +749,7 @@ onMounted(() => {
 
       <section v-if="activeTab !== 3" class="glass-card total-card">
         <div v-if="activeTab === 1" class="label">
-          {{ isChannelPackage ? t('Wallet_BalanceLabel') : t('UIChannelC_AllianceCoin') + t('UIClub_Text33') }}
+          {{ t('Wallet_BalanceLabel') }}
         </div>
         <div v-else-if="activeTab === 2" class="label">{{ t('UIMineAllClub') }}</div>
         <div v-else-if="activeTab === 4" class="label">{{ t('UIMineAllDiamond') }}</div>

@@ -9,5 +9,7 @@ export function useOfficialWebsite() {
     return !isChannelPackageHost() && app.officialLink?.version === 'B'
   })
   const isOfficialActivityEnabled = computed(() => app.officialLink.activity_switch !== 2)
-  return { isOfficialVersionB, isOfficialActivityEnabled, officialLink: computed(() => app.officialLink) }
+  const lobbyWallet = computed(() => isOfficialVersionB.value && app.officialLink.lobby_wallet_club_id > 0
+    ? app.officialLink : null)
+  return { isOfficialVersionB, isOfficialActivityEnabled, lobbyWallet, officialLink: computed(() => app.officialLink) }
 }

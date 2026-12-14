@@ -48,6 +48,8 @@ import { getUserClubApi, getUserInfoApi } from '@/api/user'
 import type { ClubFundOrderListOrderInfo } from '@/api/models/order'
 import type { PropGoldPriceListPayType } from '@/api/models/prop'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
 import { useGameStore } from '@/stores/game'
 import { requireRealUser, type PendingRealUserAction } from '@/session/realUserGate'
 import {
@@ -74,6 +76,12 @@ const directedClubId = computed(() => {
   const clubId = Number(raw)
   return Number.isFinite(clubId) && clubId > 0 ? clubId : undefined
 })
+const { lobbyWallet } = useOfficialWebsite()
+const isLobbyWallet = computed(() => Boolean(lobbyWallet.value &&
+  directedClubId.value === lobbyWallet.value.lobby_wallet_club_id))
+const { balance: lobbyBalance, refresh: refreshLobbyBalance } = useOfficialLobbyBalance(
+  () => isLobbyWallet.value ? directedClubId.value ?? 0 : 0,
+)
 const walletClub = computed(() => {
   if (!gameStore.isRealUser) {
     return userInfoStore.channelDefaultClub
@@ -90,6 +98,7 @@ const walletClubId = computed(
 )
 const walletBalance = computed(() => {
   if (!gameStore.isRealUser) return 0
+  if (isLobbyWallet.value) return lobbyBalance.value ?? 0
   return resolveWalletClubGold(walletClub.value)
 })
 const isFixedDeposit = computed(
@@ -193,6 +202,7 @@ function onRechargeOrderSucceeded(detail: RechargeOrderSucceededDetail): void {
     // 余额变更通知可能晚于订单审核通知，主动刷新用户及俱乐部余额，避免支付弹窗
     // 已关闭但钱包卡片仍显示旧值。
     void Promise.allSettled([getUserInfoApi(), getUserClubApi()])
+    void refreshLobbyBalance()
     void checkUnfinishedOrders(false)
     void refreshPendingCsOrder()
   }
@@ -994,7 +1004,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
               <div class="balance-row">
                 <div class="balance-chip">
                   <span class="balance-chip__value">
-                    {{ formatUC(walletBalance) }}
+                    {{ isLobbyWallet && lobbyBalance === undefined ? '—' : formatUC(walletBalance) }}
                   </span>
                   <img :src="icCoins" alt="" class="balance-chip__icon" />
                 </div>

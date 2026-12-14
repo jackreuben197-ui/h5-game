@@ -1,5 +1,5 @@
 import http from '@/api/http'
-import type { HttpRequestConfigExt } from '@/api/http'
+import type { HttpRequestConfigExt, HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   ClubAgentAddRequest,
@@ -453,9 +453,10 @@ export async function postOrgClubCloneApplyApi(
 // 对齐 cocos WebClubUserWallet.API
 export async function postClubUserWalletApi(
   payload: ClubUserWalletRequest = {} as ClubUserWalletRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<ClubUserWalletResponseData>> {
   const endpoint = '/org/club/club_user/wallet'
-  const response = await http.post<ApiResponse<ClubUserWalletResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<ClubUserWalletResponseData>>(endpoint, payload, options)
   return response.data
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useGameStore } from '@/stores/game'
@@ -24,7 +24,9 @@ import support from '@/assets/channelC/support.svg'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
 import { useWebAppBranding } from '@/composables/useWebAppBranding'
+import { formatUC } from '@/utils/roomVisibility'
 import shop from '@/assets/officialB/shop.svg'
 import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
@@ -36,7 +38,14 @@ const props = defineProps<{
   refreshBanner: RefreshLobbyBanner
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
-const { officialLink, isOfficialActivityEnabled } = useOfficialWebsite()
+const { officialLink, isOfficialActivityEnabled, lobbyWallet } = useOfficialWebsite()
+const lobbyWalletClubId = computed(() => props.official ? lobbyWallet.value?.lobby_wallet_club_id ?? 0 : 0)
+const { balance } = useOfficialLobbyBalance(() => lobbyWalletClubId.value)
+const balanceText = computed(() => {
+  const locale = getLocale()
+  const separator = locale === 'cn' || locale === 'zh' ? '：' : ': '
+  return t('Wallet_BalanceLabel') + separator + (balance.value === undefined ? '—' : formatUC(balance.value))
+})
 const { branding } = useWebAppBranding()
 const logo = computed(() => props.official
   ? officialLink.value?.lobby_icon || branding.value.iconUrl
@@ -66,10 +75,15 @@ function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
 }
 
+function openLobbyRecharge() {
+  const clubId = lobbyWalletClubId.value
+  if (!clubId || !requireRealUser(openLobbyRecharge)) return
+  void router.push({ name: 'wallet', query: { clubId: String(clubId), from: 'official-lobby' } })
+}
 </script>
 
 <template>
-  <header class="c-header" :class="{ 'c-header--channel': !official }">
+  <header class="c-header" :class="{ 'c-header--channel': !official, 'c-header--lobby-wallet': lobbyWalletClubId }">
     <img
 class="c-logo"
 :src="logo"
@@ -78,6 +92,15 @@ class="c-logo"
 />
     <div class="c-header-actions">
       <ChannelClubBalance v-if="!official" />
+      <button
+        v-if="lobbyWalletClubId"
+        type="button"
+        class="c-lobby-balance"
+        @click="openLobbyRecharge"
+      >
+        <span>{{ balanceText }}</span>
+        <van-icon name="arrow" aria-hidden="true" />
+      </button>
       <GuestAuthActions class="c-auth-actions" />
       <button
         type="button"
@@ -161,6 +184,27 @@ class="c-logo"
 .c-header--channel {
   .c-logo { width: 3rem; }
   .c-header-actions { gap: 0.14rem; }
+}
+.c-header--lobby-wallet {
+  .c-logo { width: 2.6rem; flex: 0 1 2.6rem; }
+  .c-header-actions { min-width: 0; flex: 1; gap: 0.16rem; }
+  .c-search, .c-user { flex: none; }
+  .c-header-actions .c-lobby-balance {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    gap: 0.12rem;
+    min-width: 0;
+    padding: 0.13rem 0.23rem;
+    border-radius: 1rem;
+    color: #fff;
+    background: #0007;
+    font: inherit;
+    font-size: 0.36rem;
+    white-space: nowrap;
+
+    span { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  }
 }
 .c-auth-actions {
   --guest-auth-button-height: 0.82rem;

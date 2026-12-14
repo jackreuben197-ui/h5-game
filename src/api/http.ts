@@ -50,6 +50,7 @@ const PRE_LOGIN_PATHS = [
   '/user/experience/login',
   '/user/login_third_party',
   '/user/register',
+  '/user/invite_register',
   '/user/sendcode',
   '/user/send_email_code',
   '/user/check_phone',
@@ -254,7 +255,8 @@ http.interceptors.request.use(async (config) => {
 
 http.interceptors.response.use(
   (response) => {
-    const businessCode = (response.data as { code?: number } | undefined)?.code
+    const body = response.data as { code?: number; message?: string; msg?: string } | undefined
+    const businessCode = body?.code
     const requestConfig = response.config as HttpRequestConfigExt
     const suppressCodes = Array.isArray(requestConfig.suppressBusinessCodes)
       ? requestConfig.suppressBusinessCodes
@@ -270,7 +272,10 @@ http.interceptors.response.use(
     }
     // 业务码非 0：仅在存在多语言文案时弹出错误提示。
     if (businessCode !== undefined && businessCode !== 0 && !suppressToast) {
-      showGameToast(`ServerErrorCode_${businessCode}`)
+      const key = `ServerErrorCode_${businessCode}`
+      showGameToast(businessCode === 20145
+        ? resolveGameToastMessage(key) || body?.message || body?.msg || '该俱乐部已绑定联盟，请先解除绑定。'
+        : key)
     }
     return response
   },

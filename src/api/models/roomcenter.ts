@@ -1027,6 +1027,7 @@ export interface RoomcenterUserContrastRoomsData {
 export interface MttListRequest {
   limit: number
   offset: number
+  tribe_id?: number
   status?: number[]
   order?: string[]
   [key: string]: unknown
@@ -1122,12 +1123,14 @@ export interface MttSeriesInfoRecord {
 // /roomcenter/user/all/mtt/sng/ids 请求体。
 export interface AllMttSngIdsRequest {
   room_ids?: number[]
+  tribe_id?: number
   [key: string]: unknown
 }
 // /roomcenter/guest/all/mtt/sng/ids 请求体。
 export interface GuestAllMttSngIdsRequest {
   room_ids?: number[]
   club_rid?: number // 俱乐部随机ID
+  tribe_id?: number
   [key: string]: unknown
 }
 
@@ -1385,6 +1388,7 @@ export interface RoomCenterUserMatchListRequest {
   mtt_ids?: number[] // mtt ID 列表
   sng_ids?: number[] // sng ID 列表
   room_type?: number // 0.所有信息 1.变化信息
+  tribe_id?: number
   [key: string]: unknown
 }
 // /api/roomcenter/guest/mtt/sng/rooms/list (RoomCenterGuestMatchList)
@@ -1393,6 +1397,7 @@ export interface RoomCenterGuestMatchListRequest {
   sng_ids?: number[] // sng ID 列表
   room_type?: number // 0.所有信息 1.变化信息
   club_rid?: number // 俱乐部随机ID
+  tribe_id?: number
   [key: string]: unknown
 }
 

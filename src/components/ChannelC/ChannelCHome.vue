@@ -50,15 +50,15 @@ const props = withDefaults(
 )
 const route = useRoute()
 const router = useRouter()
-const { officialLink } = useOfficialWebsite()
+const { officialLink, lobbyWallet } = useOfficialWebsite()
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const section = computed<ChannelCSection>(() => props.official
-  ? route.query.section === 'poker' ? 'poker' : route.query.section === 'mtt' ? 'mtt' : 'home'
+  ? route.query.section === 'poker' && !lobbyWallet.value ? 'poker' : route.query.section === 'mtt' ? 'mtt' : 'home'
   : props.section)
 const officialTabs = computed(() => [
   { name: 'home', title: t('UIOfficialB_Popular') },
-  { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
+  ...(lobbyWallet.value ? [] : [{ name: 'poker', title: t('UITexasReport_Label_AllBarPZ') }]),
   { name: 'mtt', title: t('UITabbarMatch') },
 ])
 function changeSection(value: string) {
@@ -73,10 +73,11 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
   }
   if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
 }
-const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries } = useChannelCFeed()
-useRoomListPageActive(() => section.value !== 'mtt')
+const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
+useRoomListPageActive(() => !lobbyWallet.value && section.value !== 'mtt')
 useChannelCVersionRouting()
-const ready = useChannelCDataReady(toRef(props, 'ready'))
+const dataReady = useChannelCDataReady(toRef(props, 'ready'))
+const ready = computed(() => dataReady.value && !lobbyMatchesLoading.value)
 const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages()
 const roomStore = useRoomListStore()
 const root = ref<HTMLElement | null>(null)

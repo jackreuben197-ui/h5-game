@@ -17,17 +17,18 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const router = useRouter()
 const route = useRoute()
-const { isOfficialVersionB, officialLink } = useOfficialWebsite()
+const { isOfficialVersionB, officialLink, lobbyWallet } = useOfficialWebsite()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchInput = ref<HTMLInputElement | null>(null)
-const ready = useChannelCDataReady()
-const { club, visibleRooms, visibleMatches, tournamentSeries } = useChannelCFeed()
+const dataReady = useChannelCDataReady()
+const { club, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
+const ready = computed(() => dataReady.value && !lobbyMatchesLoading.value)
 const { joiningId, joinRoom, openMatch } = useChannelCNavigation(finishEditing)
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
 const hasQuery = computed(() => Boolean(query.value.trim()))
-useRoomListPageActive(() => hasQuery.value)
+useRoomListPageActive(() => hasQuery.value && !lobbyWallet.value)
 const cards = computed(() => {
   void multiLanguageTemplateVersion.value
   const locale = getLocale()

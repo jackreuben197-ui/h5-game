@@ -14,7 +14,9 @@ const stubUrl = moduleUrl(`
   export const getRoomsDetailApi = () => {};
   export const postRoomcenterUserContrastRoomsApi = () => {};
   export const getAllMttSngIdsApi = () => {};
+  export const getGuestAllMttSngIdsApi = () => {};
   export const postRoomCenterUserMatchListApi = async (payload) => { state.matchRequests.push(payload); return state.matchResponder ? state.matchResponder(payload) : state.matchResponse; };
+  export const postRoomCenterGuestMatchListApi = postRoomCenterUserMatchListApi;
   export const Code = {};
   export const subscribeH5WsCode = () => {};
   export const subscribeH5WsCodes = () => {};

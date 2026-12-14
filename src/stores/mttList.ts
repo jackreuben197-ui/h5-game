@@ -1,8 +1,11 @@
 import { mergeMttListPage, reconcileMttListResponse } from '@/utils/mttListMerge'
 import { mttDisplayPatch } from '@/utils/lobbyDisplayFields'
 import { defineStore } from 'pinia'
+import { computed, shallowRef } from 'vue'
 import {
   getAllMttSngIdsApi,
+  getGuestAllMttSngIdsApi,
+  postRoomCenterGuestMatchListApi,
   postRoomCenterUserMatchListApi,
 } from '@/api/roomcenter'
 import { Code, subscribeH5WsCodes } from '@/bridge/ws'
@@ -884,4 +887,61 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
       )
     },
   },
+})
+
+// 官网大厅允许用公开接口预览，并且其赛事范围独立于俱乐部页面的赛事缓存。
+export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => {
+  const result = shallowRef<{ key: string; records: MttListRecord[]; series: MttSeriesInfoRecord[] }>()
+  const loadingKey = shallowRef('')
+  const game = useGameStore()
+  const userToken = computed(() => game.isRealUser && !game.shouldSyncIdentity(game.sessionToken)
+    ? game.sessionToken : '')
+  const scopeKey = (tribeId: number) => JSON.stringify([tribeId, userToken.value])
+  let pending: { key: string; task: Promise<void> } | undefined
+  let revision = 0
+
+  async function refresh(tribeId: number): Promise<void> {
+    if (!tribeId) return
+    const key = scopeKey(tribeId)
+    if (pending?.key === key) return pending.task
+    const request = ++revision
+    const isCurrent = () => request === revision && scopeKey(tribeId) === key
+    loadingKey.value = key
+
+    const isAuthenticated = Boolean(userToken.value)
+    const params = { tribe_id: tribeId }
+    const requestIds = isAuthenticated ? getAllMttSngIdsApi : getGuestAllMttSngIdsApi
+    const requestPage = isAuthenticated ? postRoomCenterUserMatchListApi : postRoomCenterGuestMatchListApi
+    const task = (async () => {
+      try {
+        const ids = await requestIds(params)
+        if (Number(ids.code) !== 0 || !isCurrent()) return
+        const mttIds = (ids.data?.mtt_id_list ?? []).map((item) => toSafeInt(item.match_id)).filter(Boolean)
+        const sngIds = (ids.data?.sng_id_list ?? []).map((item) => toSafeInt(item.sng_id)).filter(Boolean)
+        const mtts = chunkIds(mttIds, 100)
+        const sngs = chunkIds(sngIds, 100)
+        const previous = result.value?.key === key ? result.value.records : []
+        const records: MttListRecord[] = []
+        for (let i = 0; i < Math.max(mtts.length, sngs.length); i += 1) {
+          const page = await requestPage({ ...params, mtt_ids: mtts[i] ?? [], sng_ids: sngs[i] ?? [], room_type: 0 })
+          if (Number(page.code) !== 0 || !isCurrent()) return
+          records.push(...mergeMttListPage(page.data?.mtt_list ?? [], page.data?.mtt_change_list ?? [], previous))
+        }
+        result.value = { key, records, series: ids.data?.mtt_series_list ?? [] }
+      } catch (error) {
+        log.warn('fetch official lobby matches failed:', error)
+      }
+    })()
+    pending = { key, task }
+    try {
+      await task
+    } finally {
+      if (pending?.task === task) {
+        pending = undefined
+        loadingKey.value = ''
+      }
+    }
+  }
+
+  return { result, loadingKey, scopeKey, refresh }
 })

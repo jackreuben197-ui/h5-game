@@ -25,6 +25,11 @@ export function officialActivityCacheKey(href: string): string {
   return JSON.stringify([url.origin, readOfficialChannel(href)])
 }
 
+function positiveId(value: unknown): number {
+  const id = Number(value)
+  return Number.isSafeInteger(id) && id > 0 ? id : 0
+}
+
 export type OfficialActivityConfig = Pick<OfficialLinkConfig,
   'tribe_id' | 'activity_title' | 'activity_content' | 'activity_links' | 'activity_switch'>
 
@@ -49,12 +54,19 @@ export function normalizeOfficialLink(value: unknown): OfficialLinkConfig {
   const config = source.version === 'A' || source.version === 'B' ? source : {}
   const activity = normalizeOfficialActivity(source)
   const supportUserId = Number(source.support_user_id)
+  const walletClubId = config.version === 'B' ? positiveId(config.lobby_wallet_club_id) : 0
   return {
     version: config.version === 'B' ? 'B' : 'A',
     desktop_name: typeof config.desktop_name === 'string' ? config.desktop_name.trim() : '',
     desktop_icon: imageUrl(config.desktop_icon),
     lobby_icon: config.version === 'B' ? imageUrl(config.lobby_icon) : '',
     ...activity,
+    club_id: positiveId(config.club_id),
+    lobby_wallet_tribe_id: walletClubId ? positiveId(config.lobby_wallet_tribe_id) : 0,
+    lobby_wallet_club_id: walletClubId,
+    lobby_wallet_club_random_id: walletClubId ? positiveId(config.lobby_wallet_club_random_id) : 0,
+    lobby_wallet_club_name: walletClubId && typeof config.lobby_wallet_club_name === 'string'
+      ? config.lobby_wallet_club_name.trim() : '',
     support_im_rid: activity.tribe_id > 0 && typeof source.support_im_rid === 'string'
       ? source.support_im_rid.trim() : '',
     support_user_id: activity.tribe_id > 0 && Number.isSafeInteger(supportUserId) && supportUserId > 0

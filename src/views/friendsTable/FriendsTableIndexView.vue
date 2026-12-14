@@ -25,7 +25,7 @@ import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/us
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
-const { visibleRooms: friendRooms, resolveRoomClub, loading } = useFriendsTableFeed(!isChannelPackageHost())
+const { visibleRooms: friendRooms, resolveRoomClub, loading } = useFriendsTableFeed({ includeClubRooms: !isChannelPackageHost() })
 useRoomListPageActive()
 const hideDiamondElements = isChannelDiamondFreeMode()
 const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH

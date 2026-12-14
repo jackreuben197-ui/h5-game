@@ -72,6 +72,15 @@ function createPanel(panelProps: Record<string, unknown>, isClubEntry: boolean) 
       if (name === '@/utils/channelPackage') return { isChannelPackageHost: () => isClubEntry }
       if (name === '@/utils/safeHtml') return { sanitizeRichHtml: (value: unknown) => value }
       if (name === '@/i18n') return { t: (key: string) => key }
+      if (name === '@/composables/useWebAppBranding') {
+        const branding = { label: 'Test app', iconUrl: '/icon-192.png', hasCustomIcon: false }
+        return {
+          useWebAppBranding: () => ({
+            branding: vue.ref(branding),
+            prepareWebClip: async () => ({ ...branding, url: 'https://example.com/' }),
+          }),
+        }
+      }
       if (name.startsWith('@/') || name === 'vant') return {}
       throw new Error(`Unexpected import: ${name}`)
     },

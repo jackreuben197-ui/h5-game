@@ -918,6 +918,8 @@ export interface RoomRecord extends RoomCreatorFields {
   room_intro?: string
   room_features?: string
   rid: number | string
+  club_id?: number | string // 创建牌桌的俱乐部 ID
+  tribe_id?: number | string // 创建牌桌的联盟 ID（联盟桌）
   name?: string
   game_type: number
   poker_type: number

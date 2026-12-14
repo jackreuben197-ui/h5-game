@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { registerHooks } from 'node:module'
+import { normalizeOfficialLink } from '../src/features/officialLink/config.ts'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const stubUrl = moduleUrl(`
-  export const state = { mtt: null, matchResponse: null, matchRequests: [], matchResponder: null, session: { loginUserId: '1', sessionToken: 'token' } };
+  export const state = { mtt: null, matchResponse: null, matchRequests: [], matchResponder: null, lobbyRequests: [], session: { loginUserId: '1', sessionToken: 'token', isRealUser: false, shouldSyncIdentity: () => false } };
   export const defineStore = (_id, options) => () => {
+    if (typeof options === 'function') return options();
     const store = options.state();
     for (const [key, action] of Object.entries(options.actions)) store[key] = action.bind(store);
     return store;
@@ -13,10 +15,23 @@ const stubUrl = moduleUrl(`
   export const getRoomIdsApi = () => {};
   export const getRoomsDetailApi = () => {};
   export const postRoomcenterUserContrastRoomsApi = () => {};
-  export const getAllMttSngIdsApi = () => {};
-  export const getGuestAllMttSngIdsApi = () => {};
-  export const postRoomCenterUserMatchListApi = async (payload) => { state.matchRequests.push(payload); return state.matchResponder ? state.matchResponder(payload) : state.matchResponse; };
-  export const postRoomCenterGuestMatchListApi = postRoomCenterUserMatchListApi;
+  const lobbyIds = (mode, payload) => {
+    if (!payload?.tribe_id) return;
+    state.lobbyRequests.push([mode + '-ids', payload]);
+    return { code: 0, data: { mtt_id_list: [{ match_id: 701 }] } };
+  };
+  const lobbyList = (mode, payload) => {
+    state.lobbyRequests.push([mode + '-list', payload]);
+    return { code: 0, data: { mtt_list: [{ match_id: 701 }] } };
+  };
+  export const getAllMttSngIdsApi = (payload) => lobbyIds('user', payload);
+  export const getGuestAllMttSngIdsApi = (payload) => lobbyIds('guest', payload);
+  export const postRoomCenterUserMatchListApi = async (payload) => {
+    if (payload?.tribe_id) return lobbyList('user', payload);
+    state.matchRequests.push(payload);
+    return state.matchResponder ? state.matchResponder(payload) : state.matchResponse;
+  };
+  export const postRoomCenterGuestMatchListApi = async (payload) => lobbyList('guest', payload);
   export const Code = {};
   export const subscribeH5WsCode = () => {};
   export const subscribeH5WsCodes = () => {};
@@ -72,9 +87,59 @@ const hooks = registerHooks({
   },
 })
 const { useRoomListStore } = await import('../src/stores/roomList.ts')
-const { useMttListStore } = await import('../src/stores/mttList.ts')
+const { useMttListStore, useOfficialLobbyMttStore } = await import('../src/stores/mttList.ts')
 const { state } = await import(stubUrl)
 hooks.deregister()
+
+const walletLink = normalizeOfficialLink({
+  version: 'B', tribe_id: 73, club_id: 49,
+  lobby_wallet_tribe_id: 35, lobby_wallet_club_id: 48, lobby_wallet_club_random_id: 908776,
+})
+
+test('ordinary official club binding does not activate a lobby wallet request', async () => {
+  state.lobbyRequests.length = 0
+  const lobby = useOfficialLobbyMttStore()
+  const link = normalizeOfficialLink({ version: 'B', tribe_id: 73, club_id: 49 })
+  await lobby.refresh(link)
+  assert.equal(lobby.scopeKey(link), '')
+  assert.deepEqual(state.lobbyRequests, [])
+})
+
+test('lobby guest requests only the wallet alliance regardless of the random ID or experience session', async () => {
+  const previousToken = state.session.sessionToken
+  try {
+    for (const clubRid of [908776, 0]) {
+      for (const sessionToken of ['', 'experience-token']) {
+        state.lobbyRequests.length = 0
+        state.session.sessionToken = sessionToken
+        const lobby = useOfficialLobbyMttStore()
+        await lobby.refresh({ ...walletLink, lobby_wallet_club_random_id: clubRid })
+        assert.deepEqual(state.lobbyRequests, [
+          ['guest-ids', { tribe_id: 35 }],
+          ['guest-list', { tribe_id: 35, mtt_ids: [701], sng_ids: [], room_type: 0 }],
+        ])
+        assert.deepEqual(lobby.result.value?.records.map(({ match_id }) => match_id), [701])
+      }
+    }
+  } finally {
+    state.session.sessionToken = previousToken
+  }
+})
+
+test('lobby authenticated requests are scoped to the alliance', async () => {
+  state.lobbyRequests.length = 0
+  state.session.isRealUser = true
+  try {
+    const lobby = useOfficialLobbyMttStore()
+    await lobby.refresh(walletLink)
+    assert.deepEqual(state.lobbyRequests, [
+      ['user-ids', { tribe_id: 35 }],
+      ['user-list', { tribe_id: 35, mtt_ids: [701], sng_ids: [], room_type: 0 }],
+    ])
+  } finally {
+    state.session.isRealUser = false
+  }
+})
 
 const originalRoom = () => ({
   rid: 1,

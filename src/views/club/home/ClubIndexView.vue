@@ -389,8 +389,8 @@ onMounted(() => {
     tabsStore.setActiveTab('club')
   }
 
-  if (!isChannelPackage && !userInfoStore.currentClub && userInfoStore.clubList.length) {
-    userInfoStore.setCurrentClub(userInfoStore.clubList[0] || null)
+  if (!isChannelPackage && !userInfoStore.currentClub && userInfoStore.visibleClubList.length) {
+    userInfoStore.setCurrentClub(userInfoStore.visibleClubList[0] || null)
   }
 
   void initializeClubIndex().finally(() => restoreListScrollPosition())

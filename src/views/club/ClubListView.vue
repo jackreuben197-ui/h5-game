@@ -33,6 +33,7 @@ import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { isOfficialLobbyWalletClub } from '@/features/officialLink/config'
 
 type QuickActionKind = 'create-club' | 'club-panel' | 'create-union' | 'club-career'
 
@@ -59,7 +60,7 @@ interface ClubCardItem {
 
 const router = useRouter()
 const route = useRoute()
-const { isOfficialVersionB } = useOfficialWebsite()
+const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
 const roomListStore = useRoomListStore()
@@ -83,7 +84,7 @@ const quickActions: QuickActionItem[] = [
 
 const clubList = computed<ClubCardItem[]>(() => {
   const records = roomListStore.records
-  return userInfoStore.clubList.map((club, index) => {
+  return userInfoStore.visibleClubList.map((club, index) => {
     const fallbackBanner = fallbackBanners[index % fallbackBanners.length]
     const displayId = normalizeClubId(club.random_id ?? club.club_id)
     const clubId = normalizeClubId(club.club_id)
@@ -253,7 +254,7 @@ function findClubInMine(target: ClubInfo): ClubInfo | null {
   const targetRandomId = normalizeClubId(target.random_id)
 
   return (
-    userInfoStore.clubList.find((club) => {
+    userInfoStore.visibleClubList.find((club) => {
       const clubId = normalizeClubId(club.club_id)
       const randomId = normalizeClubId(club.random_id)
       if (targetClubId && clubId === targetClubId) {
@@ -318,6 +319,11 @@ async function onSearchClub(): Promise<void> {
     showFailToast(t('tc_xDSyCM') + 'ID')
     return
   }
+  const clubRandomId = Number(keyword)
+  if (isOfficialLobbyWalletClub(lobbyWallet.value, { random_id: clubRandomId })) {
+    showFailToast(t('UIClub_NotFoundClub2'))
+    return
+  }
 
   if (searchLoading.value) {
     return
@@ -325,14 +331,14 @@ async function onSearchClub(): Promise<void> {
 
   searchLoading.value = true
   try {
-    const response = await postOrgClubSearchByIdApi({ club_random_id: Number(keyword) })
+    const response = await postOrgClubSearchByIdApi({ club_random_id: clubRandomId })
     if (Number(response.code) !== 0) {
       showFailToast(t('UIClub_NotFoundClub2'))
       return
     }
 
     const targetClub = response.data
-    if (!targetClub) {
+    if (!targetClub || isOfficialLobbyWalletClub(lobbyWallet.value, targetClub)) {
       showFailToast(t('UIClub_NotFoundClub3'))
       return
     }

@@ -26,6 +26,7 @@ import type {
   MttSeriesInfoRecord,
   SngIdInfoRecord,
 } from '@/api/models/roomcenter'
+import type { OfficialLinkConfig } from '@/api/models/config'
 import StorageKey from '@/constants/storageKey'
 import { useGameStore } from '@/stores/game'
 import { localStore } from '@/utils/localStore'
@@ -894,21 +895,32 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
   const result = shallowRef<{ key: string; records: MttListRecord[]; series: MttSeriesInfoRecord[] }>()
   const loadingKey = shallowRef('')
   const game = useGameStore()
-  const userToken = computed(() => game.isRealUser && !game.shouldSyncIdentity(game.sessionToken)
-    ? game.sessionToken : '')
-  const scopeKey = (tribeId: number) => JSON.stringify([tribeId, userToken.value])
+  const confirmedUserToken = computed(() => {
+    const token = game.sessionToken.trim()
+    return game.isRealUser && token && !game.shouldSyncIdentity(token) ? token : ''
+  })
   let pending: { key: string; task: Promise<void> } | undefined
   let revision = 0
 
-  async function refresh(tribeId: number): Promise<void> {
-    if (!tribeId) return
-    const key = scopeKey(tribeId)
+  function requestScope(link: OfficialLinkConfig | null) {
+    if (link?.version !== 'B' || !link.lobby_wallet_club_id || !link.lobby_wallet_tribe_id) return null
+    const tribeId = link.lobby_wallet_tribe_id
+    const token = confirmedUserToken.value
+    return { tribeId, token, key: JSON.stringify([tribeId, link.lobby_wallet_club_id, token]) }
+  }
+
+  const scopeKey = (link: OfficialLinkConfig | null) => requestScope(link)?.key ?? ''
+
+  async function refresh(link: OfficialLinkConfig | null): Promise<void> {
+    const scope = requestScope(link)
+    if (!scope) return
+    const { tribeId, token, key } = scope
     if (pending?.key === key) return pending.task
     const request = ++revision
-    const isCurrent = () => request === revision && scopeKey(tribeId) === key
+    const isCurrent = () => request === revision && scopeKey(link) === key
     loadingKey.value = key
 
-    const isAuthenticated = Boolean(userToken.value)
+    const isAuthenticated = Boolean(token)
     const params = { tribe_id: tribeId }
     const requestIds = isAuthenticated ? getAllMttSngIdsApi : getGuestAllMttSngIdsApi
     const requestPage = isAuthenticated ? postRoomCenterUserMatchListApi : postRoomCenterGuestMatchListApi

@@ -18,12 +18,13 @@ export function useChannelCFeed() {
   const officialFeed = useLobbyFeed()
   const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
   const lobbyMtts = useOfficialLobbyMttStore()
-  const lobbyTribeId = computed(() => lobbyWallet.value?.lobby_wallet_tribe_id ?? 0)
-  const lobbyScope = computed(() => lobbyMtts.scopeKey(lobbyTribeId.value))
+  const lobbyScope = computed(() => lobbyMtts.scopeKey(lobbyWallet.value))
   const scopedMatches = computed(() => lobbyMtts.result?.key === lobbyScope.value ? lobbyMtts.result : undefined)
-  const lobbyMatchesLoading = computed(() => !scopedMatches.value && lobbyMtts.loadingKey === lobbyScope.value)
-  watch(lobbyScope, () => { void lobbyMtts.refresh(lobbyTribeId.value) }, { immediate: true })
-  onActivated(() => { void lobbyMtts.refresh(lobbyTribeId.value) })
+  const lobbyMatchesLoading = computed(() => Boolean(lobbyScope.value) &&
+    !scopedMatches.value && lobbyMtts.loadingKey === lobbyScope.value)
+  const refreshLobby = () => { void lobbyMtts.refresh(lobbyWallet.value) }
+  watch(lobbyScope, refreshLobby, { immediate: true })
+  onActivated(refreshLobby)
   const club = computed(() => user.channelDefaultClub)
   const clubId = computed(() => Number(club.value?.club_id) || 0)
   const tribeId = computed(

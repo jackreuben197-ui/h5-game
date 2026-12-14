@@ -93,8 +93,8 @@ Bridge action / payload 类型统一从 `@bridge-protocol` 导入：
 
 官网俱乐部分享保留原 `channel`，在已生效的官网版域名（`domain_type=3`）中随机选择入口，并附上目标俱乐部的 `invite_code`；代理分享额外保留代理码和邀请人归因。邀请参数在切页、刷新和注册流程中保持，登录成功后消费代理及邀请人参数，保留官网品牌与俱乐部上下文。已有正式账号扫码后按服务端规则入会或提交审批申请，不在本地伪造成员；私域分享继续使用俱乐部自定义域名或二维码域名池。
 
-当前联调在 `src/utils/entryLocation.ts` 的 `TEMPORARY_ENTRY_URL` 固定为
-`https://dahh.chdas12.com/#/?channel=0HbQqG`，域名识别和 `official_channel` 均从此处读取。
+本地开发从 `src/utils/entryLocation.ts` 的 `TEMPORARY_ENTRY_URL` 读取域名和 `official_channel`，当前固定为
+`https://dajd.2jdah.com/#/?channel=O5Lq1C`。生产构建读取实际访问地址。
 开发代理也为登录前配置接口同步对应的 Origin；清空该常量即可恢复实际访问地址。
 
 官网 B 复用渠道 C 的列表、筛选、搜索和进桌流程，底部为大厅、好友桌、消息、我的。

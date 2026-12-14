@@ -30,6 +30,15 @@ function positiveId(value: unknown): number {
   return Number.isSafeInteger(id) && id > 0 ? id : 0
 }
 
+export function isOfficialLobbyWalletClub(
+  link: OfficialLinkConfig | null | undefined,
+  club: { club_id?: number | string; random_id?: number | string },
+): boolean {
+  if (!link?.lobby_wallet_club_id) return false
+  return positiveId(club.club_id) === link.lobby_wallet_club_id ||
+    (link.lobby_wallet_club_random_id > 0 && positiveId(club.random_id) === link.lobby_wallet_club_random_id)
+}
+
 export type OfficialActivityConfig = Pick<OfficialLinkConfig,
   'tribe_id' | 'activity_title' | 'activity_content' | 'activity_links' | 'activity_switch'>
 

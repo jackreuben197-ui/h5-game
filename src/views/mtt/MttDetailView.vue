@@ -526,7 +526,7 @@ async function refreshRegistration(): Promise<void> {
   const wallet = registrationWallet.value
   await Promise.all([
     loadDetail(true),
-    wallet ? lobbyMttStore.refresh(wallet.lobby_wallet_tribe_id) : mttListStore.refreshMttRecord(matchId.value),
+    wallet ? lobbyMttStore.refresh(wallet) : mttListStore.refreshMttRecord(matchId.value),
   ])
 }
 

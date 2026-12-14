@@ -500,13 +500,14 @@ watch(
       <span class="divider-line"></span>
     </section>
 
-    <section class="club-list">
+    <section class="club-list" data-club-refraction-list>
       <p v-if="loadingMyClubs" class="club-empty-text">{{ t('UIClub_LoadClub') }}...</p>
       <p v-else-if="!displayClubList.length" class="club-empty-text">{{ t('UIClub_NoClub') }}，{{ t('UIClub_Text109') }}</p>
       <article
         v-for="club in displayClubList"
         :key="club.key"
         class="club-banner"
+        data-club-refraction-card
         @click="goToClubDetail(club.source)"
       >
         <img class="club-banner-bg" :src="club.bannerBg" alt="" aria-hidden="true" />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import refractionMapUrl from '@/assets/icons/tabbar-refraction-map.svg?inline'
 import { useMainTabsStore, type MainTabKey } from '@/stores/mainTabs'
 import { t } from '@/i18n'
 import { isChannelPackageHost } from '@/utils/channelPackage'
@@ -13,10 +14,19 @@ import { useGameStore } from '@/stores/game'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { isIos } from '@/utils/iosWebClip'
 
-defineProps<{ compact?: boolean }>()
+defineProps<{ compact?: boolean; refractionSource?: HTMLElement | null }>()
 const emit = defineEmits<{ expand: [] }>()
 const glassId = useId()
+const refractionFilter = `url(#${glassId}-refraction)`
+// DevTools 设备模拟会替换 UA，Chromium 仍然可以渲染折射。
+// WebKit 能解析 URL 写法，但可能不渲染背景位移。
+const canRefractBackdrop = typeof window !== 'undefined'
+  && ('chrome' in window || /\b(?:Chrome|Chromium)\/\d+/.test(window.navigator.userAgent))
+  && window.CSS?.supports('backdrop-filter', refractionFilter)
+const canUseCanvasRefraction = !canRefractBackdrop && isIos()
+const SafariTabbarRefraction = defineAsyncComponent(() => import('./SafariTabbarRefraction.vue'))
 
 type TabIconKey =
   | 'home'
@@ -207,7 +217,7 @@ const activeIndex = computed(() => {
 
 const svgRef = ref<SVGSVGElement | null>(null)
 const fillPath = ref('')
-const strokePath = ref('')
+const filterSize = ref({ width: 329, height: 63 })
 
 const BASE_HEIGHT_REM = 1.75
 const BUMP_HEIGHT_REM = 0.25
@@ -297,8 +307,7 @@ function indexToCenter(index: number): number {
 }
 
 // 参考 tabbar-bump.html：构建“底板 + 顶部弧形凸起”的路径。
-function buildTabbarPath(bumpCenterX: number): string {
-  const { width, height } = getSvgSize()
+function buildTabbarPath(bumpCenterX: number, { width, height }: ReturnType<typeof getSvgSize>): string {
   const bumpHeight = height * (BUMP_HEIGHT_REM / TOTAL_HEIGHT_REM)
   const yOffset = height * (TABBAR_Y_OFFSET_REM / TOTAL_HEIGHT_REM)
   const apexY = yOffset
@@ -342,9 +351,11 @@ function buildTabbarPath(bumpCenterX: number): string {
 }
 
 function renderPath(bumpCenterX: number): void {
-  const path = buildTabbarPath(bumpCenterX)
-  fillPath.value = path
-  strokePath.value = path
+  const size = getSvgSize()
+  fillPath.value = buildTabbarPath(bumpCenterX, size)
+  if (canRefractBackdrop && (size.width !== filterSize.value.width || size.height !== filterSize.value.height)) {
+    filterSize.value = size
+  }
   currentCenter = bumpCenterX
 }
 
@@ -491,9 +502,17 @@ onBeforeUnmount(() => {
   >
     <div
       class="tabbar-material"
-      :style="{ clipPath: `path('${fillPath}')` }"
+      :class="{ 'tabbar-material--refracted': canRefractBackdrop }"
+      :style="{ clipPath: `path('${fillPath}')`, '--tabbar-refraction': refractionFilter }"
       aria-hidden="true"
-    ></div>
+    >
+      <SafariTabbarRefraction
+        v-if="canUseCanvasRefraction && refractionSource"
+        :content-root="refractionSource"
+        :scene-key="String(route.name)"
+        :compact="compact"
+      />
+    </div>
     <svg
       ref="svgRef"
       class="tabbar-svg"
@@ -502,16 +521,42 @@ onBeforeUnmount(() => {
       aria-hidden="true"
     >
       <defs>
-        <linearGradient :id="`${glassId}-rim`" x1="0%" y1="0%" x2="35%" y2="100%">
+        <linearGradient :id="`${glassId}-rim`" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stop-color="var(--tabbar-rim-top)" />
-          <stop offset="55%" stop-color="var(--tabbar-rim-middle)" />
+          <stop offset="27%" stop-color="var(--tabbar-rim-middle)" />
+          <stop offset="60%" stop-color="white" stop-opacity="0" />
           <stop offset="100%" stop-color="var(--tabbar-rim-bottom)" />
         </linearGradient>
-        <linearGradient :id="`${glassId}-sheen`" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="var(--tabbar-sheen-top)" />
-          <stop offset="48%" stop-color="white" stop-opacity="0" />
-          <stop offset="100%" stop-color="var(--tabbar-sheen-bottom)" />
+        <linearGradient :id="`${glassId}-body`" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="var(--tabbar-body-edge)" />
+          <stop offset="48%" stop-color="var(--tabbar-body-center)" />
+          <stop offset="100%" stop-color="var(--tabbar-body-edge)" />
         </linearGradient>
+        <filter
+          v-if="canRefractBackdrop"
+          :id="`${glassId}-refraction`"
+          filterUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          :width="filterSize.width"
+          :height="filterSize.height"
+          color-interpolation-filters="sRGB"
+        >
+          <feImage
+            :href="refractionMapUrl"
+            :width="filterSize.width"
+            :height="filterSize.height"
+            preserveAspectRatio="none"
+            result="displacement"
+          />
+          <feDisplacementMap
+            in="SourceGraphic"
+            in2="displacement"
+            scale="28"
+            xChannelSelector="R"
+            yChannelSelector="G"
+          />
+        </filter>
         <filter :id="`${glassId}-shadow`" x="-10%" y="-50%" width="120%" height="200%">
           <feGaussianBlur in="SourceAlpha" stdDeviation="6" />
           <feOffset dy="4" />
@@ -519,8 +564,8 @@ onBeforeUnmount(() => {
         </filter>
       </defs>
       <path :d="fillPath" class="tabbar-shadow" :filter="`url(#${glassId}-shadow)`" />
-      <path :d="fillPath" class="tabbar-fill" :fill="`url(#${glassId}-sheen)`" />
-      <path :d="strokePath" class="tabbar-stroke" :stroke="`url(#${glassId}-rim)`" />
+      <path :d="fillPath" class="tabbar-fill" :fill="`url(#${glassId}-body)`" />
+      <path :d="fillPath" class="tabbar-stroke" :stroke="`url(#${glassId}-rim)`" />
     </svg>
 
     <div class="tabs-row">
@@ -653,11 +698,14 @@ onBeforeUnmount(() => {
 
 .bottom-tab {
   --tabbar-unit: 1rem;
-  --tabbar-rim-top: rgba(255, 255, 255, 0.32);
-  --tabbar-rim-middle: rgba(255, 255, 255, 0.32);
-  --tabbar-rim-bottom: rgba(255, 255, 255, 0.32);
-  --tabbar-sheen-top: rgba(255, 255, 255, 0.06);
-  --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
+  --tabbar-tint: rgba(14, 19, 27, 0.12);
+  --tabbar-fallback-tint: rgba(14, 19, 27, 0.86);
+  --tabbar-backdrop: blur(4px) saturate(1.15);
+  --tabbar-rim-top: rgba(255, 255, 255, 0.44);
+  --tabbar-rim-middle: rgba(255, 255, 255, 0.16);
+  --tabbar-rim-bottom: rgba(255, 255, 255, 0.16);
+  --tabbar-body-edge: rgba(19, 24, 33, 0.18);
+  --tabbar-body-center: rgba(19, 24, 33, 0.38);
 
   position: fixed;
   left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
@@ -672,11 +720,15 @@ onBeforeUnmount(() => {
   overflow: visible;
 
   @include theme-light {
-    --tabbar-rim-top: rgba(255, 255, 255, 0.95);
-    --tabbar-rim-middle: rgba(255, 255, 255, 0.28);
-    --tabbar-rim-bottom: rgba(255, 255, 255, 0.6);
-    --tabbar-sheen-top: rgba(255, 255, 255, 0.12);
-    --tabbar-sheen-bottom: rgba(255, 255, 255, 0.02);
+    --tabbar-tint: rgba(250, 253, 255, 0.17);
+    --tabbar-fallback-tint: rgba(250, 253, 255, 0.9);
+    --tabbar-backdrop: blur(4px) saturate(1.14);
+    --tabbar-rim-top: rgba(255, 255, 255, 0.72);
+    --tabbar-rim-middle: rgba(255, 255, 255, 0.26);
+    --tabbar-rim-bottom: rgba(255, 255, 255, 0.28);
+    --tabbar-body-edge: rgba(244, 249, 255, 0.22);
+    --tabbar-body-center: rgba(244, 249, 255, 0.47);
+    --tabbar-inactive-color: #6b7684;
   }
 }
 
@@ -685,21 +737,21 @@ onBeforeUnmount(() => {
 }
 
 .tabbar-material {
-  display: block;
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: transparent;
-  -webkit-backdrop-filter: blur(8px) saturate(1.05);
-  backdrop-filter: blur(8px) saturate(1.05);
+  background-color: var(--tabbar-fallback-tint);
 
-  @include theme-light {
-    display: block;
-    // 浅色保留乳白底和背景色，黑字进入覆盖区后融成模糊轮廓。
-    background: rgba(255, 253, 250, 0.4);
-    -webkit-backdrop-filter: blur(6px) saturate(1.15);
-    backdrop-filter: blur(6px) saturate(1.15);
+  // 浏览器在合成阶段取样，文字和图案经过底栏时随背景一起移动。
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background-color: var(--tabbar-tint);
+    -webkit-backdrop-filter: var(--tabbar-backdrop);
+    backdrop-filter: var(--tabbar-backdrop);
   }
+}
+
+.tabbar-material--refracted {
+  backdrop-filter: var(--tabbar-refraction) blur(0.7px) saturate(1.12);
 }
 
 .tabbar-svg {
@@ -723,21 +775,9 @@ onBeforeUnmount(() => {
   }
 }
 
-.tabbar-fill {
-  display: none;
-
-  @include theme-light {
-    display: block;
-  }
-}
-
 .tabbar-stroke {
   fill: none;
-  stroke-width: 0.5px;
-
-  @include theme-light {
-    stroke-width: 1px;
-  }
+  stroke-width: 1px;
 }
 
 .tabs-row {
@@ -771,7 +811,7 @@ onBeforeUnmount(() => {
   -webkit-tap-highlight-color: transparent;
 
   @include theme-light {
-    color: #a6a6a6;
+    color: var(--tabbar-inactive-color);
   }
 }
 
@@ -827,7 +867,7 @@ onBeforeUnmount(() => {
     color: #fff;
 
     @include theme-light {
-      color: #a7a7a7;
+      color: var(--tabbar-inactive-color);
     }
   }
   .tab-button.is-active {
@@ -866,6 +906,18 @@ onBeforeUnmount(() => {
   word-break: break-word;
   overflow: hidden;
   text-wrap: balance;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.75);
+
+  @include theme-light {
+    color: #384657;
+    text-shadow: 0 0 2px rgba(255, 255, 255, 0.9);
+  }
+}
+
+.tab-button.is-active .tab-label {
+  @include theme-light {
+    color: #155d93;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

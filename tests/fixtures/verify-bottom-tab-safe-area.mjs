@@ -87,6 +87,7 @@ try {
         hostHeight: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-viewport-height')),
         safeTop: parseFloat(getComputedStyle(content).paddingTop),
         installed: document.documentElement.dataset.iosStandalone === '1',
+        backdropFilter: getComputedStyle(nav.querySelector('.tabbar-material')).backdropFilter,
         hit: [...nav.querySelectorAll('button')].every(button => {
           const r = button.getBoundingClientRect()
           return button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
@@ -102,6 +103,7 @@ try {
     assert.equal(actual.hostHeight, installedIOS ? screenHeight : height, `${name}: preserve legacy host height`)
     assert.ok(actual.safeTop >= safeTop && actual.left >= safeLeft, `${name}: keep top and side safe areas`)
     assert.ok(actual.hit, `${name}: menu remains clickable`)
+    assert.match(actual.backdropFilter, /^url\(/, `${name}: Chromium still refracts with the emulated user agent`)
 
     await page.locator('.module-slot').evaluate(el => {
       const content = document.createElement('div')

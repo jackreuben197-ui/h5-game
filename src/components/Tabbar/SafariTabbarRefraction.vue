@@ -5,7 +5,13 @@ import defaultAvatarUrl from '@/assets/images/club_default_logo.png'
 import { canReadImageUrl, rasterizeClubCard, rasterizeTabbarBand } from './tabbarRefractionArtwork'
 import { createTabbarRefractionRenderer, type RefractionRect, type RefractionTile } from './tabbarRefractionRenderer'
 
-const props = defineProps<{ contentRoot: HTMLElement; sceneKey: string; compact?: boolean; softPokerGlass?: boolean }>()
+const props = defineProps<{
+  contentRoot: HTMLElement
+  sceneKey: string
+  compact?: boolean
+  softPokerGlass?: boolean
+  pokerUpperRim?: number
+}>()
 const surface = ref<HTMLCanvasElement | null>(null)
 
 interface CardBounds extends RefractionRect {
@@ -312,7 +318,7 @@ async function startRendering(): Promise<void> {
   try {
     const map = await loadImage(refractionMapUrl)
     if (disposed || renderer) return
-    renderer = createTabbarRefractionRenderer(canvas, map)
+    renderer = createTabbarRefractionRenderer(canvas, map, props.pokerUpperRim)
     if (!renderer) return
     canvas.style.visibility = ''
     await updateBackground()

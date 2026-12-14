@@ -20,12 +20,17 @@ defineProps<{ compact?: boolean; refractionSource?: HTMLElement | null }>()
 const emit = defineEmits<{ expand: [] }>()
 const glassId = useId()
 const refractionFilter = `url(#${glassId}-refraction)`
+const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent
+const usesIosBrowserBrand = /\b(?:CriOS|FxiOS|EdgiOS|OPiOS)\//.test(userAgent)
 // DevTools 设备模拟会替换 UA，Chromium 仍然可以渲染折射。
 // WebKit 能解析 URL 写法，但可能不渲染背景位移。
 const canRefractBackdrop = typeof window !== 'undefined'
-  && ('chrome' in window || /\b(?:Chrome|Chromium)\/\d+/.test(window.navigator.userAgent))
+  && ('chrome' in window || /\b(?:Chrome|Chromium)\/\d+/.test(userAgent))
+  && !usesIosBrowserBrand
   && window.CSS?.supports('backdrop-filter', refractionFilter)
-const canUseCanvasRefraction = !canRefractBackdrop && isIos()
+const isMacSafari = /\bMacintosh\b/.test(userAgent) && /\bVersion\/[\d.]+.*\bSafari\//.test(userAgent)
+const isIosDevice = isIos()
+const canUseCanvasRefraction = !canRefractBackdrop && (isIosDevice || isMacSafari)
 const SafariTabbarRefraction = defineAsyncComponent(() => import('./SafariTabbarRefraction.vue'))
 
 type TabIconKey =
@@ -232,6 +237,7 @@ const TABBAR_WIDTH_REM = 329 / 37.5
 const TABBAR_SIDE_PADDING_REM = 0.72
 const BUMP_WIDTH_IN_TAB = 0.9
 const TABBAR_Y_OFFSET_REM = 0.08
+const STRAIGHT_TOP_RATIO = (BUMP_HEIGHT_REM + TABBAR_Y_OFFSET_REM) / TOTAL_HEIGHT_REM
 const BUMP_SIDE_CTRL_RATIO = 0.24
 const BUMP_APEX_CTRL_X_RATIO = 0.22
 const ANIM_DURATION = 220
@@ -313,10 +319,9 @@ function indexToCenter(index: number): number {
 
 // 参考 tabbar-bump.html：构建“底板 + 顶部弧形凸起”的路径。
 function buildTabbarPath(bumpCenterX: number, { width, height }: ReturnType<typeof getSvgSize>): string {
-  const bumpHeight = height * (BUMP_HEIGHT_REM / TOTAL_HEIGHT_REM)
   const yOffset = height * (TABBAR_Y_OFFSET_REM / TOTAL_HEIGHT_REM)
   const apexY = yOffset
-  const topY = bumpHeight + yOffset
+  const topY = height * STRAIGHT_TOP_RATIO
   const bodyHeight = height - topY
   const cornerRadius = bodyHeight / 2
   const inset = width * (TABBAR_SIDE_PADDING_REM / TABBAR_WIDTH_REM)
@@ -518,6 +523,7 @@ onBeforeUnmount(() => {
         :scene-key="String(route.name)"
         :compact="compact"
         :soft-poker-glass="softPokerGlass"
+        :poker-upper-rim="isIosDevice ? STRAIGHT_TOP_RATIO : undefined"
       />
     </div>
     <svg

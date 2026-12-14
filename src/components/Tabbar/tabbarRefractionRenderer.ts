@@ -32,10 +32,20 @@ const fragmentSource = `
   uniform vec2 bandY;
   uniform vec2 scale;
   uniform bool softPokerGlass;
+  uniform float pokerUpperRim;
+
+  void paint(vec3 color, float alpha) {
+    gl_FragColor = vec4(color * alpha, alpha);
+  }
 
   void main() {
     float strength = softPokerGlass ? 18.0 : 28.0;
     vec2 offset = (texture2D(displacementMap, uv).rg - 0.5) * strength * scale;
+    // 牌桌材质的上沿位移从可见边缘向内衰减。画布顶部的留空也计入坐标。
+    if (softPokerGlass && pokerUpperRim > 0.0 && uv.y < pokerUpperRim + 0.22) {
+      float upperBand = 1.0 - smoothstep(pokerUpperRim, pokerUpperRim + 0.22, uv.y);
+      offset.y = max(offset.y, upperBand * 8.0 * scale.y);
+    }
     vec2 screenPoint = lens.xy + uv * lens.zw;
     float edge = softPokerGlass ? smoothstep(0.85, 5.2, length(offset)) : 1.0;
     if (softPokerGlass && (edge <= 0.0 || screenPoint.y < bandY.x || screenPoint.y >= bandY.y)) discard;
@@ -49,16 +59,19 @@ const fragmentSource = `
       vec4 original = texture2D(artwork, (screenPoint - tile.xy) / tile.zw);
       float coverage = min(card.a, original.a);
       if (coverage < 0.01) discard;
-      vec3 sourceColor = original.rgb / original.a;
-      vec3 refractedColor = card.rgb / card.a;
-      float delta = dot(refractedColor - sourceColor, vec3(0.2126, 0.7152, 0.0722));
-      // 只合成边缘位移产生的明暗变化，整块卡片的颜色仍来自实时背景。
-      float opacity = coverage * edge * smoothstep(0.025, 0.18, abs(delta)) * 0.72;
-      gl_FragColor = vec4(clamp(sourceColor + clamp(delta, -0.45, 0.18), 0.0, 1.0), opacity);
+      const vec3 luminance = vec3(0.2126, 0.7152, 0.0722);
+      float originalLuma = clamp(dot(original.rgb, luminance) / original.a, 0.0, 1.0);
+      float refractedLuma = clamp(dot(card.rgb, luminance) / card.a, 0.0, 1.0);
+      float delta = refractedLuma - originalLuma;
+      // 让折射的明暗变化叠在原生背景上，避免重绘的卡片颜色盖住实际画面。
+      float mask = edge * smoothstep(0.05, 0.82, coverage) * smoothstep(0.018, 0.14, abs(delta));
+      float light = min(max(delta, 0.0) / max(1.0 - originalLuma, 0.18), 0.13);
+      float shade = min(max(-delta, 0.0) / max(originalLuma, 0.18), 0.48);
+      paint(vec3(step(0.0, delta)), mask * (light + shade));
       return;
     }
     vec3 base = texture2D(wallpaper, (samplePoint - background.xy) / background.zw).rgb;
-    gl_FragColor = vec4(mix(base, card.rgb, card.a), min(card.a / 0.82, 1.0));
+    paint(mix(base, card.rgb, card.a), min(card.a / 0.82, 1.0));
   }
 `
 
@@ -97,9 +110,11 @@ function linkProgram(gl: WebGLRenderingContext): WebGLProgram {
 export function createTabbarRefractionRenderer(
   canvas: HTMLCanvasElement,
   map: HTMLImageElement,
+  pokerUpperRim = 0,
 ) {
   const gl = canvas.getContext('webgl', {
-    alpha: true, premultipliedAlpha: false, antialias: false, depth: false, stencil: false,
+    // WebKit 直接合成预乘的画布像素，半透明采样必须满足 RGB <= alpha。
+    alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false,
   })
   if (!gl) return null
 
@@ -150,6 +165,7 @@ export function createTabbarRefractionRenderer(
     gl.uniform1i(gl.getUniformLocation(program, 'displacementMap'), 0)
     gl.uniform1i(gl.getUniformLocation(program, 'artwork'), 1)
     gl.uniform1i(gl.getUniformLocation(program, 'wallpaper'), 2)
+    gl.uniform1f(gl.getUniformLocation(program, 'pokerUpperRim'), pokerUpperRim)
     const lensUniform = gl.getUniformLocation(program, 'lens')
     const tileUniform = gl.getUniformLocation(program, 'tile')
     const backgroundUniform = gl.getUniformLocation(program, 'background')

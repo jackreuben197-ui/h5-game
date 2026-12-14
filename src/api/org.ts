@@ -240,10 +240,13 @@ void formatPath
 export async function postOrgClubIdApi(
   payload: OrgClubIdRequest = {} as OrgClubIdRequest,
   pathParams: Record<string, string | number> = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OrgClubIdResponseData>> {
   const endpoint = formatPath('/org/club/{id}', pathParams)
   const response = await http.post<ApiResponse<OrgClubIdResponseData>>(endpoint, payload, {
+    ...options,
     headers: {
+      ...options?.headers,
       'X-Club': String(pathParams.id ?? ''),
     },
   })
@@ -559,9 +562,10 @@ export async function postClubFundChangeLogApi(
 // 对齐 cocos WebOrgClubSearchById.API
 export async function postOrgClubSearchByIdApi(
   payload: OrgClubSearchByIdRequest = {} as OrgClubSearchByIdRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OrgClubSearchByIdResponseData>> {
   const endpoint = '/org/club/info'
-  const response = await http.post<ApiResponse<OrgClubSearchByIdResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<OrgClubSearchByIdResponseData>>(endpoint, payload, options)
   return response.data
 }
 

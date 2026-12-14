@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
-import { postOrgClubGetApi, postOrgClubJoinApi, postOrgClubSearchByIdApi } from '@/api/org'
+import { postOrgClubJoinApi, postOrgClubSearchByIdApi } from '@/api/org'
+import { getUserClubApi } from '@/api/user'
 import imgBalance from '@/assets/icons/icon_credit_chip.png'
 import imgChips from '@/assets/icons/icon_chips.png'
 import imgClubRoleIcon from '@/assets/icons/club_role_icon.png'
@@ -28,7 +29,7 @@ import {
   getRoomPlayerCount,
 } from '@/utils/roomVisibility'
 import { isChannelPackageHost } from '@/utils/channelPackage'
-import { readClubListCache, writeClubListCache } from '@/utils/userClubListCache'
+import { readClubListCache } from '@/utils/userClubListCache'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
@@ -288,16 +289,7 @@ async function loadMyClubList(force = false): Promise<void> {
   }
 
   try {
-    const response = await postOrgClubGetApi()
-    if (Number(response.code) !== 0) {
-      throw new Error(response.message || t('UIClub_FetchClubFail'))
-    }
-
-    const list = Array.isArray(response.data) ? response.data : []
-    userInfoStore.setClubList(list)
-    if (userId) {
-      void writeClubListCache(userId, list)
-    }
+    await getUserClubApi()
   } catch (error) {
     // 有缓存兜底时静默失败，避免在已有展示之上弹错。
     if (!hasInitialData) {
@@ -321,7 +313,9 @@ async function onSearchClub(): Promise<void> {
   }
   const clubRandomId = Number(keyword)
   if (isOfficialLobbyWalletClub(lobbyWallet.value, { random_id: clubRandomId })) {
-    showFailToast(t('UIClub_NotFoundClub2'))
+    const mine = findClubInMine({ random_id: clubRandomId })
+    if (mine) goToClubDetail(mine)
+    else showFailToast(t('UIClub_NotFoundClub2'))
     return
   }
 
@@ -338,7 +332,7 @@ async function onSearchClub(): Promise<void> {
     }
 
     const targetClub = response.data
-    if (!targetClub || isOfficialLobbyWalletClub(lobbyWallet.value, targetClub)) {
+    if (!targetClub) {
       showFailToast(t('UIClub_NotFoundClub3'))
       return
     }
@@ -346,6 +340,10 @@ async function onSearchClub(): Promise<void> {
     const mine = findClubInMine(targetClub)
     if (mine) {
       goToClubDetail(mine)
+      return
+    }
+    if (isOfficialLobbyWalletClub(lobbyWallet.value, targetClub)) {
+      showFailToast(t('UIClub_NotFoundClub3'))
       return
     }
 

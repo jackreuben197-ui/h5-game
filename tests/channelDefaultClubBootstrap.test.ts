@@ -108,7 +108,7 @@ test.after(() => {
   else Reflect.deleteProperty(globalThis, 'window')
 })
 
-test('official lobby wallet club is hidden from cached and refreshed member lists', () => {
+test('only the founder sees the lobby wallet club in cached and refreshed member lists', () => {
   configurePlatformDomains(domainConfig)
   window.location.href = 'https://fanuf.maintest71.com/#/?channel=Fixture'
   const user = useUserInfoStore()
@@ -119,20 +119,21 @@ test('official lobby wallet club is hidden from cached and refreshed member list
     lobby_wallet_club_id: 48,
     lobby_wallet_club_random_id: 908776,
   }
-  const clubs = [
-    { club_id: 48 },
-    { club_id: 45, random_id: 908776 },
-    { club_id: 49, random_id: 908777 },
-  ]
-  user.clubList = clubs
-  user.currentClubId = '48'
-  assert.deepEqual(user.visibleClubList, [clubs[2]])
-  assert.equal(user.currentClub, null)
-  assert.equal(user.setCurrentClubById(48), false)
+  const ordinaryClub = { club_id: 49, random_id: 908777, user_level: 1 }
+  for (const userLevel of [1, 2, 3, 4, 5, undefined]) {
+    const walletClub = { club_id: 48, random_id: 908776, user_level: userLevel }
+    const clubs = [walletClub, ordinaryClub]
+    const visible = userLevel === 1 ? clubs : [ordinaryClub]
+    user.clubList = clubs
+    user.currentClubId = '48'
+    assert.deepEqual(user.visibleClubList, visible)
+    assert.deepEqual(user.currentClub, userLevel === 1 ? walletClub : null)
+    assert.equal(user.setCurrentClubById(48), userLevel === 1)
 
-  user.setClubList(clubs)
-  assert.deepEqual(user.clubList, [clubs[2]])
-  assert.equal(user.currentClubId, '49')
+    user.setClubList(clubs)
+    assert.deepEqual(user.clubList, visible)
+    assert.equal(user.currentClubId, userLevel === 1 ? '48' : '49')
+  }
 })
 
 test('first visit waits for platform domains, deduplicates callers and sends the subdomain club code', async () => {

@@ -6,7 +6,7 @@ import StorageKey from '@/constants/storageKey'
 import { dzpkPersistStorage } from '@/utils/localStore'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { getEntryLocation } from '@/utils/entryLocation'
-import { isOfficialLobbyWalletClub } from '@/features/officialLink/config'
+import { isHiddenOfficialLobbyWalletClub } from '@/features/officialLink/config'
 import {
   isChannelPackageHost,
   isTemporaryInviteHost,
@@ -80,7 +80,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
     visibleClubList(state): ClubInfo[] {
       const link = useAppConfigStore().officialLink
       return link?.lobby_wallet_club_id
-        ? state.clubList.filter((club) => !isOfficialLobbyWalletClub(link, club))
+        ? state.clubList.filter((club) => !isHiddenOfficialLobbyWalletClub(link, club))
         : state.clubList
     },
     currentJoinedClub(): ClubInfo | null {
@@ -120,7 +120,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
           Boolean(club) &&
           typeof club === 'object' &&
           normalizeClubId(club.club_id) !== '' &&
-          !isOfficialLobbyWalletClub(link, club),
+          !isHiddenOfficialLobbyWalletClub(link, club),
       )
 
       this.clubList = normalized

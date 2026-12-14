@@ -30,13 +30,26 @@ function positiveId(value: unknown): number {
   return Number.isSafeInteger(id) && id > 0 ? id : 0
 }
 
+interface ClubVisibilityInfo {
+  club_id?: number | string
+  random_id?: number | string
+  user_level?: number | string
+}
+
 export function isOfficialLobbyWalletClub(
   link: OfficialLinkConfig | null | undefined,
-  club: { club_id?: number | string; random_id?: number | string },
+  club: ClubVisibilityInfo,
 ): boolean {
   if (!link?.lobby_wallet_club_id) return false
   return positiveId(club.club_id) === link.lobby_wallet_club_id ||
     (link.lobby_wallet_club_random_id > 0 && positiveId(club.random_id) === link.lobby_wallet_club_random_id)
+}
+
+export function isHiddenOfficialLobbyWalletClub(
+  link: OfficialLinkConfig | null | undefined,
+  club: ClubVisibilityInfo,
+): boolean {
+  return Number(club.user_level) !== 1 && isOfficialLobbyWalletClub(link, club)
 }
 
 export type OfficialActivityConfig = Pick<OfficialLinkConfig,

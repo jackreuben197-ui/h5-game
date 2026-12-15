@@ -204,6 +204,7 @@ const getHotCategoryByGameApiType = (gameApiType: string): string | null => {
     case 'fb_sports':
     case 'panda_fbs':
     case 'shaba_sport':
+    case 'shaba_sport_new':
     case 'panda_sport':
       return 'hot-sports'
     // case 'real_sports':
@@ -245,6 +246,7 @@ const getCategoryByGameApiType = (gameApiType: string): string | null => {
     case 'fb_sports':
     case 'panda_fbs':
     case 'shaba_sport':
+    case 'shaba_sport_new':
     case 'panda_sport':
       return 'tiyu'
     // case 'real_sports':
@@ -408,7 +410,8 @@ const SPORTS_ORDER: Record<string, number> = {
   fb_sports: 0,
   panda_fbs: 0,
   shaba_sport: 1,
-  panda_sport: 2,
+  shaba_sport_new: 2,
+  panda_sport: 3,
 }
 
 const sortSportsGames = (games: GameItem[]): GameItem[] =>

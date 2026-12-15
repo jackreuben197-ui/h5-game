@@ -250,6 +250,18 @@ test('home feed adds one hot game after every table group and exhausts all remai
     buildChannelCFeed([], [match(1), match(2)], 'home', now, [], games.slice(0, 4)).map((card) => card.key),
     ['mtt-1', 'game-1', 'mtt-2', 'game-2', 'game-3', 'game-4'],
   )
+  assert.deepEqual(
+    buildChannelCFeed(
+      [],
+      Array.from({ length: 7 }, (_, i) => match(i + 1)),
+      'home',
+      now,
+      [],
+      games.slice(0, 4),
+      3,
+    ).map((card) => card.key),
+    ['mtt-1', 'mtt-2', 'mtt-3', 'game-1', 'mtt-4', 'mtt-5', 'mtt-6', 'game-2', 'mtt-7', 'game-3', 'game-4'],
+  )
   assert.equal(
     buildChannelCFeed(rooms, [], 'poker', now, [], games).every((card) => card.kind === 'poker'),
     true,

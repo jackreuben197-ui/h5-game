@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { getLocale, t } from '@/i18n'
+import { t } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useGameStore } from '@/stores/game'
@@ -31,7 +31,6 @@ import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
-import { formatUC } from '@/utils/roomVisibility'
 import shopGlass from '@/assets/officialB/shop-glass.webp'
 import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
 import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
@@ -49,11 +48,13 @@ defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
 const { officialLink, isOfficialActivityEnabled, lobbyWallet } = useOfficialWebsite()
 const lobbyWalletClubId = computed(() => props.official ? lobbyWallet.value?.lobby_wallet_club_id ?? 0 : 0)
 const { balance } = useOfficialLobbyBalance(() => lobbyWalletClubId.value)
-const balanceText = computed(() => {
-  const locale = getLocale()
-  const separator = locale === 'cn' || locale === 'zh' ? '：' : ': '
-  return t('Wallet_BalanceLabel') + separator + (balance.value === undefined ? '—' : formatUC(balance.value))
+const balanceFormatter = new Intl.NumberFormat('en-US', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
 })
+const balanceText = computed(() =>
+  balance.value === undefined ? '—' : `¥${balanceFormatter.format(balance.value / 100)}`,
+)
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
@@ -113,8 +114,11 @@ function openLobbyRecharge() {
         class="c-lobby-balance"
         @click="openLobbyRecharge"
       >
-        <span>{{ balanceText }}</span>
-        <van-icon name="arrow" aria-hidden="true" />
+        <span class="c-lobby-balance__label">
+          <span>{{ t('Wallet_BalanceLabel') }}</span>
+          <span class="c-lobby-balance__arrow" aria-hidden="true">›</span>
+        </span>
+        <span class="c-lobby-balance__amount">{{ balanceText }}</span>
       </button>
       <GuestAuthActions class="c-auth-actions" />
       <button
@@ -251,24 +255,59 @@ function openLobbyRecharge() {
   .c-header-actions { gap: 0.14rem; }
 }
 .c-header--lobby-wallet {
-  .c-logo { width: 2.6rem; flex: 0 1 2.6rem; }
-  .c-header-actions { min-width: 0; flex: 1; gap: 0.16rem; }
+  .c-header-actions { min-width: 0; }
   .c-search, .c-user { flex: none; }
   .c-header-actions .c-lobby-balance {
     display: flex;
-    flex: 1;
-    justify-content: space-between;
-    gap: 0.12rem;
-    min-width: 0;
-    padding: 0.13rem 0.23rem;
-    border-radius: 1rem;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 1px;
+    box-sizing: border-box;
+    height: 0.923rem;
+    margin-right: 0.051rem;
+    padding: 0.077rem 0.154rem;
+    border: 1px solid #218a82;
+    border-radius: 0.205rem;
+    background: rgba(20, 26, 33, 0.84);
     color: #fff;
-    background: #0007;
     font: inherit;
-    font-size: 0.36rem;
     white-space: nowrap;
 
-    span { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    @include theme-light-own {
+      border-color: #00ffbc;
+      background: transparent;
+      color: #000;
+    }
+  }
+  .c-lobby-balance__label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.103rem;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.256rem;
+    font-weight: 500;
+    line-height: 0.308rem;
+
+    @include theme-light-own {
+      color: rgba(0, 0, 0, 0.78);
+    }
+  }
+  .c-lobby-balance__arrow {
+    width: 0.487rem;
+    color: #21e1c4;
+    font-size: 0.41rem;
+    font-weight: 600;
+    line-height: 0.308rem;
+    text-align: right;
+  }
+  .c-lobby-balance__amount {
+    font-size: 0.308rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
   }
 }
 .c-auth-actions {

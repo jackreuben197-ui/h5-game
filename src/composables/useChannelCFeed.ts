@@ -2,6 +2,7 @@ import { computed, onActivated, watch } from 'vue'
 import { useRoomListStore } from '@/stores/roomList'
 import { useCasinoStore } from '@/stores/casino'
 import { useMttListStore, useOfficialLobbyMttStore } from '@/stores/mttList'
+import { useOfficialLobbyGameStore } from '@/stores/officialLobbyGames'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
@@ -24,9 +25,20 @@ export function useChannelCFeed() {
   const scopedMatches = computed(() => lobbyMtts.result?.key === lobbyScope.value ? lobbyMtts.result : undefined)
   const lobbyMatchesLoading = computed(() => Boolean(lobbyScope.value) &&
     !scopedMatches.value && lobbyMtts.loadingKey === lobbyScope.value)
+  const lobbyGames = useOfficialLobbyGameStore()
+  const lobbyGamesScope = computed(() => lobbyGames.scopeKey(lobbyWallet.value))
+  const scopedGames = computed(() =>
+    lobbyGames.result?.key === lobbyGamesScope.value ? lobbyGames.result : undefined)
+  const lobbyGamesLoading = computed(() => Boolean(lobbyGamesScope.value) &&
+    !scopedGames.value && lobbyGames.loadingKey === lobbyGamesScope.value)
   const refreshLobby = () => { void lobbyMtts.refresh(lobbyWallet.value) }
+  const refreshLobbyGames = () => { void lobbyGames.refresh(lobbyWallet.value) }
   watch(lobbyScope, refreshLobby, { immediate: true })
-  onActivated(refreshLobby)
+  watch(lobbyGamesScope, refreshLobbyGames, { immediate: true })
+  onActivated(() => {
+    refreshLobby()
+    refreshLobbyGames()
+  })
   const club = computed(() => user.channelDefaultClub)
   const clubId = computed(() => Number(club.value?.club_id) || 0)
   const tribeId = computed(
@@ -59,7 +71,7 @@ export function useChannelCFeed() {
   })
   const tournamentSeries = computed(() => lobbyWallet.value ? scopedMatches.value?.series ?? [] : mtts.seriesList)
   const popularGames = computed(() =>
-    casino.gameRecords
+    (lobbyWallet.value ? scopedGames.value?.records ?? [] : casino.gameRecords)
       .filter(
         (game) =>
           (game.game_icon || game.game_url_p) &&
@@ -77,5 +89,7 @@ export function useChannelCFeed() {
     tournamentSeries,
     popularGames,
     lobbyMatchesLoading,
+    lobbyGames: scopedGames,
+    lobbyGamesLoading,
   }
 }

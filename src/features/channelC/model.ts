@@ -138,6 +138,7 @@ export function buildChannelCFeed(
   now = Date.now(),
   series: readonly MttSeriesInfoRecord[] = [],
   games: readonly ExtendGameRecord[] = [],
+  matchGroup = 1,
 ): LobbyCard[] {
   const seriesById = new Map(
     series.filter((item) => Number(item.id) > 0).map((item) => [Number(item.id), item]),
@@ -169,7 +170,7 @@ export function buildChannelCFeed(
           size: resolveGameSize(game),
         }))
       : []
-  return interleaveChannelCCards(tables, mtts, casino)
+  return interleaveChannelCCards(tables, mtts, casino, matchGroup)
 }
 
 export function buildCasinoCards(games: readonly ExtendGameRecord[]): LobbyCard[] {
@@ -186,6 +187,7 @@ export function interleaveChannelCCards(
   tables: readonly LobbyCard[],
   mtts: readonly LobbyCard[],
   games: readonly LobbyCard[] = [],
+  matchGroup = 1,
 ): LobbyCard[] {
   const feed: LobbyCard[] = []
   let tableIndex = 0
@@ -196,7 +198,10 @@ export function interleaveChannelCCards(
       feed.push(...tables.slice(tableIndex, tableIndex + 3))
       tableIndex += 3
     }
-    if (matchIndex < mtts.length) feed.push(mtts[matchIndex++]!)
+    if (matchIndex < mtts.length) {
+      feed.push(...mtts.slice(matchIndex, matchIndex + matchGroup))
+      matchIndex += matchGroup
+    }
     if (gameIndex < games.length) feed.push(games[gameIndex++]!)
   }
   if (gameIndex < games.length) {

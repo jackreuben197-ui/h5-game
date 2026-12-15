@@ -13,6 +13,7 @@ import { showGameToast } from '@/components/Toast'
 import { showFailToast } from 'vant'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
 import { useCasinoStore } from '@/stores/casino'
+import type { OfficialLobbyGames } from '@/stores/officialLobbyGames'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useLoginModalStore } from '@/stores/loginModal'
@@ -84,7 +85,12 @@ interface GameBlock {
 // ─── Router / Route ───────────────────────────────────────────────────────────
 const router = useRouter()
 const route = useRoute()
-const props = defineProps<{ hideHeader?: boolean; clubId?: number; category?: string }>()
+const props = defineProps<{
+  hideHeader?: boolean
+  clubId?: number
+  category?: string
+  popular?: OfficialLobbyGames
+}>()
 
 function handleBack() {
   if (window.history.state?.back) {
@@ -149,13 +155,13 @@ const selectedCategory = ref<HotCategoryKey>('hot')
 const expandedBlocks = ref<Set<string>>(new Set())
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
-const isInitLoading = ref(!casinoStore.hasFetchedInitialData)
+const isInitLoading = ref(!props.popular && !casinoStore.hasFetchedInitialData)
 const loadingPopularBanner = ref(false)
 const loadingGames = ref(false)
 const hasTriedBanner = ref(casinoStore.hasFetchedInitialData)
 
-const gameRecords = computed(() => casinoStore.gameRecords)   // all games
-const popularGamesByType = computed(() => casinoStore.popularGamesByType)
+const gameRecords = computed(() => props.popular?.records ?? casinoStore.gameRecords)   // all games
+const popularGamesByType = computed(() => props.popular?.byType ?? casinoStore.popularGamesByType)
 const popularBannerGames = computed(() => casinoStore.popularBannerGames)
 const categoryGames = ref<ExtendGameRecord[]>([]) // games for non-hot category
 
@@ -630,10 +636,12 @@ const getCategoryGames = (category: string): GameItem[] => {
 
 // ─── API calls are now in useCasinoStore ──────────────────────────────────────
 async function fetchPopularGames(): Promise<void> {
+  if (props.popular) return
   await casinoStore.fetchPopularGames(routeClubId.value, isGlobalMode.value)
 }
 
 async function fetchPopularBannerGames(): Promise<void> {
+  if (props.popular) return
   if (casinoStore.popularBannerGames.length === 0) {
     loadingPopularBanner.value = true
   }

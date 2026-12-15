@@ -28,6 +28,7 @@ import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { useCasinoGameLaunch } from '@/composables/useCasinoGameLaunch'
 import { useRoomListStore } from '@/stores/roomList'
 import { useCasinoStore } from '@/stores/casino'
+import type { OfficialLobbyGames } from '@/stores/officialLobbyGames'
 import { buildChannelCFeed, type ChannelCSection } from '@/features/channelC/model'
 import {
   readChannelCListScroll,
@@ -60,6 +61,9 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const { officialLink, lobbyWallet } = useOfficialWebsite()
+const lobbyMode = computed(() => props.official && Boolean(lobbyWallet.value))
+const lobbyClubId = computed(() => lobbyWallet.value?.lobby_wallet_club_id ?? 0)
+const emptyLobbyGames: OfficialLobbyGames = { records: [], byType: {} }
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const section = computed<ChannelCSection>(() =>
@@ -97,11 +101,15 @@ const {
   tournamentSeries,
   popularGames,
   lobbyMatchesLoading,
+  lobbyGames,
+  lobbyGamesLoading,
 } = useChannelCFeed()
 useRoomListPageActive(() => !lobbyWallet.value && section.value !== 'mtt')
 useChannelCVersionRouting()
 const dataReady = useChannelCDataReady(toRef(props, 'ready'))
-const feedReady = computed(() => dataReady.value && !lobbyMatchesLoading.value)
+const feedReady = computed(
+  () => dataReady.value && !lobbyMatchesLoading.value && !lobbyGamesLoading.value,
+)
 const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)
 useLiveWinsPolling(computed(() => section.value === 'home' && !props.official))
 const { play } = useCasinoGameLaunch()
@@ -127,8 +135,19 @@ const {
 } = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
 const casinoCategory = ref('hot')
 const showCasino = computed(
-  () => section.value === 'home' && !props.official && casinoCategory.value !== 'hot',
+  () =>
+    section.value === 'home' &&
+    (!props.official || lobbyMode.value) &&
+    casinoCategory.value !== 'hot',
 )
+function selectShortcut(key: string) {
+  if (key === 'mtt') {
+    changeSection('mtt')
+    return
+  }
+  casinoCategory.value = key
+  if (section.value !== 'home') changeSection('home')
+}
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
@@ -140,7 +159,8 @@ const cards = computed(() =>
     section.value,
     now.value,
     tournamentSeries.value,
-    props.official ? [] : popularGames.value,
+    props.official && !lobbyMode.value ? [] : popularGames.value,
+    lobbyMode.value ? 3 : 1,
   ),
 )
 const listLabel = computed(() =>
@@ -156,7 +176,7 @@ const { joiningId, joinRoom, openMatch } = useChannelCNavigation(saveScroll)
 
 function playGame(game: ExtendGameRecord) {
   saveScroll()
-  play(game, clubId.value || undefined)
+  play(game, (lobbyMode.value ? lobbyClubId.value : clubId.value) || undefined)
 }
 function playLiveWin(item: LiveWinItem) {
   const game = findLiveWinGame(item)
@@ -323,7 +343,7 @@ watch(
       @action="handleAction"
     />
     <div
-      v-if="official"
+      v-if="official && !lobbyMode"
       class="official-sections"
       role="tablist"
       :aria-label="t('UILobby_Menu_menu_btn_lobby')"
@@ -347,9 +367,10 @@ watch(
       @click-card="playLiveWin"
     />
     <ChannelCCasinoShortcuts
-      v-if="section === 'home' && !official && popularGames.length"
-      :active="casinoCategory"
-      @select="casinoCategory = $event"
+      v-if="lobbyMode || (section === 'home' && !official && popularGames.length)"
+      :lobby="lobbyMode"
+      :active="lobbyMode && section === 'mtt' ? 'mtt' : casinoCategory"
+      @select="selectShortcut"
     />
     <div
       v-if="official && section !== 'home'"
@@ -378,8 +399,9 @@ watch(
       <CasinoView
         v-if="showCasino"
         :hide-header="true"
-        :club-id="clubId"
+        :club-id="lobbyMode ? lobbyClubId : clubId"
         :category="casinoCategory"
+        :popular="lobbyMode ? (lobbyGames ?? emptyLobbyGames) : undefined"
       />
       <div v-else-if="!feedReady" class="c-empty">
         <van-loading size="24" />{{ t('UIChannelC_Loading') }}

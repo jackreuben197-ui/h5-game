@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { t } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
 import hotDark from '@/assets/channelC/casino/hot-dark.webp'
@@ -13,11 +14,12 @@ import fishingDark from '@/assets/channelC/casino/fishing-dark.webp'
 import fishingLight from '@/assets/channelC/casino/fishing-light.webp'
 import minigameDark from '@/assets/channelC/casino/minigame-dark.webp'
 import minigameLight from '@/assets/channelC/casino/minigame-light.webp'
+import matchIcon from '@/assets/channelC/casino/match.webp'
 
-defineProps<{ active: string }>()
+const props = defineProps<{ active: string; lobby?: boolean }>()
 defineEmits<{ select: [category: string] }>()
 const { isDark } = useTheme()
-const shortcuts = [
+const casino = [
   { key: 'hot', label: 'UICasino_TabHot', dark: hotDark, light: hotLight },
   { key: 'zhenren', label: 'UICasino_TabLive', dark: liveDark, light: liveLight },
   { key: 'dianzi', label: 'UICasino_TabSlots', dark: slotsDark, light: slotsLight },
@@ -25,10 +27,23 @@ const shortcuts = [
   { key: 'buyu', label: 'UICasino_TabFishing', dark: fishingDark, light: fishingLight },
   { key: 'minigame', label: 'UICasino_TabMinigames', dark: minigameDark, light: minigameLight },
 ]
+const shortcuts = computed(() =>
+  props.lobby
+    ? [
+        casino[0]!,
+        { key: 'mtt', label: 'UITabbarMatch', dark: matchIcon, light: matchIcon },
+        ...casino.slice(1),
+      ]
+    : casino,
+)
 </script>
 
 <template>
-  <nav class="c-casino-shortcuts" :aria-label="t('UICasino_Title')">
+  <nav
+    class="c-casino-shortcuts"
+    :class="{ 'c-casino-shortcuts--lobby': lobby }"
+    :aria-label="t('UICasino_Title')"
+  >
     <button
       v-for="item in shortcuts"
       :key="item.key"
@@ -63,10 +78,31 @@ const shortcuts = [
   height: px(46.363);
   margin-bottom: 0.128rem;
 }
+.c-casino-shortcuts--lobby {
+  margin: px(5.773) px(4) px(7.637) px(-4);
+
+  .c-casino-shortcut--hot,
+  .c-casino-shortcut--minigame {
+    width: px(40.733);
+  }
+  .c-casino-shortcut--mtt,
+  .c-casino-shortcut--zhenren,
+  .c-casino-shortcut--tiyu,
+  .c-casino-shortcut--buyu {
+    width: px(41.064);
+  }
+  .c-casino-shortcut--dianzi {
+    width: px(34.676);
+  }
+}
 @media (min-width: 600px) {
   .c-casino-shortcuts {
     justify-content: center;
     gap: px(36);
+  }
+  .c-casino-shortcuts--lobby {
+    margin-right: 0;
+    margin-left: 0;
   }
 }
 .c-casino-shortcut {
@@ -233,6 +269,17 @@ const shortcuts = [
     left: px(-0.735);
     width: px(40);
     height: px(36.75);
+  }
+}
+.c-casino-shortcut--mtt .c-shortcut-icon {
+  width: px(28.368);
+  height: px(28.368);
+
+  img {
+    top: px(2);
+    left: px(0.125);
+    width: px(37.25);
+    height: px(41.375);
   }
 }
 </style>

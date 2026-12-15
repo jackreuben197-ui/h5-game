@@ -192,6 +192,8 @@ export function toServerLangId(locale: LocaleCode = currentLocale.value): number
 // Fallback entries for keys added in upstream dev_refactor_1208 that are not yet
 // published in the pinned @silenthill/h5-cc-i18n package. Package values win when present.
 const UPSTREAM_I18N_FALLBACK: Record<string, { cn: string; zh: string; en: string; pt: string }> = {
+  UIMineFeedback_AttachLogs: { cn: '附上诊断日志', zh: '附上診斷日誌', en: 'Attach diagnostic logs', pt: 'Anexar registros de diagnóstico' },
+  UIMineFeedback_LogDetails: { cn: '包含近 48 小时的设备环境、牌局阶段、网络状态和错误记录，用于排查白屏等问题。', zh: '包含近 48 小時的裝置環境、牌局階段、網路狀態及錯誤記錄，用於排查白屏等問題。', en: 'Includes device details, hand stages, network status and errors from the last 48 hours to investigate issues such as blank screens.', pt: 'Inclui dados do dispositivo, fases do jogo, estado da rede e erros das últimas 48 horas para investigar problemas como a tela em branco.' },
   UIPlayerInfo_TotalDuration: { cn: '总时长', zh: '總時長', en: 'Total duration', pt: 'Duração total' },
   UIPlayerInfo_LongVpipRate: { cn: '长牌入池率', zh: '長牌入池率', en: 'Full-deck VPIP', pt: 'VPIP do baralho completo' },
   UIPlayerInfo_ShortVpipRate: { cn: '短牌入池率', zh: '短牌入池率', en: 'Short-deck VPIP', pt: 'VPIP de baralho curto' },

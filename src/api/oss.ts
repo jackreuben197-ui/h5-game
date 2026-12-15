@@ -57,7 +57,7 @@ export async function postOssUploadImageApi(
 
 // 对齐 cocos WebOssUploadLog.API
 export async function postOssUploadLogApi(
-  payload: OssUploadLogRequest = {} as OssUploadLogRequest
+  payload: OssUploadLogRequest | FormData
 ): Promise<ApiResponse<OssUploadLogResponseData>> {
   const endpoint = '/oss/upload/log'
   const response = await http.post<ApiResponse<OssUploadLogResponseData>>(endpoint, payload)

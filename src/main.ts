@@ -29,6 +29,8 @@ import './styles/main.scss'
 import { setupRem } from './utils/rem'
 import { initTheme } from './utils/theme'
 import { recordDebugEvent } from './utils/debugCapture'
+import { setupTableDiagnostics } from './utils/setupTableDiagnostics'
+import { logTableEvent } from './utils/tableDiagnostics'
 import { createLogger } from './utils/logger'
 import { clearMainLayout } from './utils/mainLayout'
 import { useGameStore } from './stores/game'
@@ -65,6 +67,7 @@ let stopViewportZoomGuard: (() => void) | null = null
 let stopDailyH5DisplayPanel: (() => void) | null = null
 let stopExperienceSessionLifecycle: (() => void) | null = null
 let stopStartupScreen: (() => void) | null = null
+let stopDiagnostics: (() => void) | null = null
 // 启动即接管主题：恢复持久化模式 + 监听系统明暗变化（首帧由 index.html 内联脚本防闪烁）。
 initTheme()
 // 启动时缓存 URL 中的代理邀请码，防止跨页面丢失
@@ -145,6 +148,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     app.use(fitTextPlugin)
     app.use(router)
     const gameStore = useGameStore(pinia)
+    stopDiagnostics = setupTableDiagnostics()
     // 真实 token 先做本地过期检查；体验 token 由 user/info + 90010 流程校验，避免误弹登录。
     if (gameStore.isRealUser) {
       // 本地 token 已过期：先清登录并弹登录窗，避免 wsConnect 用旧 token。
@@ -199,6 +203,9 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
   } catch (error) {
     stopStartupScreen?.()
     stopStartupScreen = null
+    logTableEvent('mount.failed')
+    stopDiagnostics?.()
+    stopDiagnostics = null
     recordDebugEvent('[h5]', 'mount failed', error)
     throw error
   }
@@ -209,6 +216,8 @@ export function unmountH5App(): void {
     return
   }
   recordDebugEvent('[h5]', 'unmount start')
+  stopDiagnostics?.()
+  stopDiagnostics = null
   stopStartupScreen?.()
   stopStartupScreen = null
   releaseExperienceSessionOnPageExit()

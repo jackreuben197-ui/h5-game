@@ -4,6 +4,29 @@
 
 ## 1. 日志系统
 
+### 玩家提交的牌桌诊断日志
+
+真实账号在「我的 → 留言板」勾选「附上诊断日志」后点击提交。可以只发日志，也可以填写白屏发生的当地时间、是否在桌面图标中运行等线索。不勾选时沿用普通留言流程。请从发生问题的同一设备、同一站点、同一入口和同一账号提交。
+
+独立 H5 通过现有牌桌可见状态和 WS 代理记录事件，无需在 DX 中再建一份日志。只记录预定义事件和数字，禁止将普通控制台日志、异常原文、请求地址、令牌、协议内容或玩家输入传入诊断模块。记录在 IndexedDB 的 `h5-table-diagnostics` 库中，按账号过滤。每次写入清理超过 48 小时的数据，同一站点所有账号合计最多 1,200 条。未提交的写入遇到强制终止可能丢失，浏览器清理数据后也无法恢复。
+
+提交时将当前账号最近 48 小时内的记录作为 `file` 发往 `/api/oss/upload/log`，再将返回地址作为 `log_url` 随 `/api/misc/report/feedback_question` 发送。上传失败不会悄悄改发普通留言。文件名为 `h5-dx-v1-<时间戳>.gz`，不支持压缩流时为 `.txt`。解压后每行一个 JSON 对象。按 `session` 区分会话，按 `seq` 查看先后顺序，`time` 是 Unix 毫秒时间戳。
+
+| event | values 的顺序或事件含义 |
+| --- | --- |
+| boot | 独立运行、导航为 reload、屏幕宽和高、系统（1 iOS、2 Android、0 其他）、系统主次版本、getTimezoneOffset 分钟值、H5 构建时间戳 |
+| table.enter / table.exit | H5 观察到的牌桌激活和退出 |
+| winner / clear / deal | WS 代理收到结算、清桌、开始发牌消息，不能证明动画已完成 |
+| sample | 前台牌桌每分钟记录 canvas 数量、总像素、video、audio 和 img 元素数量，不能换算成进程内存 |
+| ws.close / ws.retry | 关闭代码或重连次数。ws.open、ws.error、ws.restored、ws.failed 记录连接阶段 |
+| error / rejection | 错误类型编号（0 Error、1 TypeError、2 RangeError、3 ReferenceError、4 SyntaxError、5 DOMException、-1 未知），error 另有行列号 |
+| resource | 资源元素编号（0 IMG、1 SCRIPT、2 LINK、3 AUDIO、4 VIDEO、-1 其他） |
+| pagehide / pageshow | 事件的 persisted 标记。hidden、visible、offline、online、contextlost、contextrestored 和 mount.failed 记录环境变化 |
+
+对照玩家反馈的时间查看上一会话末尾和下一次 boot。缺少 pagehide 只能作为非正常中断的线索，确认 iOS 内存终止仍需同一时段的系统记录。用 `H5_AUDIT_BASE` 指向本机生产预览后运行 `node tests/fixtures/verify-table-diagnostics.mjs`，接口及牌桌消息均使用模拟数据。
+
+### 开发控制台
+
 位置：`src/utils/logger.ts`
 
 统一封装 `console.log/info/warn/error`，支持全局 level 控制和单 logger 独立开关。

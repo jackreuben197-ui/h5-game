@@ -21,6 +21,7 @@ import { pinia } from '@/stores/pinia'
 import { localStore } from '@/utils/localStore'
 import { appConfig } from '@/utils/appConfig'
 import { createLogger } from '@/utils/logger'
+import { logTableEvent } from '@/utils/tableDiagnostics'
 import { isH5OnlyDevMode, resolveWsProxyUrl } from '@/utils/h5OnlyDev'
 import {
   decodeHoldemCode,
@@ -175,6 +176,7 @@ function resolveWsUrl(payload: WsConnectPayload): string {
 }
 
 function emitWsOpen(url: string): void {
+  logTableEvent('ws.open')
   const payload: WsOpenPayload = { url }
   sendBridgeMessage(BRIDGE_ACTION.WS_OPEN, payload, {
     msgtype: BRIDGE_MSG_TYPE.FORWARD,
@@ -188,6 +190,7 @@ function emitWsMessage(payload: WsMessagePayload): void {
 }
 
 function emitWsError(message: string): void {
+  logTableEvent('ws.error')
   const payload: WsErrorPayload = { message }
   sendBridgeMessage(BRIDGE_ACTION.WS_ERROR, payload, {
     msgtype: BRIDGE_MSG_TYPE.FORWARD,
@@ -195,24 +198,28 @@ function emitWsError(message: string): void {
 }
 
 function emitWsClosed(payload: WsClosedPayload): void {
+  logTableEvent('ws.close', payload.code ?? 0)
   sendBridgeMessage(BRIDGE_ACTION.WS_CLOSED, payload, {
     msgtype: BRIDGE_MSG_TYPE.FORWARD,
   })
 }
 
 function emitWsReconnecting(payload: WsReconnectingPayload): void {
+  logTableEvent('ws.retry', payload.attempt)
   sendBridgeMessage(BRIDGE_ACTION.WS_RECONNECTING, payload, {
     msgtype: BRIDGE_MSG_TYPE.H5,
   })
 }
 
 function emitWsReconnected(payload: WsReconnectedPayload): void {
+  logTableEvent('ws.restored')
   sendBridgeMessage(BRIDGE_ACTION.WS_RECONNECTED, payload, {
     msgtype: BRIDGE_MSG_TYPE.H5,
   })
 }
 
 function emitWsReconnectFailed(payload: WsReconnectFailedPayload): void {
+  logTableEvent('ws.failed')
   sendBridgeMessage(BRIDGE_ACTION.WS_RECONNECT_FAILED, payload, {
     msgtype: BRIDGE_MSG_TYPE.H5,
   })
@@ -721,6 +728,10 @@ function logHoldemPacket(
 function handleBinaryIncoming(buffer: ArrayBufferLike): void {
   const packet = decodeHoldemPacket(buffer)
   const code = logHoldemPacket(buffer, packet)
+  // Record receipt before handing the packet to DX. Never keep the packet or body.
+  if (code === Code.MSG_S_START_INFO) logTableEvent('deal')
+  if (code === Code.MSG_S_WINNER) logTableEvent('winner')
+  if (code === Code.MSG_S_HAND_CLEAR) logTableEvent('clear')
   const passthroughBuffer = new Uint8Array(buffer).slice().buffer
 
   // 收到心跳响应即认为链路活着，复位无响应计数（对齐 Unity 的 _sendCount = 0）。

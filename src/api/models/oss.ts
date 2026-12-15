@@ -42,6 +42,5 @@ export interface OssUploadLogRequest {
   [key: string]: unknown
 }
 
-export interface OssUploadLogResponseData {
-  [key: string]: unknown
-}
+// Unity HttpUploadLogProtocol 返回日志文件地址。
+export type OssUploadLogResponseData = string

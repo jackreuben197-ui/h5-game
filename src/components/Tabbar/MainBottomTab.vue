@@ -43,13 +43,19 @@ const { isOfficialVersionB } = useOfficialWebsite()
 // 版本 A：首页、充值、消息、我的。
 // 版本 B：比赛、牌桌按可见数据动态展示；两者都没有时保留比赛作为默认入口。
 const candidateTabs = computed<TabItem[]>(() => {
+  if (gameStore.isPartnerTableOnlyMode) {
+    return []
+  }
+  const filterPartnerTabs = (tabs: TabItem[]): TabItem[] =>
+    gameStore.shouldHideRecharge ? tabs.filter((item) => item.key !== 'wallet') : tabs
+
   if (isOfficialVersionB.value) {
-    return [
+    return filterPartnerTabs([
       { key: 'home', label: t('UILobby_Menu_menu_btn_lobby'), path: '/home', icon: 'home' },
       { key: 'friendsTable', label: t('UILanding_Table2'), path: '/official/friends', icon: 'friendsTable' },
       { key: 'message', label: t('UIMine_MsgSystemContent'), path: '/message', icon: 'message' },
       { key: 'mine', label: t('UIMine_title'), path: '/mine', icon: 'mine' },
-    ]
+    ])
   }
   const middleTab: TabItem = isChannelPackage.value
     ? {
@@ -79,7 +85,7 @@ const candidateTabs = computed<TabItem[]>(() => {
   }
 
   if (isVersionC.value) {
-    return [
+    return filterPartnerTabs([
       { ...homeTab, label: t('UIChannelC_Home') },
       {
         key: 'poker',
@@ -105,10 +111,10 @@ const candidateTabs = computed<TabItem[]>(() => {
         path: '/mine',
         icon: 'mine',
       },
-    ]
+    ])
   }
   if (isChannelPackage.value && isVersionB.value) {
-    return [
+    return filterPartnerTabs([
       ...(hasMtt.value || !hasPoker.value
         ? [
             {
@@ -136,10 +142,10 @@ const candidateTabs = computed<TabItem[]>(() => {
         path: '/mine',
         icon: 'mine',
       },
-    ]
+    ])
   }
 
-  return [
+  return filterPartnerTabs([
     homeTab,
     ...(!isChannelPackage.value ? [clubTab] : []),
     middleTab,
@@ -155,7 +161,7 @@ const candidateTabs = computed<TabItem[]>(() => {
       path: '/mine',
       icon: 'mine',
     },
-  ]
+  ])
 })
 
 const router = useRouter()

@@ -1,6 +1,7 @@
 import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
 import type { EnterTablePayload } from '@bridge-protocol'
+import type { PartnerUiFlags } from '@/api/user'
 import StorageKey from '@/constants/storageKey'
 import { pushTokenClearToCocos, pushTokenToCocos } from '@/bridge/sync/tokenSync'
 import { useRoomListStore } from '@/stores/roomList'
@@ -21,6 +22,14 @@ interface GameState {
   lastEnterAt: number
   lastBridgeAck: string
   lastBridgeAckAt: number
+  partnerId: number
+  partnerUserId: string
+  partnerClubId: number
+  partnerEntryMode: number
+  partnerRoomId: number
+  partnerMatchId: number
+  partnerReturnUrl: string
+  partnerUiFlags: PartnerUiFlags
 }
 
 export const useGameStore = defineStore(
@@ -41,10 +50,29 @@ export const useGameStore = defineStore(
       lastEnterAt: 0,
       lastBridgeAck: '',
       lastBridgeAckAt: 0,
+      partnerId: 0,
+      partnerUserId: '',
+      partnerClubId: 0,
+      partnerEntryMode: 0,
+      partnerRoomId: 0,
+      partnerMatchId: 0,
+      partnerReturnUrl: '',
+      partnerUiFlags: {
+        hide_recharge: false,
+        hide_withdraw: false,
+        hide_account_modify: false,
+        hide_club_switch: false,
+        hide_lobby: false,
+      },
     }),
     getters: {
       isRealUser: (state): boolean =>
         Boolean(state.sessionToken.trim()) && !state.isGuestAccount,
+      isPartnerUser: (state): boolean => state.partnerId > 0,
+      shouldHideRecharge: (state): boolean =>
+        state.partnerId > 0 && Boolean(state.partnerUiFlags?.hide_recharge),
+      isPartnerTableOnlyMode: (state): boolean =>
+        state.partnerId > 0 && state.partnerEntryMode === 2,
     },
     actions: {
       setGuestAccount(isGuest: boolean): void {
@@ -138,6 +166,41 @@ export const useGameStore = defineStore(
         this.lastBridgeAck = message
         this.lastBridgeAckAt = dayjs().valueOf()
       },
+      setPartnerSession(payload: {
+        partnerId: number
+        partnerUserId: string
+        clubId: number
+        entryMode: number
+        roomId: number
+        matchId: number
+        returnUrl: string
+        uiFlags: PartnerUiFlags
+      }): void {
+        this.partnerId = payload.partnerId
+        this.partnerUserId = payload.partnerUserId
+        this.partnerClubId = payload.clubId
+        this.partnerEntryMode = payload.entryMode
+        this.partnerRoomId = payload.roomId
+        this.partnerMatchId = payload.matchId
+        this.partnerReturnUrl = payload.returnUrl
+        this.partnerUiFlags = { ...payload.uiFlags }
+      },
+      clearPartnerSession(): void {
+        this.partnerId = 0
+        this.partnerUserId = ''
+        this.partnerClubId = 0
+        this.partnerEntryMode = 0
+        this.partnerRoomId = 0
+        this.partnerMatchId = 0
+        this.partnerReturnUrl = ''
+        this.partnerUiFlags = {
+          hide_recharge: false,
+          hide_withdraw: false,
+          hide_account_modify: false,
+          hide_club_switch: false,
+          hide_lobby: false,
+        }
+      },
     },
     persist: {
       // 与 Cocos StorageKey.LOGIN_DATA 对齐，最终落地为 dzpk_LOGIN_DATA。
@@ -152,6 +215,14 @@ export const useGameStore = defineStore(
         'loginUserId',
         'lastEnterTable',
         'lastEnterAt',
+        'partnerId',
+        'partnerUserId',
+        'partnerClubId',
+        'partnerEntryMode',
+        'partnerRoomId',
+        'partnerMatchId',
+        'partnerReturnUrl',
+        'partnerUiFlags',
       ],
     },
   },

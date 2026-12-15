@@ -225,6 +225,19 @@ router.beforeEach(async (to, from) => {
     return { name: 'mine' }
   }
 
+  // 第三方平台用户：按后端下发的 ui_flags 隐藏充值/提现/商城入口
+  if (gameStore.shouldHideRecharge) {
+    const routeName = String(to.name || '')
+    const routePath = String(to.path || '')
+    if (
+      routePath.startsWith('/wallet') ||
+      routeName === 'wallet' ||
+      routeName === 'mine-shop'
+    ) {
+      return { name: 'lobby' }
+    }
+  }
+
   if (to.meta.requiresAuth && !isRealUser && !to.meta.guestPreview) {
     if (isChannelPackage && to.name === 'club-index') {
       return true

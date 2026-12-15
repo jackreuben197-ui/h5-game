@@ -1,0 +1,174 @@
+import {
+  postPartnerSyncOutApi,
+  postPartnerTicketLoginApi,
+  type PartnerTicketLoginResponse,
+} from '@/api/user'
+import { enterMtt, enterTable } from '@/bridge/core/cocosBridgeChannel'
+import { setLocale } from '@/i18n'
+import { pinia } from '@/stores/pinia'
+import { useGameStore } from '@/stores/game'
+import { useUserInfoStore } from '@/stores/userInfo'
+import { createLogger } from '@/utils/logger'
+import {
+  extractPartnerLaunchParams,
+  normalizePartnerLocale,
+  type PartnerLaunchParams,
+} from './partnerParams'
+
+export { extractPartnerLaunchParams, normalizePartnerLocale, type PartnerLaunchParams }
+
+const log = createLogger('[partner-session]')
+
+let tableEnteredInPartnerMode = false
+let syncOutInFlight = false
+
+/** 启动第三方免密会话：消费 ticket -> 同步余额 -> 写入登录态 -> 自动切换语言 -> 模式二直入牌桌 */
+export async function bootstrapPartnerSession(): Promise<PartnerTicketLoginResponse | null> {
+  const params = extractPartnerLaunchParams()
+  if (!params) return null
+
+  // 优先按 URL 传入语言强制初始化，无需用户手动切换
+  const urlLocale = normalizePartnerLocale(params.lang)
+  if (urlLocale) {
+    setLocale(urlLocale)
+  }
+
+  try {
+    const resp = await postPartnerTicketLoginApi(params.ticket)
+    if (!resp || resp.code !== 0 || !resp.data?.token) {
+      log.warn('partner ticket_login failed:', resp)
+      return null
+    }
+    const data = resp.data
+
+    const serverLocale = normalizePartnerLocale(data.lang || params.lang)
+    if (serverLocale) {
+      setLocale(serverLocale)
+    }
+
+    const gameStore = useGameStore(pinia)
+    gameStore.setGuestAccount(false)
+    gameStore.setSessionToken(data.token)
+    gameStore.setLoginUser({
+      account: data.partner_user_id,
+      nickname: data.partner_user_id,
+      userId: String(data.user_id),
+    })
+    gameStore.setPartnerSession({
+      partnerId: data.partner_id,
+      partnerUserId: data.partner_user_id,
+      clubId: data.club_id,
+      entryMode: data.entry_mode,
+      roomId: data.room_id || params.roomId,
+      matchId: data.match_id || params.matchId,
+      returnUrl: data.return_url || params.returnUrl,
+      uiFlags: data.ui_flags ?? {
+        hide_recharge: true,
+        hide_withdraw: true,
+        hide_account_modify: true,
+        hide_club_switch: true,
+        hide_lobby: data.entry_mode === 2,
+      },
+    })
+
+    if (data.club_id > 0) {
+      const userInfoStore = useUserInfoStore(pinia)
+      userInfoStore.setCurrentClubById(String(data.club_id))
+    }
+
+    // 同步第三方会话标记给牌桌内核（h5-mx-game）
+    try {
+      window.postMessage(
+        {
+          type: 'H5_TO_COCOS',
+          action: 'syncPartnerMode',
+          payload: {
+            partnerId: data.partner_id,
+            entryMode: data.entry_mode,
+            hideRecharge: true,
+          },
+        },
+        '*',
+      )
+    } catch {
+      // 忽略独立 H5 未挂载牌桌时的消息异常
+    }
+
+    // 模式二（仅牌桌接入）：直接通过 Bridge 拉起目标牌桌或 MTT 比赛
+    if (data.entry_mode === 2) {
+      const targetRoomId = data.room_id || params.roomId
+      const targetMatchId = data.match_id || params.matchId
+      if (targetMatchId > 0) {
+        tableEnteredInPartnerMode = true
+        enterMtt({
+          token: data.token,
+          matchId: targetMatchId,
+          roomId: targetRoomId || 0,
+        } as unknown as Parameters<typeof enterMtt>[0])
+      } else if (targetRoomId > 0) {
+        tableEnteredInPartnerMode = true
+        enterTable({
+          token: data.token,
+          roomId: targetRoomId,
+          clubId: data.club_id,
+        } as unknown as Parameters<typeof enterTable>[0])
+      }
+    }
+
+    return data
+  } catch (error) {
+    log.warn('bootstrapPartnerSession error:', error)
+    return null
+  }
+}
+
+/** 离桌或退出时将平台钱包可用余额同步回第三方平台，模式二完成后跳转 returnUrl */
+export async function syncPartnerWalletOutOnExit(bizType = 'LEAVE_ROOM_SYNC'): Promise<void> {
+  if (syncOutInFlight) return
+  const gameStore = useGameStore(pinia)
+  if (!gameStore.isPartnerUser || gameStore.partnerClubId <= 0) return
+
+  syncOutInFlight = true
+  try {
+    await postPartnerSyncOutApi(
+      {
+        club_id: gameStore.partnerClubId,
+        room_id: gameStore.partnerRoomId || undefined,
+        biz_type: bizType,
+      },
+      { suppressBusinessToast: true, suppressErrorToast: true },
+    )
+  } catch (error) {
+    log.warn('syncPartnerWalletOutOnExit failed:', error)
+  } finally {
+    syncOutInFlight = false
+  }
+
+  if (gameStore.isPartnerTableOnlyMode && gameStore.partnerReturnUrl) {
+    window.location.replace(gameStore.partnerReturnUrl)
+  }
+}
+
+/** 监听牌桌退出（h5:visibility-change 恢复可见），在模式二下自动触发余额同步回三方 */
+export function setupPartnerExitLifecycle(): () => void {
+  if (typeof window === 'undefined') return () => {}
+
+  const onVisibilityChange = (event: Event): void => {
+    const custom = event as CustomEvent<{ visible?: boolean }>
+    const visible = Boolean(custom?.detail?.visible)
+    if (!visible) {
+      tableEnteredInPartnerMode = true
+      return
+    }
+    const gameStore = useGameStore(pinia)
+    if (gameStore.isPartnerTableOnlyMode && tableEnteredInPartnerMode) {
+      tableEnteredInPartnerMode = false
+      void syncPartnerWalletOutOnExit('LEAVE_ROOM_SYNC')
+    }
+  }
+
+  window.addEventListener('h5:visibility-change', onVisibilityChange)
+  return () => {
+    window.removeEventListener('h5:visibility-change', onVisibilityChange)
+  }
+}

@@ -25,6 +25,10 @@ import {
   releaseExperienceSessionOnPageExit,
   setupExperienceSessionLifecycle,
 } from './session/experienceSession'
+import {
+  bootstrapPartnerSession,
+  setupPartnerExitLifecycle,
+} from './session/partnerSession'
 import './styles/main.scss'
 import { setupRem } from './utils/rem'
 import { initTheme } from './utils/theme'
@@ -61,6 +65,7 @@ let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
 let stopDailyH5DisplayPanel: (() => void) | null = null
 let stopExperienceSessionLifecycle: (() => void) | null = null
+let stopPartnerExitLifecycle: (() => void) | null = null
 // 启动即接管主题：恢复持久化模式 + 监听系统明暗变化（首帧由 index.html 内联脚本防闪烁）。
 initTheme()
 // 启动时从 URL 恢复可能的存储数据，子域名跳转主域名时使用。
@@ -220,6 +225,8 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     // pagehide 时体验账号必须调用服务端登出，真实账号保持正常持久登录。
     // 首次游客登录由首页在首帧后启动，不能与 Vue 壳争抢首次渲染。
     stopExperienceSessionLifecycle = setupExperienceSessionLifecycle()
+    stopPartnerExitLifecycle = setupPartnerExitLifecycle()
+    void bootstrapPartnerSession()
     recordDebugEvent('[h5]', 'mount success', {
       route: window.location.hash || window.location.pathname,
       visible: window.__H5_VISIBLE__ !== false,
@@ -239,6 +246,8 @@ export function unmountH5App(): void {
   releaseExperienceSessionOnPageExit()
   stopExperienceSessionLifecycle?.()
   stopExperienceSessionLifecycle = null
+  stopPartnerExitLifecycle?.()
+  stopPartnerExitLifecycle = null
   // 卸载时释放桥接订阅，避免重复监听。
   stopBridgeDialogChannel?.()
   stopBridgeDialogChannel = null

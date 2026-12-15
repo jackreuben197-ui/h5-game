@@ -734,3 +734,63 @@ export async function postUserThirdPartyApi(
   )
   return response.data
 }
+
+export interface PartnerUiFlags {
+  hide_recharge: boolean
+  hide_withdraw: boolean
+  hide_account_modify: boolean
+  hide_club_switch: boolean
+  hide_lobby: boolean
+}
+
+export interface PartnerTicketLoginResponse {
+  token: string
+  user_id: number
+  partner_id: number
+  partner_user_id: string
+  club_id: number
+  entry_mode: number // 1 全页面接入, 2 仅牌桌接入
+  room_id: number
+  match_id: number
+  lang: string
+  return_url: string
+  wallet_gold: number
+  synced_amount: number
+  sync_tx_id: string
+  ui_flags: PartnerUiFlags
+}
+
+export interface PartnerSyncOutResponse {
+  synced_out_amount: number
+  tx_id: string
+}
+
+// 第三方平台一次性 ticket 免密登录（登录时同步三方余额至平台钱包）
+export async function postPartnerTicketLoginApi(
+  ticket: string,
+  options: ApiRequestExtOptions = {},
+): Promise<ApiResponse<PartnerTicketLoginResponse>> {
+  const response = await http.post<ApiResponse<PartnerTicketLoginResponse>>(
+    '/user/partner/ticket_login',
+    { ticket },
+    {
+      ...options,
+      authToken: false,
+      suppressAuthRedirect: true,
+    },
+  )
+  return response.data
+}
+
+// 第三方玩家离开房间/退出时将平台钱包可用余额同步回第三方平台
+export async function postPartnerSyncOutApi(
+  payload: { club_id: number; room_id?: number; biz_type?: string },
+  options: ApiRequestExtOptions = {},
+): Promise<ApiResponse<PartnerSyncOutResponse>> {
+  const response = await http.post<ApiResponse<PartnerSyncOutResponse>>(
+    '/user/partner/sync_out',
+    payload,
+    options,
+  )
+  return response.data
+}

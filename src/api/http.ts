@@ -48,6 +48,7 @@ const PRE_LOGIN_PATHS = [
   '/user/login',
   '/user/login2',
   '/user/experience/login',
+  '/user/partner/ticket_login',
   '/user/login_third_party',
   '/user/register',
   '/user/sendcode',

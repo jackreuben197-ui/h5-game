@@ -1,4 +1,4 @@
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   OrgClubUploadIconRequest,
@@ -60,6 +60,11 @@ export async function postOssUploadLogApi(
   payload: OssUploadLogRequest | FormData
 ): Promise<ApiResponse<OssUploadLogResponseData>> {
   const endpoint = '/oss/upload/log'
-  const response = await http.post<ApiResponse<OssUploadLogResponseData>>(endpoint, payload)
+  const options: HttpRequestOptionsExt = {
+    timeout: 8000,
+    suppressBusinessToast: true,
+    suppressErrorToast: true,
+  }
+  const response = await http.post<ApiResponse<OssUploadLogResponseData>>(endpoint, payload, options)
   return response.data
 }

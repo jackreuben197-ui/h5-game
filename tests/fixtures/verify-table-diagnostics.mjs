@@ -19,6 +19,7 @@ try {
   const reports = []
   const logUrl = 'https://example.invalid/report.gz'
   let rejectUpload = false
+  let rejectFeedback = false
   await context.route('**/*', route => {
     const req = route.request()
     const url = new URL(req.url())
@@ -28,7 +29,7 @@ try {
     }
     if (url.pathname.endsWith('/misc/report/feedback_question')) {
       reports.push(req.postDataJSON())
-      return route.fulfill({ json: { code: 0, data: {} } })
+      return route.fulfill({ json: { code: rejectFeedback ? 1 : 0, data: {} } })
     }
     if (url.origin !== base.origin || url.pathname.startsWith('/api/')) return route.abort()
     if (['/src/settings.js', '/main.js', '/cocos2d-js-min.js'].includes(url.pathname)) {
@@ -45,21 +46,29 @@ try {
   })
   const page = await context.newPage()
   page.setDefaultTimeout(9000)
-  const box = page.locator('.attach-logs input')
   const send = (action, payload = {}, type = 1) => page.evaluate(([name, data, msgtype]) => {
     window.H5Bridge.onMessageRecv(name, data, msgtype, undefined, Date.now(), 'cc')
   }, [action, payload, type])
   await page.goto(new URL('/?theme=dark#/mine/message-board', base).href, { waitUntil: 'domcontentloaded' })
-  await box.waitFor()
-  assert.equal(await box.isChecked(), false)
   const input = page.locator('.board-input')
   const submit = page.locator('.board-page .submit-btn')
-  await input.fill('normal feedback')
+  const sendFeedback = async text => {
+    await input.fill(text)
+    await submit.click()
+    await page.waitForFunction(() => !document.querySelector('.board-input').value)
+    assert.equal(reports.at(-1).description, text)
+  }
+  await input.waitFor()
+  assert.equal(await page.locator('.board-page input[type=checkbox], .attach-logs').count(), 0)
+  await input.fill('   ')
   await submit.click()
-  await page.waitForFunction(() => !document.querySelector('.board-input').value)
+  await page.waitForTimeout(250)
   assert.equal(uploads.length, 0)
-  assert.equal(reports[0].log_url, undefined)
-  console.log('OK feedback without attachment')
+  assert.equal(reports.length, 0)
+  await sendFeedback('normal feedback')
+  assert.equal(uploads.length, 1)
+  assert.equal(reports[0].log_url, logUrl)
+  console.log('OK no checkbox, no empty submission, automatic attachment')
   await send('h5Hide')
   await send('setHeartbeatMode', { mode: 'in-gameplay' })
   await send('wsConnect', { url: 'ws://127.0.0.1/mock-room', force: true }, 0)
@@ -81,21 +90,14 @@ try {
   })
   await page.waitForTimeout(350)
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await box.check()
   rejectUpload = true
-  await input.fill('keep on failure')
-  await submit.click()
-  await page.waitForFunction(() => !document.querySelector('.board-page .submit-btn').disabled)
-  assert.equal(uploads.length, 1)
-  assert.equal(reports.length, 1)
-  assert.equal(await input.inputValue(), 'keep on failure')
-  assert.ok(await box.isChecked())
-  console.log('OK failed upload preserves draft')
+  await sendFeedback('text only on upload failure')
+  assert.equal(uploads.length, 2)
+  assert.equal(reports[1].log_url, undefined)
+  console.log('OK text still delivered after upload failure')
   rejectUpload = false
-  await input.fill('')
-  await submit.click()
-  await page.waitForFunction(() => !document.querySelector('.attach-logs input').checked)
-  assert.equal(reports[1].log_url, logUrl)
+  await sendFeedback('automatic attachment after reload')
+  assert.equal(reports[2].log_url, logUrl)
   function readLog(form) {
     assert.ok(form.includes('name="file"'))
     assert.ok(form.includes('application/gzip'))
@@ -106,7 +108,7 @@ try {
     console.log('rows, raw bytes, gzip bytes', rows.length, raw.length, gz.length)
     return rows
   }
-  const log = readLog(uploads[1])
+  const log = readLog(uploads[2])
   assert.ok(new Set(log.map(row => row.session)).size >= 2)
   const events = log.map(row => row.event)
   console.log(events.join(' '))
@@ -115,10 +117,8 @@ try {
   }
   await page.evaluate(() => localStorage.setItem('test_user', 'fixtureB'))
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await box.check()
-  await submit.click()
-  await page.waitForFunction(() => !document.querySelector('.attach-logs input').checked)
-  assert.ok(!readLog(uploads[2]).some(row => row.event === 'winner'))
+  await sendFeedback('second account')
+  assert.ok(!readLog(uploads[3]).some(row => row.event === 'winner'))
   console.log('OK persisted across reload, gzip, privacy and account separation')
 
   // Seed only this throwaway browser context, then exercise pruning through the real writer.
@@ -142,10 +142,8 @@ try {
     db.close()
     document.dispatchEvent(new Event('webglcontextlost'))
   })
-  await box.check()
-  await submit.click()
-  await page.waitForFunction(() => !document.querySelector('.attach-logs input').checked)
-  const full = readLog(uploads[3])
+  await sendFeedback('full log')
+  const full = readLog(uploads[4])
   // The cap applies to all accounts at the origin. The exported set belongs to B only.
   const stored = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -172,18 +170,17 @@ try {
     Object.defineProperty(window, 'indexedDB', { get() { throw new Error('No storage') } })
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await box.check()
-  await input.fill('storage unavailable')
+  rejectFeedback = true
+  await input.fill('keep on failure')
   await submit.click()
   await page.waitForFunction(() => !document.querySelector('.board-page .submit-btn').disabled)
-  assert.equal(uploads.length, 4)
-  assert.equal(await input.inputValue(), 'storage unavailable')
-  await box.uncheck()
-  await submit.click()
-  await page.waitForFunction(() => !document.querySelector('.board-input').value)
-  assert.equal(reports.at(-1).description, 'storage unavailable')
+  assert.equal(await input.inputValue(), 'keep on failure')
+  assert.equal(reports.at(-1).description, 'keep on failure')
+  rejectFeedback = false
+  await sendFeedback('storage unavailable')
+  assert.equal(uploads.length, 5)
   assert.equal(reports.at(-1).log_url, undefined)
-  console.log('OK storage unavailable, normal feedback works')
+  console.log('OK failed feedback preserves draft, storage unavailable still allows feedback')
 } finally {
   await browser.close()
 }

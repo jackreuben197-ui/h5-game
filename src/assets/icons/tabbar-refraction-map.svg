@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="329" height="63" viewBox="0 0 329 63" preserveAspectRatio="none">
+  <defs>
+    <!-- R controls horizontal displacement at the ends. G controls vertical displacement at the rim. -->
+    <linearGradient id="horizontal" x2="100%" y2="0%">
+      <stop offset="0" stop-color="#d80000"/>
+      <stop offset=".04" stop-color="#a00000"/>
+      <stop offset=".10" stop-color="#800000"/>
+      <stop offset=".90" stop-color="#800000"/>
+      <stop offset=".96" stop-color="#600000"/>
+      <stop offset="1" stop-color="#280000"/>
+    </linearGradient>
+    <linearGradient id="vertical" x2="0%" y2="100%">
+      <stop offset="0" stop-color="#00ee00"/>
+      <stop offset=".12" stop-color="#00ca00"/>
+      <stop offset=".24" stop-color="#008500"/>
+      <stop offset=".33" stop-color="#008000"/>
+      <stop offset=".71" stop-color="#008000"/>
+      <stop offset=".84" stop-color="#007200"/>
+      <stop offset=".92" stop-color="#004d00"/>
+      <stop offset="1" stop-color="#000e00"/>
+    </linearGradient>
+  </defs>
+  <rect width="329" height="63" fill="url(#horizontal)"/>
+  <rect width="329" height="63" fill="url(#vertical)" style="mix-blend-mode:screen"/>
+</svg>

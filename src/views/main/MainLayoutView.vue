@@ -34,6 +34,7 @@ const isChannelCPage = computed(
 )
 const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
 const isGuestPreview = computed(() => !gameStore.isRealUser)
+const mainContent = ref<HTMLElement | null>(null)
 
 const isBottomTabCompact = ref(false)
 const SCROLL_COLLAPSE_DISTANCE = 24
@@ -123,7 +124,7 @@ watch(
     }"
     :style="backgroundStyle"
   >
-    <div class="main-layout-content" @scroll.capture.passive="handleContentScroll">
+    <div ref="mainContent" class="main-layout-content" @scroll.capture.passive="handleContentScroll">
       <!-- 首页首次完成服务端初始化后保活，底部导航返回时直接恢复最终布局，不再出现空白帧。 -->
       <section class="module-slot">
         <RouterView v-slot="{ Component }">
@@ -138,6 +139,7 @@ watch(
     <MainBottomTab
       v-if="!hideBottomMenu"
       :compact="isBottomTabCompact"
+      :refraction-source="mainContent"
       @expand="expandBottomTab"
     />
   </div>

@@ -124,6 +124,7 @@ const isFromMttRegistration = computed(() => {
 })
 
 const activeTab = ref(0)
+const walletPage = ref<HTMLElement | null>(null)
 const activePreset = ref(0)
 const activeMethod = ref(0)
 const keypadOpen = ref(false)
@@ -942,6 +943,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
 <template>
   <div
     v-if="isFixedDeposit"
+    ref="walletPage"
     class="wallet-fixed-deposit-shell"
     :class="{ 'wallet-fixed-deposit-shell--channel': isChannelPackage }"
   >
@@ -952,7 +954,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     />
   </div>
 
-  <div v-else class="wallet-screen" :class="{ 'wallet-screen--channel': isChannelPackage }">
+  <div v-else ref="walletPage" class="wallet-screen" :class="{ 'wallet-screen--channel': isChannelPackage }">
     <HeaderBack
       :title="t('Wallet_Title')"
       :show-back="!isChannelMenuVersionB"
@@ -1127,7 +1129,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     />
   </div>
 
-  <MainBottomTab v-if="isChannelPackage" />
+  <MainBottomTab v-if="isChannelPackage" :refraction-source="walletPage" />
 </template>
 
 <style scoped lang="scss">

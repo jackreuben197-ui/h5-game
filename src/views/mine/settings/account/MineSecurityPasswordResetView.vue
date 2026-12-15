@@ -122,7 +122,7 @@ function closeOverlay(): void {
       <p>{{ t('UIClub_Code') }},{{ t('UIClub_Text65') }}</p>
       <div class="dot-row">
         <span v-for="idx in 6" :key="idx" class="dot-cell">
-          <span v-if="idx <= digits.length" class="digit">6</span>
+          <span v-if="idx <= digits.length" class="digit">{{ digits[idx - 1] }}</span>
         </span>
       </div>
       <button
@@ -166,7 +166,7 @@ function closeOverlay(): void {
 </template>
 
 <style scoped lang="scss">
-#app > .security-password-page {
+#app .security-password-page {
   height: 100dvh;
   padding-top: calc(var(--app-viewport-safe-area-top, env(safe-area-inset-top)) + 0.42rem);
   html[data-channel-package='1'] & {
@@ -180,7 +180,7 @@ function closeOverlay(): void {
 }
 
 html:not([data-main-layout='content']) {
-  #app > .security-password-page {
+  #app .security-password-page {
     display: flex;
     flex-direction: column;
   }

@@ -88,7 +88,7 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
 }
 
 // One timer only while a confirmed real account is in a visible, online lobby.
-export function setupDiagnosticDelivery(): () => void {
+export function setupDiagnosticDelivery(recovering: () => boolean = () => false): () => void {
   const game = useGameStore(pinia)
   const listeners = new AbortController()
   const options = { signal: listeners.signal }
@@ -96,7 +96,7 @@ export function setupDiagnosticDelivery(): () => void {
   const online = ref(navigator.onLine !== false)
   const eligible = computed(() => game.isRealUser && !!game.loginUserId &&
     !game.shouldSyncIdentity(game.sessionToken) && foreground.value && online.value &&
-    !isTableActive.value && !isTableRequested.value)
+    !isTableActive.value && !isTableRequested.value && !recovering())
   window.addEventListener('online', () => { online.value = true }, options)
   window.addEventListener('offline', () => { online.value = false }, options)
   window.addEventListener('pagehide', () => { foreground.value = false }, options)

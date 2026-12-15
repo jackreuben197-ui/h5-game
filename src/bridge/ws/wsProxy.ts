@@ -22,6 +22,7 @@ import { localStore } from '@/utils/localStore'
 import { appConfig } from '@/utils/appConfig'
 import { createLogger } from '@/utils/logger'
 import { logTableEvent } from '@/utils/tableDiagnostics'
+import { traffic } from '@/utils/tableHealth'
 import { isH5OnlyDevMode, resolveWsProxyUrl } from '@/utils/h5OnlyDev'
 import {
   decodeHoldemCode,
@@ -726,9 +727,16 @@ function logHoldemPacket(
 
 // 二进制入站统一处理：解析日志 + 同步给 Cocos + 分发给 H5 业务层。
 function handleBinaryIncoming(buffer: ArrayBufferLike): void {
+  const started = performance.now()
+  try { dispatchBinaryIncoming(buffer) } finally { traffic.dispatch(started) }
+}
+
+function dispatchBinaryIncoming(buffer: ArrayBufferLike): void {
   const packet = decodeHoldemPacket(buffer)
   const code = logHoldemPacket(buffer, packet)
   // Record receipt before handing the packet to DX. Never keep the packet or body.
+  if (code === Code.MSG_S_START_INFO || code === Code.MSG_S_WINNER || code === Code.MSG_S_HAND_CLEAR || code === Code.MSG_S_ACTION_ALL)
+    traffic.waiting ||= performance.now()
   if (code === Code.MSG_S_START_INFO) logTableEvent('deal')
   if (code === Code.MSG_S_WINNER) logTableEvent('winner')
   if (code === Code.MSG_S_HAND_CLEAR) logTableEvent('clear')
@@ -914,6 +922,7 @@ function connectWs(payload: WsConnectPayload): void {
   }
 
   ws.onmessage = (event: MessageEvent) => {
+    traffic.arrive(event.timeStamp)
     const data = event.data
     if (typeof data === 'string') {
       emitWsMessage({
@@ -940,6 +949,7 @@ function connectWs(payload: WsConnectPayload): void {
     }
 
     if (data instanceof Blob) {
+      traffic.peak = Math.max(traffic.peak, ++traffic.pending)
       void data
         .arrayBuffer()
         .then((buffer) => {
@@ -948,6 +958,7 @@ function connectWs(payload: WsConnectPayload): void {
         .catch(() => {
           emitWsError('websocket message blob parse failed')
         })
+        .finally(() => { traffic.pending-- })
     }
   }
 }

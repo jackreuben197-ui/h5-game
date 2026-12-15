@@ -23,7 +23,11 @@ let session = ''
 let sequence = 0
 
 export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.payout' | 'dx.sample' | 'dx.release'
+  | 'dx.resources' | 'dx.scene' | 'dx.board' | 'dx.bet' | 'dx.fold' | 'dx.collect'
+  | 'dx.cancel' | 'dx.asset' | 'dx.load' | 'dx.sound' | 'dx.build'
 type EventName = DxEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
+  | 'screen.fault' | 'screen.recovered' | 'screen.sample' | 'table.orphan' | 'table.last' | 'restart'
+  | 'ws.sample' | 'ws.slow' | 'log.health' | 'dom.sample' | 'stack' | 'table.request'
   | 'ws.open' | 'ws.close' | 'ws.error' | 'ws.retry' | 'ws.restored' | 'ws.failed'
   | 'visible' | 'hidden' | 'pagehide' | 'pageshow' | 'offline' | 'online' | 'sample'
   | 'error' | 'rejection' | 'resource' | 'contextlost' | 'contextrestored' | 'mount.failed'
@@ -137,7 +141,7 @@ async function append(rows: Row[]): Promise<void> {
     store.delete(IDBKeyRange.upperBound([Date.now() - MAX_AGE]))
     for (const row of rows) {
       store.put(row)
-      if (row.event !== 'table.interrupted' && row.event !== 'boot') continue
+      if (!['table.interrupted', 'table.orphan', 'screen.fault', 'boot'].includes(row.event)) continue
       const states = tx.objectStore(DELIVERY)
       const request = states.get(row.owner)
       request.onsuccess = () => {
@@ -153,7 +157,7 @@ async function append(rows: Row[]): Promise<void> {
           return
         }
         const state: Delivery = request.result ?? { dailyAt: row.time + DAY }
-        const lastCheckpoint = row.time - row.values[0]
+        const lastCheckpoint = row.event === 'screen.fault' ? row.time : row.time - row.values[0]
         state.incident = { time: row.time, from: lastCheckpoint - 15 * 60000 }
         states.put(state, row.owner)
       }
@@ -171,6 +175,12 @@ let writing: Promise<void> | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
 let immediate = false
 const lastFault = new Map<EventName, number>()
+let failedRows = 0, droppedRows = 0, slowestWrite = 0, peakQueue = 0
+
+export function logHealth(sampleMs: number, checkpointMs: number) {
+  logTableEvent('log.health', failedRows, droppedRows, slowestWrite, peakQueue, sampleMs, checkpointMs)
+  slowestWrite = peakQueue = 0
+}
 
 function flush(): void {
   if (writing || !pending.length) return
@@ -179,10 +189,14 @@ function flush(): void {
   immediate = false
   const batch = pending
   pending = []
+  const start = performance.now()
+  const account = owner
   writing = append(batch).catch(() => {
+    if (account === owner) failedRows += batch.filter(row => row.owner === account).length
     // Unavailable storage or quota failure must never block gameplay.
     connection = undefined
   }).finally(() => {
+    if (account === owner) slowestWrite = Math.max(slowestWrite, Math.round(performance.now() - start))
     writing = undefined
     if (immediate) flush()
   })
@@ -191,11 +205,12 @@ function flush(): void {
 export function logTableEvent(event: EventName, ...values: number[]): void {
   if (!owner) return
   const time = Date.now()
-  if (event === 'error' || event === 'rejection' || event === 'resource' || event === 'ws.error') {
+  if (['error', 'rejection', 'resource', 'ws.error', 'stack', 'dx.asset', 'ws.slow'].includes(event)) {
     if (time - (lastFault.get(event) ?? 0) < 2000) return
     lastFault.set(event, time)
   }
-  if (pending.length >= MAX_PENDING) pending.shift()
+  if (pending.length >= MAX_PENDING && pending.shift()?.owner === owner) droppedRows++
+  peakQueue = Math.max(peakQueue, pending.length + 1)
   pending.push({
     owner, time, session, seq: ++sequence, event,
     values: values.slice(0, 10).map(n => Number.isSafeInteger(n) ? n : 0),
@@ -204,7 +219,9 @@ export function logTableEvent(event: EventName, ...values: number[]): void {
     || event === 'hidden' || event === 'boot' || event === 'error' || event === 'rejection'
     || event === 'mount.failed' || event === 'ws.close' || event === 'sample'
     || event === 'table.enter' || event === 'table.exit' || event === 'contextlost'
-    || event.startsWith('dx.') || event === 'stall' || event === 'table.interrupted'
+    || (event.startsWith('dx.') && !['dx.bet', 'dx.fold', 'dx.sound'].includes(event))
+    || event === 'stall' || event === 'table.interrupted'
+    || event === 'screen.fault' || event === 'table.orphan' || event === 'table.last'
     || pending.length >= MAX_PENDING) {
     immediate = true
     flush()
@@ -217,6 +234,7 @@ export function setDiagnosticAccount(userId: string): void {
   if (owner === userId) return
   owner = userId
   lastFault.clear()
+  failedRows = droppedRows = slowestWrite = peakQueue = 0
   if (!owner) return
   session = Math.random().toString(36).slice(2, 12)
   sequence = 0

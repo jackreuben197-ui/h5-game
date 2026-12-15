@@ -1,15 +1,22 @@
-import { watch } from 'vue'
-import { isTableActive } from '@/bridge/channels/uiChannel'
+import { ref, watch } from 'vue'
+import { isTableActive, isTableRequested } from '@/bridge/channels/uiChannel'
 import { useGameStore } from '@/stores/game'
 import { pinia } from '@/stores/pinia'
 import { setupDiagnosticDelivery } from './diagnosticDelivery'
-import { logTableEvent, setDiagnosticAccount, type DxEvent } from './tableDiagnostics'
+import { recoverTable, saveCheckpoint } from './tableCheckpoint'
+import { TableHealth, traffic, faultFrames } from './tableHealth'
+import { logHealth, logTableEvent, setDiagnosticAccount, type DxEvent } from './tableDiagnostics'
 
 const errors = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'DOMException']
 
 // Same-document DX contract. Only allow bounded integer fields for known events.
 const limits: Record<DxEvent, number[]> = {
   'dx.deal': [3], 'dx.winner': [3], 'dx.clear': [3], 'dx.release': [1],
+  'dx.resources': [4, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000],
+  'dx.scene': [4, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535],
+  'dx.board': [4, 3600000], 'dx.bet': [4, 3600000], 'dx.fold': [4, 3600000], 'dx.collect': [4, 3600000],
+  'dx.cancel': [6, 10], 'dx.asset': [8, 8], 'dx.load': [3, 3600000], 'dx.sound': [8, 65535],
+  'dx.build': [Number.MAX_SAFE_INTEGER],
   'dx.cards': [4, 3600000], 'dx.payout': [4, 3600000],
   'dx.sample': [4, 65535, 1, 1, 1, 1, 65535, 65535, 65535, 65535],
 }
@@ -36,45 +43,49 @@ export function setupTableDiagnostics(): () => void {
   let pageSuspended = false
   const elapsed = () => Math.floor((performance.now() - started) / 1000)
 
-  // Per tab and account. A missing pagehide is evidence of an unclosed session, not proof of OOM.
+  let health = new TableHealth()
+  const recovering = ref(false)
+  let heartbeat: ReturnType<typeof setInterval> | undefined
+  let stopRecovery: (() => void) | undefined
+  let checkpointMs = 0
   function checkpoint(clear = false) {
     if (!marker || (pageSuspended && !clear)) return
-    try {
-      if (clear) sessionStorage.removeItem(marker)
-      else sessionStorage.setItem(marker, JSON.stringify([Date.now(), elapsed(), hands, Number(document.hidden)]))
-    } catch { /* Private mode or storage unavailable. */ }
-  }
-
-  function consumeMarker(key: string) {
-    try {
-      const raw = sessionStorage.getItem(key)
-      if (!raw) return
-      sessionStorage.removeItem(key)
-      const previous: unknown = JSON.parse(raw)
-      if (!Array.isArray(previous) || previous.length !== 4 ||
-        !previous.every(n => Number.isSafeInteger(n) && n >= 0)) return
-      const gap = Date.now() - previous[0]
-      if (gap >= 0 && gap < 48 * 3600000 && previous[1] <= 604800 && previous[2] <= 100000 && previous[3] <= 1) {
-        logTableEvent('table.interrupted', gap, previous[1], previous[2], previous[3])
-      }
-    } catch { /* Corrupt or unavailable session storage. */ }
+    const at = performance.now()
+    saveCheckpoint(marker, clear ? undefined : health.counters(elapsed(), hands))
+    checkpointMs = Math.max(checkpointMs, Math.round(performance.now() - at))
   }
 
   function sample(reason: number) {
     if (!marker || pageSuspended || document.hidden) return
+    const at = performance.now()
     const canvases = document.getElementsByTagName('canvas')
     let pixels = 0
     for (const canvas of canvases) pixels += canvas.width * canvas.height
     logTableEvent('sample', canvases.length, pixels, document.getElementsByTagName('video').length,
       document.getElementsByTagName('audio').length, document.getElementsByTagName('img').length,
       elapsed(), hands, reason)
-    window.dispatchEvent(new Event('h5:table-sample'))
-    checkpoint()
+    const full = reason !== 4 && (reason !== 2 || hands === 10 || hands === 50 || (hands > 0 && hands % 100 === 0))
+    window.dispatchEvent(new CustomEvent('h5:table-sample', { detail: { reason, full } }))
+    if (reason !== 4) checkpoint()
+    if (full) {
+      health.sample()
+      logHealth(Math.round(performance.now() - at), checkpointMs)
+      checkpointMs = 0
+    }
   }
 
   function monitor() {
     clearInterval(interval)
+    clearInterval(heartbeat)
+    health.pause()
     if (!marker || pageSuspended || document.hidden) return
+    const tick = () => {
+      if (!marker || document.hidden || pageSuspended) return
+      health.probe()
+      checkpoint()
+    }
+    tick()
+    heartbeat = setInterval(tick, 5000)
     expected = performance.now() + 2000
     nextSample = performance.now() + 30000
     interval = setInterval(() => {
@@ -90,30 +101,52 @@ export function setupTableDiagnostics(): () => void {
     }, 2000)
   }
 
+  window.addEventListener('dx:table-render', () => {
+    if (marker && !pageSuspended && !document.hidden) health.rendered()
+  }, options)
+  const phases = ['dx.load', 'dx.deal', 'dx.winner', 'dx.clear', 'dx.release']
+  const motions = ['dx.cards', 'dx.board', 'dx.bet', 'dx.fold', 'dx.collect', 'dx.payout']
   window.addEventListener('dx:table-diagnostic', e => {
     const data: unknown = (e as CustomEvent).detail
-    if (!isDiagnostic(data) || (!marker && data.event !== 'dx.release')) return
+    if (!isDiagnostic(data)) return
+    if (!marker && data.event !== 'dx.release' && data.event !== 'dx.load' && data.event !== 'dx.asset'
+      && data.event !== 'dx.build' && !(['dx.scene', 'dx.resources'].includes(data.event) && data.values[0] >= 3)) return
     logTableEvent(data.event, ...data.values)
-    if (data.event === 'dx.deal' && data.values[0] === 1) {
-      hands++
-      checkpoint()
+    const phase = phases.indexOf(data.event)
+    const motion = motions.indexOf(data.event)
+    if (motion >= 0) {
+      health.motion = motion + 1
+      health.status = data.values[0]
     }
+    if (phase >= 0) {
+      health.phase = (phase + 1) * 10 + data.values[0]
+      if (data.values[0] === 2 && ['dx.deal', 'dx.winner', 'dx.clear'].includes(data.event)) traffic.waiting = 0
+      if (data.event === 'dx.deal' && data.values[0] === 1) hands++
+      if (data.event === 'dx.deal' || data.event === 'dx.winner') checkpoint()
+    }
+    if (data.event === 'dx.clear' && data.values[0] === 0) sample(4)
     if (data.event === 'dx.clear' && data.values[0] === 1) sample(2)
   }, options)
 
   const stopTable = watch([() => game.isRealUser ? game.loginUserId : '', isTableActive], ([id, active], old) => {
     if (marker) {
+      sample(3)
       logTableEvent('table.exit', elapsed(), hands)
       checkpoint(true)
       marker = ''
-      clearInterval(interval)
+      monitor()
     }
     setDiagnosticAccount(id)
+    if (old?.[0] !== id) {
+      stopRecovery?.()
+      stopRecovery = id ? recoverTable(id, value => { recovering.value = value }) : undefined
+    }
     if (!id) return
-    const key = 'h5-table-active:' + id
-    if (old?.[0] !== id) consumeMarker(key)
     if (!active) return
-    marker = key
+    marker = id
+    health = new TableHealth()
+    traffic.reset()
+    checkpointMs = 0
     hands = 0
     started = performance.now()
     logTableEvent('table.enter')
@@ -121,9 +154,30 @@ export function setupTableDiagnostics(): () => void {
     sample(0)
     monitor()
   }, { immediate: true, flush: 'sync' })
-  const stopDelivery = setupDiagnosticDelivery()
+  const stopRequest = watch([isTableRequested, isTableActive, () => game.loginUserId], ([wanted, active, id], _, cleanup) => {
+    if (!wanted || active || !id) return
+    const since = performance.now()
+    logTableEvent('table.request', 0, 0)
+    let visibleSince = document.hidden ? 0 : since
+    let timedOut = false
+    const visibility = () => { visibleSince = document.hidden ? 0 : performance.now() }
+    document.addEventListener('visibilitychange', visibility)
+    const timer = setInterval(() => {
+      if (!timedOut && visibleSince && !document.hidden && performance.now() - visibleSince >= 30000) {
+        timedOut = true
+        logTableEvent('screen.fault', 8, 10, 0, 0, 0, 0)
+      }
+    }, 5000)
+    cleanup(() => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', visibility)
+      if (id === game.loginUserId) logTableEvent('table.request', isTableActive.value ? 1 : 2, Math.round(performance.now() - since))
+    })
+  }, { immediate: true, flush: 'sync' })
+  const stopDelivery = setupDiagnosticDelivery(() => recovering.value)
   window.addEventListener('error', (event: Event) => {
     if (event instanceof ErrorEvent) {
+      faultFrames(event.error, 1)
       logTableEvent('error', errors.indexOf(event.error?.name), event.lineno, event.colno)
     } else {
       logTableEvent('resource', ['IMG', 'SCRIPT', 'LINK', 'AUDIO', 'VIDEO'].indexOf(
@@ -131,6 +185,7 @@ export function setupTableDiagnostics(): () => void {
     }
   }, options)
   window.addEventListener('unhandledrejection', e => {
+    faultFrames(e.reason, 2)
     logTableEvent('rejection', errors.indexOf(e.reason?.name))
   }, options)
   window.addEventListener('pagehide', e => {
@@ -138,7 +193,7 @@ export function setupTableDiagnostics(): () => void {
     pageSuspended = true
     logTableEvent('pagehide', Number(e.persisted))
     checkpoint(true)
-    clearInterval(interval)
+    monitor()
   }, options)
   window.addEventListener('pageshow', e => {
     pageSuspended = false
@@ -156,6 +211,10 @@ export function setupTableDiagnostics(): () => void {
   document.addEventListener('webglcontextrestored', () => logTableEvent('contextrestored'), options)
   return () => {
     stopDelivery()
+    stopRecovery?.()
+    stopRequest()
+    clearInterval(heartbeat)
+    health.pause()
     controller.abort()
     checkpoint(true)
     clearInterval(interval)

@@ -30,6 +30,7 @@ import { setupRem } from './utils/rem'
 import { initTheme } from './utils/theme'
 import { recordDebugEvent } from './utils/debugCapture'
 import { setupTableDiagnostics } from './utils/setupTableDiagnostics'
+import { faultFrames } from './utils/tableHealth'
 import { logTableEvent } from './utils/tableDiagnostics'
 import { createLogger } from './utils/logger'
 import { clearMainLayout } from './utils/mainLayout'
@@ -203,6 +204,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
   } catch (error) {
     stopStartupScreen?.()
     stopStartupScreen = null
+    faultFrames(error, 3)
     logTableEvent('mount.failed')
     stopDiagnostics?.()
     stopDiagnostics = null

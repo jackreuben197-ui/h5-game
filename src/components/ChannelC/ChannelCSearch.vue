@@ -27,7 +27,10 @@ const dataReady = useChannelCDataReady()
 const { club, clubId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } =
   useChannelCFeed()
 const ready = computed(() => dataReady.value && !lobbyMatchesLoading.value)
-const { games, loading: loadingGames } = useCasinoCatalog(clubId)
+const gamesClubId = computed(() =>
+  lobbyWallet.value ? Number(lobbyWallet.value.lobby_wallet_club_id) || 0 : clubId.value,
+)
+const { games, loading: loadingGames } = useCasinoCatalog(gamesClubId)
 const { play } = useCasinoGameLaunch()
 const { joiningId, joinRoom, openMatch } = useChannelCNavigation(finishEditing)
 const now = ref(Date.now())
@@ -56,7 +59,7 @@ function finishEditing() {
 }
 function playGame(game: ExtendGameRecord) {
   finishEditing()
-  play(game, clubId.value || undefined)
+  play(game, gamesClubId.value || undefined)
 }
 function back() {
   finishEditing()

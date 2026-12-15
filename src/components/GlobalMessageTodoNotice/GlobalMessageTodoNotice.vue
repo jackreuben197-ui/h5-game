@@ -388,7 +388,7 @@ onBeforeUnmount(() => {
 
               <div class="card-footer">
                 <img :src="iconPeople" alt="uc" />
-                <p>{{ t('UIPlatformrecharge') }}：{{ formatUcAmount(item.amount) }}</p>
+                <p>{{ t('UIPlatformrecharge') }}：{{ formatUcAmount(item.gold_num ?? item.amount) }}</p>
               </div>
             </article>
           </section>

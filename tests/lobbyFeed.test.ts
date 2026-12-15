@@ -18,11 +18,12 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const useAppConfigStore = () => state.app;
   export const useRoomListStore = () => state.rooms;
   export const useMttListStore = () => state.mtts;
+  export const useOfficialLobbyMttStore = () => ({ scopeKey: String, refresh() {} });
   export const useUserInfoStore = () => state.user;
   export const useCasinoStore = () => state.casino;
   export const isChannelPackageHost = () => state.channel;
   export const usePlatformDiamondVisibility = () => computed(() => state.diamond);
-  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB) });
+  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB), lobbyWallet: computed(() => null) });
 `)}`
 const aliases = new Map([
   ['@/utils/roomVisibility', new URL('../src/utils/roomVisibility.ts', import.meta.url).href],

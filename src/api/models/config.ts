@@ -206,6 +206,11 @@ export interface OfficialLinkConfig {
   desktop_icon: string
   lobby_icon: string
   tribe_id: number
+  club_id: number
+  lobby_wallet_tribe_id: number
+  lobby_wallet_club_id: number
+  lobby_wallet_club_random_id: number
+  lobby_wallet_club_name: string
   activity_title: string
   activity_content: string
   activity_links: string[]

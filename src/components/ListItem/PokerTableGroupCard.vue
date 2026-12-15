@@ -58,7 +58,7 @@ function handleTableClick(room: RoomRecord): void {
   <section class="group-item" :class="{ 'group-item--force-light': props.forceLight }">
     <div class="group-summary" @click="toggleGroup">
       <div class="summary-left">
-        <div class="game-icon-wrap">
+        <div class="game-icon-wrap" data-tabbar-refraction-live>
           <img class="game-icon-img" :src="group.iconImage" alt="game-type" />
           <span class="icon-tag">{{ group.gameName }}</span>
         </div>

@@ -5,7 +5,6 @@ import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
 import { formatTxtMessage, type FormatArg, type FormatArgs } from './parser'
 import { createLogger } from '@/utils/logger'
-import { isChannelPackageHost } from '@/utils/channelPackage'
 import { formatClubCoinText } from './clubCoinText'
 
 const log = createLogger('[i18n]')
@@ -244,7 +243,7 @@ export function t(key: string, ...args: FormatArg[] | [FormatArgs]): string {
   let message =
     (raw && raw !== key ? raw : fallback?.[locale as 'cn' | 'zh' | 'en' | 'pt'] ?? fallback?.en) ||
     key
-  if (message !== key && isChannelPackageHost()) {
+  if (message !== key) {
     message = formatClubCoinText(message, i18n.get('UICommon_Coin', 'UICommon_Coin'))
   }
   return formatTxtMessage(message, args)
@@ -274,11 +273,7 @@ export function tColon(label: string): string {
 }
 
 export function ucLabel(): string {
-  if (isChannelPackageHost()) return t('UICommon_Coin')
-  const locale = currentLocale.value
-  if (locale === 'cn') return '联盟币'
-  if (locale === 'zh') return '聯盟幣'
-  return 'UC'
+  return t('UICommon_Coin')
 }
 
 export const SUPPORTED_LOCALES_OPTIONS: { label: string; value: LocaleCode }[] = [

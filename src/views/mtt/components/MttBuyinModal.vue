@@ -30,6 +30,7 @@ const props = defineProps<{
   show: boolean
   mtt?: RoomcenterMttDetails
   mttId?: number
+  lobbyWalletClubId?: number
   joinMode?: MttJoinMode
   title?: string
   /** 重购倒计时用，来自服务端 rebuyData */
@@ -47,7 +48,7 @@ const emit = defineEmits<{
 }>()
 
 /* ===== 工具 ===== */
-const isDiamond = computed(() => (props.mtt?.gold_type ?? 1) === 4)
+const isDiamond = computed(() => !props.lobbyWalletClubId && (props.mtt?.gold_type ?? 1) === 4)
 const hideDiamondCharge = computed(() => isChannelDiamondFreeMode() && isDiamond.value)
 const isPrivateUcPackage = isChannelPackageHost()
 const recordFeeIcon = isPrivateUcPackage ? iconChips : iconDiamond
@@ -74,6 +75,7 @@ const userInfoStore = useUserInfoStore()
 const wallets = ref<MttWallet[]>([])
 const freeLimit = ref<MttWalletFreeLimit | null>(null)
 const loading = ref(false)
+let walletRequest = 0
 const currentClubId = computed(() =>
   Number(userInfoStore.currentClub?.club_id ?? userInfoStore.channelDefaultClub?.club_id ?? 0),
 )
@@ -87,6 +89,8 @@ const recordFeeConfig = computed(() =>
 
 async function fetchWalletAndConfig() {
   if (!props.mttId) return
+  const request = ++walletRequest
+  const lobbyWalletClubId = props.lobbyWalletClubId
   loading.value = true
   try {
     // 如果 Pinia 缓存为空（如直接刷新详情页），同步拉取全局配置。
@@ -106,6 +110,7 @@ async function fetchWalletAndConfig() {
         return
       }
       const [diamondRes] = await Promise.all([postUserDiamondsWalletApi(), extra])
+      if (request !== walletRequest) return
       if (diamondRes.code === 0 && diamondRes.data) {
         diamondBalance.value = diamondRes.data.diamonds_wallet?.diamonds ?? 0
         if (feeBreakdown.value.total > diamondBalance.value) {
@@ -115,13 +120,14 @@ async function fetchWalletAndConfig() {
       return
     }
 
-    const [walletRes] = await Promise.all([getMttUserWalletApi(props.mttId), extra])
+    const [walletRes] = await Promise.all([getMttUserWalletApi(props.mttId, lobbyWalletClubId), extra])
+    if (request !== walletRequest) return
 
     if (walletRes.code === 0 && walletRes.data) {
       wallets.value = filterWalletsForCurrentClub(
         walletRes.data.wallet ?? [],
-        isPrivateUcPackage,
-        currentClubId.value,
+        isPrivateUcPackage || Boolean(lobbyWalletClubId),
+        lobbyWalletClubId ?? currentClubId.value,
       )
       freeLimit.value = walletRes.data.free ?? null
 
@@ -137,16 +143,18 @@ async function fetchWalletAndConfig() {
       showToast(t('ServerErrorCode_20009'))
     }
   } finally {
-    loading.value = false
+    if (request === walletRequest) loading.value = false
   }
 }
 
-watch(() => props.show, (val) => {
+watch([() => props.show, () => props.mttId, () => props.lobbyWalletClubId], ([val]) => {
+  walletRequest += 1
   if (val) {
     selectedWallet.value = null
     ratio.value = 1
     wallets.value = []
-    fetchWalletAndConfig()
+    freeLimit.value = null
+    void fetchWalletAndConfig().catch(() => {})
   }
 })
 
@@ -304,6 +312,7 @@ const recordFee = computed<RecordFeeResult>(() => {
 
 /* ===== 确认按钮可用性 ===== */
 const canConfirm = computed(() => {
+  if (props.lobbyWalletClubId) return !loading.value && Number(selectedWallet.value?.club_id) === props.lobbyWalletClubId
   const goldType = props.mtt?.gold_type ?? 1
   if (goldType === 3) return true // 记分牌：始终可点
   if (goldType === 1) return true // UC：允许超额（走充值流程）
@@ -314,8 +323,8 @@ const canConfirm = computed(() => {
 
 const showInsufficientBalanceDialog = ref(false)
 const isSelectedClubBalanceInsufficient = computed(() => {
-  if (props.joinMode !== 'apply' || buyinType.value !== 'chips') return false
-  if ((props.mtt?.gold_type ?? 1) !== 1 || !selectedWallet.value) return false
+  if (buyinType.value !== 'chips' || !selectedWallet.value) return false
+  if (!props.lobbyWalletClubId && (props.joinMode !== 'apply' || (props.mtt?.gold_type ?? 1) !== 1)) return false
   return feeBreakdown.value.total > selectedWallet.value.gold
 })
 
@@ -363,6 +372,7 @@ onUnmounted(() => stopRebuyCountdown())
 
 /* ===== 提交 ===== */
 function handleConfirm() {
+  if (props.lobbyWalletClubId && !canConfirm.value) return
   // 门票模式且数量不足当前倍率时阻止提交（ratio > amount 同时覆盖 amount===0 的情况）。
   if (buyinType.value === 'ticket' && currentBuyPropId.value > 0 && ratio.value > ticketAmount.value) {
     showToast(t('UIMTTApplyNoTicketTips'))
@@ -405,7 +415,7 @@ function handleRecharge() {
     :show="show"
     :title="props.title ?? t('UIMTTSignDialogBuyTitle')"
     :confirm-button-text="t('UICowboy_JoinGame')"
-    :confirm-button-disabled="!canConfirm && (mtt?.gold_type ?? 1) !== 1"
+    :confirm-button-disabled="!canConfirm && (!!lobbyWalletClubId || (mtt?.gold_type ?? 1) !== 1)"
     :close-on-click-overlay="true"
     dark-backdrop
     @confirm="handleConfirm"
@@ -489,7 +499,7 @@ function handleRecharge() {
       </div>
       <!-- 钱包选择（默认展开，超出 5rem 滚动） -->
       <div v-else-if="wallets.length > 0" class="wallet-section">
-        <div class="wallet-title">{{ t('UIMatchSelectClubBuyin') }}</div>
+        <div v-if="!lobbyWalletClubId" class="wallet-title">{{ t('UIMatchSelectClubBuyin') }}</div>
         <div class="wallet-list">
           <div
             v-for="w in wallets"

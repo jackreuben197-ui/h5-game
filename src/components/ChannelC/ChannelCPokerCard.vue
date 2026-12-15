@@ -103,17 +103,21 @@ function fallbackDesktopIcon(event: Event) {
         <span v-if="showParticipation" class="c-participated">
           <span>{{ t('UIFriendsTable_Text3') }}</span>
         </span>
-        <img v-if="mediaIcon" class="c-media-icon" :src="mediaIcon" alt="" />
+        <img v-if="mediaIcon" class="c-media-icon" :src="mediaIcon" alt="" data-tabbar-refraction-live />
       </div>
       <div class="c-table-label">
-        <div v-if="specialModes.length" class="c-special-modes">
+        <div v-if="specialModes.length" class="c-special-modes" data-tabbar-refraction-live>
           <span v-for="mode in specialModes" :key="mode.label">
             <span class="c-mode-name" :title="t(mode.label)">{{ t(mode.label) }}</span>
             <img :src="mode.icon" alt="" />
           </span>
         </div>
         <strong v-else :class="`c-table-name--${kind}`">{{ gameName }}</strong>
-        <span class="c-table-time">
+        <span
+          class="c-table-time"
+          data-tabbar-refraction-live
+          :data-tabbar-refraction-clock="official ? '' : undefined"
+        >
           <span>{{ timeText }}</span>
         </span>
       </div>
@@ -124,6 +128,7 @@ function fallbackDesktopIcon(event: Event) {
         :src="seat.user.avatar || defaultAvatar"
         :alt="t('UIChannelC_SeatPlayer', seat.seat, seat.user.name || '')"
         :data-seat="seat.seat"
+        data-tabbar-refraction-live
         :style="{ left: `${seat.x}%`, top: `${seat.y}%` }"
         @error="fallbackAvatar"
       />
@@ -136,6 +141,7 @@ function fallbackDesktopIcon(event: Event) {
     <div class="c-room-details">
       <img
         class="c-club-avatar"
+        data-tabbar-refraction-live
         :src="desktopIcon"
         :alt="t('UIClub_Info')"
         @error="fallbackDesktopIcon"
@@ -311,6 +317,10 @@ function fallbackDesktopIcon(event: Event) {
   line-height: 0.308rem;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.c-table-time[data-tabbar-refraction-clock] {
+  align-self: stretch;
 }
 
 .c-special-modes > span {

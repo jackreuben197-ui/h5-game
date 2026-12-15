@@ -131,7 +131,7 @@ const { isChannelPackage, isVersionB, isVersionC } = useChannelBottomMenu()
 const isOfficialNewHome = computed(
   () => !isChannelPackage.value && appConfigStore.h5HomeVersion === 1,
 )
-const { isOfficialVersionB } = useOfficialWebsite()
+const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
 const noticeItemRef = ref<HTMLElement | null>(null)
@@ -964,6 +964,7 @@ async function bootstrapHomeContent(): Promise<void> {
   // 本地可能保留已被 pagehide/logout 释放的体验 token。牌桌与赛事无论是否已有
   // token，都必须等会话校验完成后再请求，不能让 contrast/rooms 携带旧 token 抢跑。
   const loadHomeLists = async (): Promise<void> => {
+    if (lobbyWallet.value) return
     await Promise.allSettled([
       roomListStore.bootstrapRoomList(),
       mttListStore.bootstrapMttList(),
@@ -2017,7 +2018,7 @@ onBeforeUnmount(() => {
 .floating-action-area {
   position: fixed;
   right: 0.48rem;
-  bottom: calc(2.82rem + env(safe-area-inset-bottom));
+  bottom: calc(2.82rem + var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)));
   z-index: 23;
   display: flex;
   align-items: center;

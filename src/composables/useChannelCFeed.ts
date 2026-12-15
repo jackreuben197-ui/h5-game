@@ -1,7 +1,7 @@
-import { computed } from 'vue'
+import { computed, onActivated, watch } from 'vue'
 import { useRoomListStore } from '@/stores/roomList'
 import { useCasinoStore } from '@/stores/casino'
-import { useMttListStore } from '@/stores/mttList'
+import { useMttListStore, useOfficialLobbyMttStore } from '@/stores/mttList'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
@@ -18,13 +18,22 @@ export function useChannelCFeed() {
   const casino = useCasinoStore()
   const diamond = usePlatformDiamondVisibility()
   const officialFeed = useLobbyFeed()
-  const { isOfficialVersionB } = useOfficialWebsite()
+  const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
+  const lobbyMtts = useOfficialLobbyMttStore()
+  const lobbyScope = computed(() => lobbyMtts.scopeKey(lobbyWallet.value))
+  const scopedMatches = computed(() => lobbyMtts.result?.key === lobbyScope.value ? lobbyMtts.result : undefined)
+  const lobbyMatchesLoading = computed(() => Boolean(lobbyScope.value) &&
+    !scopedMatches.value && lobbyMtts.loadingKey === lobbyScope.value)
+  const refreshLobby = () => { void lobbyMtts.refresh(lobbyWallet.value) }
+  watch(lobbyScope, refreshLobby, { immediate: true })
+  onActivated(refreshLobby)
   const club = computed(() => user.channelDefaultClub)
   const clubId = computed(() => Number(club.value?.club_id) || 0)
   const tribeId = computed(
     () => Number((club.value as Record<string, unknown> | null)?.tribe_id) || 0,
   )
   const visibleRooms = computed(() => {
+    if (lobbyWallet.value) return []
     if (isOfficialVersionB.value) {
       return officialFeed.visibleRooms.value.filter((room) => Number(room.game_type) < 5)
     }
@@ -36,6 +45,7 @@ export function useChannelCFeed() {
     )
   })
   const visibleMatches = computed(() => {
+    if (lobbyWallet.value) return scopedMatches.value?.records ?? []
     if (isOfficialVersionB.value) return officialFeed.visibleMatches.value
     if (!clubId.value) return []
     return filterVisibleMttRecords(
@@ -47,7 +57,7 @@ export function useChannelCFeed() {
       diamond.value,
     )
   })
-  const tournamentSeries = computed(() => mtts.seriesList)
+  const tournamentSeries = computed(() => lobbyWallet.value ? scopedMatches.value?.series ?? [] : mtts.seriesList)
   const popularGames = computed(() =>
     casino.gameRecords
       .filter(
@@ -58,5 +68,14 @@ export function useChannelCFeed() {
       )
       .sort((a, b) => Number(b.order_sort || 0) - Number(a.order_sort || 0)),
   )
-  return { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, popularGames }
+  return {
+    club,
+    clubId,
+    tribeId,
+    visibleRooms,
+    visibleMatches,
+    tournamentSeries,
+    popularGames,
+    lobbyMatchesLoading,
+  }
 }

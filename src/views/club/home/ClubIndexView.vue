@@ -187,6 +187,7 @@ const expandedGroupMap = ref<Record<string, boolean>>(
 )
 const listScrollRef = ref<HTMLElement | null>(null)
 const listScrollRestored = ref(false)
+const clubPage = ref<HTMLElement | null>(null)
 const announceExpanded = ref(false)
 const showSafetyGuardPopup = ref(false)
 const showClubNoticePopup = ref(false)
@@ -393,8 +394,8 @@ onMounted(() => {
     tabsStore.setActiveTab('club')
   }
 
-  if (!isChannelPackage && !userInfoStore.currentClub && userInfoStore.clubList.length) {
-    userInfoStore.setCurrentClub(userInfoStore.clubList[0] || null)
+  if (!isChannelPackage && !userInfoStore.currentClub && userInfoStore.visibleClubList.length) {
+    userInfoStore.setCurrentClub(userInfoStore.visibleClubList[0] || null)
   }
 
   void initializeClubIndex().finally(() => restoreListScrollPosition())
@@ -1186,6 +1187,7 @@ const handleBack = () => {
 
 <template>
   <div
+    ref="clubPage"
     class="page-shell room-list-page club-lobby-page themeType2"
     :class="{ 'room-list-page--channel': showChannelTabbar }"
     :style="[backgroundStyle, pageStyle]"
@@ -1450,7 +1452,7 @@ const handleBack = () => {
 
       <SafetyGuardDialog v-model:show="showSafetyGuardPopup" :tribe-id="selectedTribeId" />
     </div>
-    <MainBottomTab v-if="showChannelTabbar" />
+    <MainBottomTab v-if="showChannelTabbar" :refraction-source="clubPage" />
   </div>
 </template>
 

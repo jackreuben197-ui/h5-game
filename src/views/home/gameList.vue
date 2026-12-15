@@ -480,7 +480,7 @@ function handleOpenCustomerService(): void {
       </section>
     </div>
     <ChannelClubManageFloatingButton v-if="!props.embedded" />
-    <MainBottomTab v-if="isChannelMenuVersionB && !props.embedded" />
+    <MainBottomTab v-if="isChannelMenuVersionB && !props.embedded" :refraction-source="pageRef" />
   </div>
 </template>
 

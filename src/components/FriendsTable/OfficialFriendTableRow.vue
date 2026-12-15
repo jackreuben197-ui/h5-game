@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { formatUC, getRoomPlayerCount, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { getRoomTimeText } from '@/features/channelC/pokerCard'
-import { friendTableCreatorName, friendTableDisplayName, isExternalClubTable } from '@/features/friendsTable/presentation'
+import { friendTableCreatorName, friendTableDisplayName, isExternalTable } from '@/features/friendsTable/presentation'
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { useTheme } from '@/composables/useTheme'
 import { getLocale, t } from '@/i18n'
@@ -21,11 +21,14 @@ const { isLight } = useTheme()
 const blinds = computed(() => `${formatUC(Number(props.room.sb) || 0)}/${formatUC(Number(props.room.bb) || Number(props.room.sb) * 2 || 0)}`)
 const duration = computed(() => getRoomTimeText(props.room, props.now))
 const seats = computed(() => `${getRoomPlayerCount(props.room)}/${Math.max(2, Number(props.room.seat_count) || 9)}`)
-const isClub = computed(() => Number(props.room.origin_type) === ROOM_ORIGIN_TYPE.CLUB)
-const fallbackAvatar = computed(() => isClub.value ? defaultClubLogo : defaultAvatar)
+const isClubOrUnion = computed(() => {
+  const origin = Number(props.room.origin_type)
+  return origin === ROOM_ORIGIN_TYPE.CLUB || origin === ROOM_ORIGIN_TYPE.UNION
+})
+const fallbackAvatar = computed(() => isClubOrUnion.value ? defaultClubLogo : defaultAvatar)
 const ownerName = computed(() => props.scopeName.trim() || friendTableCreatorName(props.room))
 const displayName = computed(() => friendTableDisplayName(props.room, creator => t('UICreaterTableDefaultName', creator)) || t('UIFriendsTable_CurrentTable'))
-const showUnionCoin = computed(() => isExternalClubTable(props.room))
+const showUnionCoin = computed(() => isExternalTable(props.room))
 const participated = computed(() => isRoomParticipated(props.room))
 const participatedLabels: Record<string, string> = { cn: '玩过', zh: '玩過', en: 'Played', pt: 'Jogou' }
 const participatedLabel = computed(() => participatedLabels[getLocale()] || participatedLabels.en)
@@ -42,7 +45,7 @@ function onAvatarError(event: Event): void {
   <button type="button" class="friend-table-row" :class="{ 'friend-table-row--light': isLight, 'friend-table-row--participated': participated }" :disabled="joining" :aria-label="displayName" @click="$emit('join', room)">
     <template v-if="isLight">
       <span class="light-table-header">
-        <img class="light-table-avatar" :class="{ 'light-table-avatar--club': isClub }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
+        <img class="light-table-avatar" :class="{ 'light-table-avatar--club': isClubOrUnion }" :src="scopeAvatar || fallbackAvatar" alt="" @error="onAvatarError" />
         <span class="light-table-scope" :title="ownerName">{{ ownerName }}</span>
         <GameTypeBadge variant="label" :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
       </span>

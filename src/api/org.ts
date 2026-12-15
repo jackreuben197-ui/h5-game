@@ -1,5 +1,5 @@
 import http from '@/api/http'
-import type { HttpRequestConfigExt } from '@/api/http'
+import type { HttpRequestConfigExt, HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   ClubAgentAddRequest,
@@ -240,10 +240,13 @@ void formatPath
 export async function postOrgClubIdApi(
   payload: OrgClubIdRequest = {} as OrgClubIdRequest,
   pathParams: Record<string, string | number> = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OrgClubIdResponseData>> {
   const endpoint = formatPath('/org/club/{id}', pathParams)
   const response = await http.post<ApiResponse<OrgClubIdResponseData>>(endpoint, payload, {
+    ...options,
     headers: {
+      ...options?.headers,
       'X-Club': String(pathParams.id ?? ''),
     },
   })
@@ -453,9 +456,10 @@ export async function postOrgClubCloneApplyApi(
 // 对齐 cocos WebClubUserWallet.API
 export async function postClubUserWalletApi(
   payload: ClubUserWalletRequest = {} as ClubUserWalletRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<ClubUserWalletResponseData>> {
   const endpoint = '/org/club/club_user/wallet'
-  const response = await http.post<ApiResponse<ClubUserWalletResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<ClubUserWalletResponseData>>(endpoint, payload, options)
   return response.data
 }
 
@@ -558,14 +562,10 @@ export async function postClubFundChangeLogApi(
 // 对齐 cocos WebOrgClubSearchById.API
 export async function postOrgClubSearchByIdApi(
   payload: OrgClubSearchByIdRequest = {} as OrgClubSearchByIdRequest,
-  options: Partial<HttpRequestConfigExt> = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OrgClubSearchByIdResponseData>> {
   const endpoint = '/org/club/info'
-  const response = await http.post<ApiResponse<OrgClubSearchByIdResponseData>>(
-    endpoint,
-    payload,
-    options as HttpRequestConfigExt,
-  )
+  const response = await http.post<ApiResponse<OrgClubSearchByIdResponseData>>(endpoint, payload, options)
   return response.data
 }
 

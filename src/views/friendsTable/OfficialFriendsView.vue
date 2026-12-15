@@ -3,16 +3,17 @@ import { useMainTabActive } from '@/composables/useMainTabActive'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { showGameToast } from '@/components/Toast'
-import { getLocale, t } from '@/i18n'
+import { t } from '@/i18n'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { useFriendsTableFeed } from '@/composables/useFriendsTableFeed'
 import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import { useFriendTableEntry } from '@/composables/useFriendTableEntry'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { requireRealUser } from '@/session/realUserGate'
-import { checkIsShowForClub, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
-import { activeFriendsTableRooms, filterFriendsTableRooms, type FriendsTableFilter } from '@/features/friendsTable/feed'
+import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
+import { activeFriendsTableRooms, filterClubFriendsTableRooms } from '@/features/friendsTable/feed'
 import { friendTableScope } from '@/features/friendsTable/presentation'
 import OfficialFriendEntries from '@/components/FriendsTable/OfficialFriendEntries.vue'
 import OfficialFriendTableRow from '@/components/FriendsTable/OfficialFriendTableRow.vue'
@@ -23,24 +24,24 @@ import countRing from '@/assets/officialB/friends/entries/count-ring.svg'
 const router = useRouter()
 const game = useGameStore()
 const user = useUserInfoStore()
-const { visibleRooms, resolveRoomClub, loading } = useFriendsTableFeed()
+const { lobbyWallet } = useOfficialWebsite()
+const { visibleRooms, resolveRoomClub, loading } = useFriendsTableFeed({ includeUnionRooms: true })
 useRoomListPageActive()
 const { enterFriendRoom } = useFriendTableEntry()
 const joiningId = ref<string | null>(null)
-const selectedFilter = ref<FriendsTableFilter>('all')
+const selectedFilter = ref<'all' | number>('all')
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
-const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value))
-const clubs = computed(() => game.isRealUser ? user.clubList.filter(club => Number(club.club_id) > 0) : [])
+const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value, lobbyWallet.value))
+const clubs = computed(() => game.isRealUser ? user.visibleClubList.filter(club => Number(club.club_id) > 0) : [])
 const clubFilters = computed(() => clubs.value.map(club => ({
   club,
   id: Number(club.club_id),
   name: club.club_name || t('UIClub_UnnamedClub'),
-  count: filterFriendsTableRooms(tableRooms.value, Number(club.club_id)).length,
-})).filter(option => option.count > 0))
-const filteredRooms = computed(() => filterFriendsTableRooms(tableRooms.value, selectedFilter.value))
-const privateTablesLabels: Record<string, string> = { cn: '密码局', zh: '密碼局', en: 'Private tables', pt: 'Mesas privadas' }
-const privateTablesLabel = computed(() => privateTablesLabels[getLocale()] || privateTablesLabels.en)
+  rooms: filterClubFriendsTableRooms(tableRooms.value, club),
+})).filter(option => option.rooms.length > 0))
+const selectedClubFilter = computed(() => clubFilters.value.find(option => option.id === selectedFilter.value))
+const filteredRooms = computed(() => selectedFilter.value === 'all' ? tableRooms.value : selectedClubFilter.value?.rooms ?? [])
 const diamonds = computed(() => game.isRealUser ? (user.userInfo?.user.diamonds ?? 0) : 0)
 watch(clubFilters, options => {
   if (typeof selectedFilter.value === 'number' && !options.some(option => option.id === selectedFilter.value)) selectedFilter.value = 'all'
@@ -58,11 +59,10 @@ function scopeAvatar(room: RoomRecord): string {
 }
 async function joinRoom(room: RoomRecord): Promise<void> {
   if (!requireRealUser(() => joinRoom(room)) || joiningId.value) return
-  const selectedClub = clubs.value.find(club => Number(club.club_id) === selectedFilter.value)
-  const club = Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB
-    ? (selectedClub && checkIsShowForClub(room, Number(selectedClub.club_id)) ? selectedClub : resolveRoomClub(room))
-    : null
-  if (Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB && !club) return
+  const origin = Number(room.origin_type)
+  const requiresClub = origin === ROOM_ORIGIN_TYPE.CLUB || origin === ROOM_ORIGIN_TYPE.UNION
+  const club = requiresClub ? (selectedClubFilter.value?.club ?? resolveRoomClub(room)) : null
+  if (requiresClub && !club) return
   if (Number(room.status) === 3 || Number(room.status) === 5) {
     showGameToast(t(Number(room.status) === 3 ? 'UIFriendsTable_TableDone' : 'UIFriendsTable_TableDone2'))
     return
@@ -106,13 +106,12 @@ watch(useMainTabActive(), (active, _, onCleanup) => {
     <section class="friends-tables" :aria-label="t('UIFriendsTable_CurrentTable')">
       <nav class="friends-club-filters" role="tablist" :aria-label="t('UIClub_Info')">
         <button type="button" role="tab" :aria-selected="selectedFilter === 'all'" @click="selectedFilter = 'all'"><span>{{ t('UIMatch_GtO8YEdb') }}</span></button>
-        <button type="button" role="tab" :aria-selected="selectedFilter === 'private'" @click="selectedFilter = 'private'"><span>{{ privateTablesLabel }}</span></button>
         <button v-for="option in clubFilters" :key="option.id" type="button" role="tab" :aria-selected="selectedFilter === option.id" @click="selectedFilter = option.id">
           <span>{{ option.name }}</span>
-          <span v-if="option.count" class="friends-club-count">
-<span>{{ option.count }}</span>
-<img :src="countRing" alt="" />
-</span>
+          <span class="friends-club-count">
+            <span>{{ option.rooms.length }}</span>
+            <img :src="countRing" alt="" />
+          </span>
         </button>
       </nav>
       <div class="friends-table-list" role="tabpanel">

@@ -1,5 +1,6 @@
 import http, { type HttpRequestConfigExt, type HttpRequestOptionsExt } from '@/api/http'
 import type { InternalAxiosRequestConfig } from 'axios'
+import { postOrgClubIdApi, postOrgClubSearchByIdApi } from '@/api/org'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   LoginRequest,
@@ -81,15 +82,23 @@ import type {
 } from '@/api/models/user'
 import { forwardUserClubToCocos, forwardUserInfoToCocos } from '@/bridge/sync'
 import { useGameStore } from '@/stores/game'
+import { useAppConfigStore } from '@/stores/appConfig'
 import { pinia } from '@/stores/pinia'
 import { type ClubInfo, useUserInfoStore } from '@/stores/userInfo'
 import { writeClubListCache } from '@/utils/userClubListCache'
 import { ApiBusinessError } from '@/utils/apiError'
 import { isExperienceUserInfo } from '@/session/experienceIdentity'
+import { isHiddenOfficialLobbyWalletClub, isOfficialLobbyWalletClub, readOfficialChannel } from '@/features/officialLink/config'
+import { getEntryLocation } from '@/utils/entryLocation'
 
 const LOGIN_FAILED_CODE = 20020
 
 type ApiRequestExtOptions = HttpRequestOptionsExt
+
+function withOfficialChannel<T extends object>(payload: T) {
+  const channel = readOfficialChannel(getEntryLocation().href)
+  return channel ? { ...payload, official_channel: channel } : payload
+}
 
 function isClubInfo(raw: unknown): raw is ClubInfo {
   if (!raw || typeof raw !== 'object') {
@@ -209,7 +218,7 @@ export async function postUserLogoutApi(token: string): Promise<ApiResponse<unkn
 export async function loginApi(payload: LoginRequest): Promise<LoginResponse> {
   const res = await http.post<{ code?: number; message?: string; data?: LoginResponse; token?: string }>(
     '/user/login',
-    payload,
+    withOfficialChannel(payload),
     { suppressBusinessToast: true } as Partial<HttpRequestConfigExt>,
   )
   const businessCode = res.data?.code
@@ -231,7 +240,7 @@ export async function loginV2Api(
 ): Promise<LoginResponse> {
   const res = await http.post<{ code?: number; data?: LoginResponse; token?: string; message?: string }>(
     '/user/login2',
-    payload,
+    withOfficialChannel(payload),
     { suppressBusinessToast: true, ...config } as InternalAxiosRequestConfig,
   )
   const businessCode = res.data?.code
@@ -288,13 +297,12 @@ export async function getUserInfoApi(): Promise<UserInfoData> {
 
 // 俱乐部信息：供 H5/CC 对齐用户俱乐部状态。
 export async function getUserClubApi(authToken?: string): Promise<ApiResponse<unknown>> {
-  const requestToken = authToken || useGameStore(pinia).sessionToken.trim()
+  const gameStore = useGameStore(pinia)
+  const requestToken = authToken || gameStore.sessionToken.trim()
   const res = await http.post<ApiResponse<unknown>>(
     '/org/club/user_club',
     {},
-    requestToken
-      ? ({ authToken: requestToken } satisfies HttpRequestOptionsExt)
-      : undefined,
+    { authToken: requestToken || undefined, xClub: false } satisfies HttpRequestOptionsExt,
   )
   const body = res.data
   if (body.code !== 0) {
@@ -302,26 +310,58 @@ export async function getUserClubApi(authToken?: string): Promise<ApiResponse<un
   }
 
   // 换号期间旧账号的俱乐部响应不得覆盖新账号数据。
-  if (requestToken && useGameStore(pinia).sessionToken.trim() !== requestToken) {
+  if (requestToken && gameStore.sessionToken.trim() !== requestToken) {
     return body
   }
 
   // 每次请求都更新 clubList 全局缓存；currentClub 默认取第一条，可手动切换。
   const userInfoStore = useUserInfoStore(pinia)
   const responseH5Menu = extractH5Menu(body.data)
+  const app = useAppConfigStore(pinia)
+  const link = app.officialLink
   const clubList = extractClubList(body.data).map((club) =>
     club.h5_menu === undefined && responseH5Menu !== undefined
       ? { ...club, h5_menu: responseH5Menu }
       : club,
   )
-  userInfoStore.setClubList(clubList)
+  if (gameStore.isRealUser && requestToken && link.lobby_wallet_club_id &&
+    !clubList.some((club) => isOfficialLobbyWalletClub(link, club))) {
+    // 旧版会员列表可能已排除钱包俱乐部，只有详情确认当前用户是创始人才补回。
+    const clubId = link.lobby_wallet_club_id
+    const options: HttpRequestOptionsExt = {
+      authToken: requestToken,
+      suppressBusinessToast: true,
+      suppressErrorToast: true,
+      suppressAuthRedirect: true,
+    }
+    try {
+      let clubRid = link.lobby_wallet_club_random_id
+      if (!clubRid) {
+        const response = await postOrgClubIdApi({}, { id: clubId }, { ...options, xClub: clubId })
+        if (response.code === 0) clubRid = Number(response.data?.random_id) || 0
+      }
+      if (clubRid > 0 && gameStore.sessionToken.trim() === requestToken && app.officialLink === link) {
+        const response = await postOrgClubSearchByIdApi({ club_random_id: clubRid }, { ...options, xClub: false })
+        const club = response.data
+        if (response.code === 0 && club && Number(club.club_id) === clubId && Number(club.user_level) === 1 &&
+          app.officialLink === link) {
+          clubList.push({ ...club, random_id: club.random_id || clubRid })
+        }
+      }
+    } catch {
+      // 钱包俱乐部详情暂时不可用时，仍展示已取得的俱乐部列表。
+    }
+  }
+  if (requestToken && gameStore.sessionToken.trim() !== requestToken) return body
+
+  const visibleClubs = clubList.filter((club) => !isHiddenOfficialLobbyWalletClub(app.officialLink, club))
+  userInfoStore.setClubList(visibleClubs)
   // 落地到当前用户级 IndexedDB（user_cache_${userId}，H5/Cocos 共用），供下次启动秒开。
-  const gameStore = useGameStore(pinia)
   if (gameStore.loginUserId) {
-    void writeClubListCache(gameStore.loginUserId, clubList)
+    void writeClubListCache(gameStore.loginUserId, visibleClubs)
   }
   // 把已标准化的 club 列表转发到 Cocos，避免服务端包装层级差异影响牌桌配置。
-  forwardUserClubToCocos({ ...body, data: clubList })
+  forwardUserClubToCocos({ ...body, data: visibleClubs })
   return body
 }
 
@@ -442,7 +482,7 @@ export async function postUserInviteRegisterApi(
 ): Promise<ApiResponse<UserInviteRegisterData>> {
   const response = await http.post<ApiResponse<UserInviteRegisterData>>(
     '/user/invite_register',
-    payload,
+    withOfficialChannel(payload),
   )
   return response.data
 }
@@ -451,7 +491,7 @@ export async function postUserRegisterApi(
   payload: UserRegisterRequest,
   config?: Partial<HttpRequestConfigExt>,
 ): Promise<ApiResponse<UserRegisterData>> {
-  const response = await http.post<ApiResponse<UserRegisterData>>('/user/register', payload, config)
+  const response = await http.post<ApiResponse<UserRegisterData>>('/user/register', withOfficialChannel(payload), config)
   return response.data
 }
 
@@ -459,7 +499,7 @@ export async function postUserQuickRegisterApi(
   payload: UserRegisterRequest,
   config?: Partial<HttpRequestConfigExt>,
 ): Promise<ApiResponse<UserRegisterData>> {
-  const response = await http.post<ApiResponse<UserRegisterData>>('/user/quick/register', payload, config)
+  const response = await http.post<ApiResponse<UserRegisterData>>('/user/quick/register', withOfficialChannel(payload), config)
   return response.data
 }
 

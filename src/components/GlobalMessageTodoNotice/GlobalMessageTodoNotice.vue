@@ -389,7 +389,7 @@ onBeforeUnmount(() => {
               class="todo-card"
             >
               <div class="card-footer">
-                <p>{{ tColon(t('Page_Todo_RechargeRequest')) }}{{ formatUcAmount(item.gold_num) }}</p>
+                <p>{{ tColon(t('Page_Todo_RechargeRequest')) }}{{ formatUcAmount(item.gold_num ?? item.amount) }}</p>
               </div>
 
               <div class="card-divider"></div>

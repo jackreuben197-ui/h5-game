@@ -16,7 +16,7 @@ export function useChannelCNavigation(beforeNavigate = () => {}) {
   const router = useRouter()
   const game = useGameStore()
   const user = useUserInfoStore()
-  const { isOfficialVersionB } = useOfficialWebsite()
+  const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
   const { resolveRoomClub } = useLobbyFeed()
   const joiningId = ref<string | null>(null)
 
@@ -53,7 +53,10 @@ export function useChannelCNavigation(beforeNavigate = () => {}) {
 
   function openMatch(match: MttListRecord) {
     beforeNavigate()
-    void router.push({ name: 'mtt-detail', query: { id: String(match.match_id) } })
+    void router.push({
+      name: 'mtt-detail',
+      query: { id: String(match.match_id), ...(lobbyWallet.value ? { from: 'official-lobby' } : {}) },
+    })
   }
 
   return { joiningId, joinRoom, openMatch }

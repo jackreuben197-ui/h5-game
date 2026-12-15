@@ -761,6 +761,7 @@
         --h5-shell-bg-color: #222627;
         --app-bottom-bleed: 0px;
         --app-content-safe-area-top: env(safe-area-inset-top);
+        --app-bottom-menu-safe-area: env(safe-area-inset-bottom, 0px);
         --app-visual-safe-area-top: 0px;
         --app-tg-guard-top: 0px;
         --app-viewport-safe-area-top: env(safe-area-inset-top);
@@ -786,6 +787,8 @@
         --app-bottom-bleed: max(env(safe-area-inset-bottom), 120px);
         /* 主屏模式下让 H5 控件保持在 iOS 状态栏之下。 */
         --app-content-safe-area-top: env(safe-area-inset-top);
+        /* 主屏幕底栏按可见底边定位，避免在设计底距上再叠加 Home Indicator 安全区。 */
+        --app-bottom-menu-safe-area: 0px;
       }
 
       /* Telegram Mini App：顶部安全区拆成两段，避免与 #app > * 的 guard padding 二次叠加。 */

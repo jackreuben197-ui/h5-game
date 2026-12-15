@@ -757,7 +757,7 @@ onMounted(() => {
 
       <section v-if="activeTab !== 3" class="glass-card total-card">
         <div v-if="activeTab === 1" class="label">
-          {{ isChannelPackage ? t('Page_MineBill_UCTotalAmount') : t('UIMineAllUC') }}
+          {{ t('Page_MineBill_UCTotalAmount') }}
         </div>
         <div v-else-if="activeTab === 2" class="label">{{ t('UIMineAllClub') }}</div>
         <div v-else-if="activeTab === 4" class="label">{{ t('UIMineAllDiamond') }}</div>

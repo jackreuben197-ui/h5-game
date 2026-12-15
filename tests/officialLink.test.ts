@@ -70,6 +70,25 @@ test('normalizes A/B branding, rejects script image URLs, and clears invalid con
   assert.deepEqual(normalizeOfficialLink({ version: 'invalid', ...{ desktop_name: 'stale' } }), normalizeOfficialLink(null))
 })
 
+test('keeps the lobby wallet association only on version B with a bound club', () => {
+  const association = {
+    tribe_id: 10001,
+    club_id: 20001,
+    lobby_wallet_tribe_id: 10002,
+    lobby_wallet_club_id: 20002,
+    lobby_wallet_club_random_id: 320031,
+    lobby_wallet_club_name: '远航俱乐部',
+  }
+  const brand = normalizeOfficialLink({ version: 'B', ...association })
+  for (const [key, value] of Object.entries(association)) assert.equal(brand[key], value)
+  for (const link of [{ ...association, version: 'A' }, { ...association, version: 'B', lobby_wallet_club_id: 0 }]) {
+    const config = normalizeOfficialLink(link)
+    assert.equal(config.lobby_wallet_club_id, 0)
+    assert.equal(config.lobby_wallet_tribe_id, 0)
+    assert.equal(config.lobby_wallet_club_name, '')
+  }
+})
+
 test('each official URL sends its own channel without a hardcoded development override', async () => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'location')
   const location = { href: 'https://play.example.com/?channel=aB3x9Q#/home' }

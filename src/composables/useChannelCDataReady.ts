@@ -5,10 +5,12 @@ import { useAppConfigStore } from '@/stores/appConfig'
 import { useRoomListStore } from '@/stores/roomList'
 import { useMttListStore } from '@/stores/mttList'
 import { ensureExperienceSession } from '@/session/experienceSession'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 /** 首页复用现有启动流程，独立牌桌/比赛和搜索深链补齐同一份真实数据。 */
 export function useChannelCDataReady(externalReady?: Ref<boolean | undefined>) {
   const loaded = ref(false)
+  const { lobbyWallet } = useOfficialWebsite()
   const ready = computed(() => externalReady?.value ?? loaded.value)
 
   onMounted(async () => {
@@ -28,10 +30,12 @@ export function useChannelCDataReady(externalReady?: Ref<boolean | undefined>) {
       if (game.isRealUser && game.sessionToken) {
         await ensureSessionConfig(game.sessionToken)
       }
-      await Promise.all([
-        useRoomListStore().bootstrapRoomList(),
-        useMttListStore().bootstrapMttList(),
-      ])
+      if (!lobbyWallet.value) {
+        await Promise.all([
+          useRoomListStore().bootstrapRoomList(),
+          useMttListStore().bootstrapMttList(),
+        ])
+      }
     } catch (error) {
       console.warn('[channel-c] load lobby data failed:', error)
     } finally {

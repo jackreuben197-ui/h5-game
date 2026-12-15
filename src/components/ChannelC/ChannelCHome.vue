@@ -59,12 +59,12 @@ const props = withDefaults(
 )
 const route = useRoute()
 const router = useRouter()
-const { officialLink } = useOfficialWebsite()
+const { officialLink, lobbyWallet } = useOfficialWebsite()
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const section = computed<ChannelCSection>(() =>
   props.official
-    ? route.query.section === 'poker'
+    ? route.query.section === 'poker' && !lobbyWallet.value
       ? 'poker'
       : route.query.section === 'mtt'
         ? 'mtt'
@@ -73,7 +73,7 @@ const section = computed<ChannelCSection>(() =>
 )
 const officialTabs = computed(() => [
   { name: 'home', title: t('UIOfficialB_Popular') },
-  { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
+  ...(lobbyWallet.value ? [] : [{ name: 'poker', title: t('UITexasReport_Label_AllBarPZ') }]),
   { name: 'mtt', title: t('UITabbarMatch') },
 ])
 function changeSection(value: string) {
@@ -88,11 +88,20 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
   }
   if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
 }
-const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, popularGames } =
-  useChannelCFeed()
-useRoomListPageActive(() => section.value !== 'mtt')
+const {
+  club,
+  clubId,
+  tribeId,
+  visibleRooms,
+  visibleMatches,
+  tournamentSeries,
+  popularGames,
+  lobbyMatchesLoading,
+} = useChannelCFeed()
+useRoomListPageActive(() => !lobbyWallet.value && section.value !== 'mtt')
 useChannelCVersionRouting()
-const ready = useChannelCDataReady(toRef(props, 'ready'))
+const dataReady = useChannelCDataReady(toRef(props, 'ready'))
+const feedReady = computed(() => dataReady.value && !lobbyMatchesLoading.value)
 const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)
 useLiveWinsPolling(computed(() => section.value === 'home' && !props.official))
 const { play } = useCasinoGameLaunch()
@@ -206,11 +215,11 @@ function cancelScheduledRestore() {
   restoreFrame = undefined
 }
 function scheduleRestore() {
-  if (restoreFrame !== undefined || scrollRestored || !ready.value) return
+  if (restoreFrame !== undefined || scrollRestored || !feedReady.value) return
   restoreFrame = requestAnimationFrame(() => {
     restoreFrame = undefined
     const element = container()
-    if (!element || !ready.value) return
+    if (!element || !feedReady.value) return
     const target = savedScroll()
     const position = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight))
     element.scrollTop = position
@@ -269,9 +278,9 @@ watch(filterSentinel, (sentinel) => {
   filterObserver.observe(sentinel)
 })
 watch(
-  [ready, () => cards.value.length],
+  [feedReady, () => cards.value.length],
   () => {
-    if (ready.value && !scrollRestored) void restoreScroll()
+    if (feedReady.value && !scrollRestored) void restoreScroll()
   },
   { flush: 'post' },
 )
@@ -372,7 +381,7 @@ watch(
         :club-id="clubId"
         :category="casinoCategory"
       />
-      <div v-else-if="!ready" class="c-empty">
+      <div v-else-if="!feedReady" class="c-empty">
         <van-loading size="24" />{{ t('UIChannelC_Loading') }}
       </div>
       <ChannelCWaterfall

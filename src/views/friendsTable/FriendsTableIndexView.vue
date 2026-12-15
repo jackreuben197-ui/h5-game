@@ -46,7 +46,7 @@ const {
   visibleRooms: friendRooms,
   resolveRoomClub,
   loading,
-} = useFriendsTableFeed(!isChannelPackageHost())
+} = useFriendsTableFeed({ includeClubRooms: !isChannelPackageHost() })
 useRoomListPageActive()
 const hideDiamondElements = isChannelDiamondFreeMode()
 const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH

@@ -413,6 +413,7 @@ watch(
         :now="now"
         :desktop-icon-url="official ? officialLink?.desktop_icon : club?.safari_icon_url"
         :official="official"
+        :game-slots="lobbyMode"
         :joining-id="joiningId"
         @join="joinRoom"
         @open="openMatch"

@@ -13,6 +13,7 @@ const props = defineProps<{
   label: string
   desktopIconUrl?: string
   official?: boolean
+  gameSlots?: boolean
   joiningId?: string | null
 }>()
 defineEmits<{
@@ -49,7 +50,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateColumnCount)
 })
 
-const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.value, props.official))
+const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.value, props.official, props.gameSlots),
+)
 </script>
 
 <template>

@@ -237,9 +237,11 @@ function findStaggeredCard(
   queue: readonly LobbyCard[],
   neighborHeight: number,
   official: boolean,
+  gameSlots: boolean,
 ): number {
-  const index = queue
-    .slice(0, WATERFALL_LOOKAHEAD)
+  const window = queue.slice(0, WATERFALL_LOOKAHEAD)
+  const firstGame = gameSlots ? window.findIndex((card) => card.kind === 'game') : -1
+  const index = (firstGame >= 0 ? window.slice(0, firstGame) : window)
     .findIndex(
       (card) =>
         Math.abs(estimateCardHeight(card, official) - neighborHeight) >= WATERFALL_MIN_STAGGER,
@@ -252,6 +254,7 @@ export function buildWaterfallColumns(
   cards: readonly LobbyCard[],
   columnCount = 2,
   official = false,
+  gameSlots = false,
 ): LobbyCard[][] {
   const count = Math.max(1, Math.floor(columnCount))
   const columns: LobbyCard[][] = Array.from({ length: count }, () => [])
@@ -263,7 +266,7 @@ export function buildWaterfallColumns(
     const column = heights.indexOf(Math.min(...heights))
     const neighbor = column === 0 ? 1 : column - 1
     const aligned = count > 1 && Math.abs(lastTop[neighbor]! - heights[column]!) < 1
-    const index = aligned ? findStaggeredCard(queue, lastHeight[neighbor]!, official) : 0
+    const index = aligned ? findStaggeredCard(queue, lastHeight[neighbor]!, official, gameSlots) : 0
     const card = queue.splice(index, 1)[0]!
     const height = estimateCardHeight(card, official)
     columns[column]!.push(card)

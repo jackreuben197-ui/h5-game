@@ -456,6 +456,25 @@ test('waterfall avoids level rows by pulling the nearest card of another height'
   assert.deepEqual([ids(one), ids(two)], [[1], [2]])
 })
 
+test('waterfall keeps games in their slots when gameSlots is set', () => {
+  const cards = buildChannelCFeed(
+    [],
+    Array.from({ length: 7 }, (_, i) => match(i + 1)),
+    'home',
+    now,
+    [],
+    [1, 2].map((id) => ({ id, game_url_ca: 'a' })),
+    3,
+  )
+  const keys = (columns: ReturnType<typeof buildWaterfallColumns>) =>
+    columns.map((column) => column.map((card) => card.key))
+  assert.deepEqual(keys(buildWaterfallColumns(cards, 2, true, true)), [
+    ['mtt-1', 'mtt-3', 'mtt-4', 'mtt-6', 'mtt-7'],
+    ['mtt-2', 'game-1', 'mtt-5', 'game-2'],
+  ])
+  assert.equal(keys(buildWaterfallColumns(cards, 2, true))[1]![0], 'game-1')
+})
+
 test('waterfall spreads cards over the requested number of columns', () => {
   const cards = buildChannelCFeed(
     [room(1), room(2), room(3), room(4), room(5), room(6), room(7)],

@@ -57,10 +57,12 @@ export async function postOssUploadImageApi(
 
 // 对齐 cocos WebOssUploadLog.API
 export async function postOssUploadLogApi(
-  payload: OssUploadLogRequest | FormData
+  payload: OssUploadLogRequest | FormData,
+  request?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OssUploadLogResponseData>> {
   const endpoint = '/oss/upload/log'
   const options: HttpRequestOptionsExt = {
+    ...request,
     timeout: 8000,
     suppressBusinessToast: true,
     suppressErrorToast: true,

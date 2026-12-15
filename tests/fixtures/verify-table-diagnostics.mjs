@@ -39,12 +39,17 @@ try {
   })
   await context.addInitScript(() => {
     const userId = localStorage.getItem('test_user') || 'fixtureA'
+    if (!sessionStorage.getItem('test_interruption')) {
+      sessionStorage.setItem('test_interruption', '1')
+      sessionStorage.setItem('h5-table-active:' + userId, JSON.stringify([Date.now() - 5000, 450, 23, 0]))
+    }
     localStorage.setItem('dzpk_h5_TOKEN', JSON.stringify('test-secret'))
     localStorage.setItem('dzpk_h5_LOGIN_DATA', JSON.stringify({
       loginUserId: userId, loginNickname: 'private-name', sessionToken: 'test-secret', isGuestAccount: false,
     }))
   })
   const page = await context.newPage()
+  await page.clock.install()
   page.setDefaultTimeout(9000)
   const send = (action, payload = {}, type = 1) => page.evaluate(([name, data, msgtype]) => {
     window.H5Bridge.onMessageRecv(name, data, msgtype, undefined, Date.now(), 'cc')
@@ -70,6 +75,11 @@ try {
   assert.equal(reports[0].log_url, logUrl)
   console.log('OK no checkbox, no empty submission, automatic attachment')
   await send('h5Hide')
+  await page.evaluate(() => {
+    const emit = (event, ...values) => window.dispatchEvent(new CustomEvent('dx:table-diagnostic', { detail: { event, values } }))
+    window.addEventListener('h5:table-sample', () => emit('dx.sample', 3, 9, 1, 1, 1, 0, 2, 4, 1, 8))
+    window.emitDX = emit
+  })
   await send('setHeartbeatMode', { mode: 'in-gameplay' })
   await send('wsConnect', { url: 'ws://127.0.0.1/mock-room', force: true }, 0)
   for (let i = 0; !wire && i < 50; i++) await page.waitForTimeout(50)
@@ -83,6 +93,33 @@ try {
     wire.send(packet)
   }
   for (const code of [1112, 1119, 1103]) serverPacket(code)
+  await page.evaluate(() => {
+    window.emitDX('dx.deal', 0)
+    window.emitDX('dx.deal', 1)
+    window.emitDX('dx.deal', 2)
+    window.emitDX('dx.cards', 2, 0)
+    window.emitDX('dx.winner', 1)
+    window.emitDX('dx.payout', 1, 366)
+    window.emitDX('dx.clear', 1)
+    window.emitDX('dx.deal', 'test-secret')
+    window.emitDX('dx.deal', 5000000)
+    window.emitDX('private-message', 1)
+  })
+  // One throttled timer callback, then a background gap and resume. Only the visible
+  // delay should be reported, and a clean exit should remove the tab checkpoint.
+  await page.clock.fastForward(32000)
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.clock.fastForward(32000)
+  await page.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await send('setHeartbeatMode', { mode: 'normal' })
+  assert.equal(await page.evaluate(() => sessionStorage.getItem('h5-table-active:fixtureA')), null)
+  await send('setHeartbeatMode', { mode: 'in-gameplay' })
   await page.waitForTimeout(350)
   await page.evaluate(() => {
     window.dispatchEvent(new ErrorEvent('error', { message: 'private-chat', error: new TypeError('private-chat') }))
@@ -115,6 +152,16 @@ try {
   for (const event of ['boot', 'table.enter', 'winner', 'clear', 'deal', 'contextlost']) {
     assert.ok(events.includes(event), event)
   }
+  assert.deepEqual(log.filter(r => r.event === 'table.interrupted').map(r => r.values.slice(1)), [[450, 23, 0]])
+  assert.deepEqual(log.filter(r => r.event === 'dx.deal').map(r => r.values[0]), [0, 1, 2])
+  assert.deepEqual(log.find(r => r.event === 'dx.sample').values, [3, 9, 1, 1, 1, 0, 2, 4, 1, 8])
+  assert.deepEqual(log.find(r => r.event === 'sample' && r.values[7] === 2).values.slice(6), [1, 2])
+  assert.deepEqual(log.find(r => r.event === 'dx.payout').values, [1, 366])
+  assert.equal(log.filter(r => r.event === 'stall').length, 1)
+  assert.equal(log.filter(r => r.event === 'sample' && r.values[7] === 1).length, 1)
+  assert.equal(log.find(r => r.event === 'table.exit').values[1], 1)
+  assert.ok(!events.includes('private-message'))
+  console.log('OK interruption hint, normal reload, DX allowlist, accepted hands and post-clear counts')
   await page.evaluate(() => localStorage.setItem('test_user', 'fixtureB'))
   await page.reload({ waitUntil: 'domcontentloaded' })
   await sendFeedback('second account')
@@ -131,8 +178,8 @@ try {
     const tx = db.transaction('events', 'readwrite')
     const store = tx.objectStore('events')
     const now = Date.now()
-    for (let i = 0; i < 1250; i++) {
-      store.put({ time: now - 1260000 + i * 1000, event: ['winner', 'clear', 'deal'][i % 3],
+    for (let i = 0; i < 20050; i++) {
+      store.put({ time: now - 20060000 + i * 1000, event: ['winner', 'clear', 'deal'][i % 3],
         session: 'stressTest', owner: 'fixtureB', seq: i, values: [] })
     }
     await new Promise((resolve, reject) => {
@@ -160,7 +207,7 @@ try {
     db.close()
     return { all: rows.length, other: rows.filter(row => row.owner !== 'fixtureB').length }
   })
-  assert.equal(stored.all, 1200)
+  assert.equal(stored.all, 20000)
   assert.ok(stored.other > 0)
   assert.equal(full.length, stored.all - stored.other)
   assert.ok(full.some(row => row.event === 'contextlost'))

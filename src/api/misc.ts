@@ -1,4 +1,4 @@
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   MiscGameDescriptionInfoRequest,
@@ -377,11 +377,13 @@ export async function postMiscPopupNewerApi(
 // 对齐 cocos WebMiscReportFeedbackQuestIon.API
 export async function postMiscReportFeedbackQuestIonApi(
   payload: MiscReportFeedbackQuestIonRequest = {} as MiscReportFeedbackQuestIonRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<MiscReportFeedbackQuestIonResponseData>> {
   const endpoint = '/misc/report/feedback_question'
   const response = await http.post<ApiResponse<MiscReportFeedbackQuestIonResponseData>>(
     endpoint,
     payload,
+    options,
   )
   return response.data
 }

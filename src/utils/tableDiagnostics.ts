@@ -1,13 +1,29 @@
 // Only fixed event names and bounded numeric measurements. Never persist logger arguments,
 // URLs, packet bodies, exception text or account credentials.
 const STORE = 'events'
-const MAX_ROWS = 1200
-const MAX_AGE = 48 * 60 * 60 * 1000
+const MAX_ROWS = 20000
+export const DAY = 24 * 60 * 60 * 1000
+export const MAX_AGE = DAY * 2
+const PAGE = 256
+const DELIVERY = 'delivery'
+export interface LogSnapshot {
+  lastTime: number
+  sequences: Record<string, number>
+}
+export interface Delivery {
+  dailyAt: number
+  incident?: { time: number, from: number }
+  cooldown?: number
+  retryAt?: number
+  lease?: { id: string, until: number }
+  pending?: { url: string, snapshot: LogSnapshot, incidentTime: number }
+}
 const MAX_PENDING = 24
 let session = ''
 let sequence = 0
 
-type EventName = 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
+export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.payout' | 'dx.sample' | 'dx.release'
+type EventName = DxEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
   | 'ws.open' | 'ws.close' | 'ws.error' | 'ws.retry' | 'ws.restored' | 'ws.failed'
   | 'visible' | 'hidden' | 'pagehide' | 'pageshow' | 'offline' | 'online' | 'sample'
   | 'error' | 'rejection' | 'resource' | 'contextlost' | 'contextrestored' | 'mount.failed'
@@ -25,10 +41,15 @@ let connection: Promise<IDBDatabase> | undefined
 function openLog(): Promise<IDBDatabase> {
   if (!connection) {
     connection = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('h5-table-diagnostics', 1)
-      request.onupgradeneeded = () => {
-        const store = request.result.createObjectStore(STORE, { keyPath: ['time', 'session', 'seq'] })
-        store.createIndex('account', ['owner', 'time'])
+      const request = indexedDB.open('h5-table-diagnostics', 2)
+      request.onupgradeneeded = e => {
+        const db = request.result
+        const store = e.oldVersion === 0
+          ? db.createObjectStore(STORE, { keyPath: ['time', 'session', 'seq'] })
+          : request.transaction!.objectStore(STORE)
+        if (e.oldVersion === 0) store.createIndex('account', ['owner', 'time'])
+        store.createIndex('ordered', ['owner', 'time', 'session', 'seq'])
+        db.createObjectStore(DELIVERY)
       }
       request.onerror = () => reject(request.error)
       request.onblocked = () => reject(new Error('Diagnostic storage blocked'))
@@ -43,31 +64,103 @@ function openLog(): Promise<IDBDatabase> {
   return connection
 }
 
+// Serialize delivery state across tabs. The lease and acknowledged rows change atomically.
+export async function updateDelivery<T>(id: string, edit: (state: Delivery) => T, confirmed?: LogSnapshot): Promise<T> {
+  const db = await openLog()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(confirmed ? [DELIVERY, STORE] : DELIVERY, 'readwrite')
+    const states = tx.objectStore(DELIVERY)
+    const read = states.get(id)
+    let result: T
+    tx.oncomplete = () => resolve(result)
+    tx.onabort = () => reject(tx.error ?? new Error('Log delivery aborted'))
+    read.onsuccess = () => {
+      const state: Delivery = read.result ?? { dailyAt: Date.now() + DAY }
+      try {
+        result = edit(state)
+        states.put(state, id)
+        if (confirmed) deleteSnapshot(tx.objectStore(STORE), id, confirmed)
+      } catch { tx.abort() }
+    }
+  })
+}
+
+// Protect recent pre-interruption rows during capacity pruning, never beyond the age/count cap.
+function prune(store: IDBObjectStore, overflow: number) {
+  const states = store.transaction.objectStore(DELIVERY)
+  const cache = new Map<string, Delivery['incident']>()
+  const request = store.openCursor()
+  const required = overflow
+  let deleted = 0
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) {
+      if (deleted < required) {
+        overflow = required - deleted
+        const oldest = store.openKeyCursor()
+        oldest.onsuccess = () => {
+          const row = oldest.result
+          if (!row || overflow <= 0) return
+          store.delete(row.primaryKey)
+          if (--overflow > 0) row.continue()
+        }
+      }
+      return
+    }
+    const row: Row = cursor.value
+    const step = () => {
+      const incident = cache.get(row.owner)
+      if (incident && row.time >= incident.from && row.time <= incident.time) {
+        // Amortize scanning a protected window without discarding extra protected rows.
+        overflow = Math.max(overflow, 128 - deleted)
+      } else {
+        cursor.delete()
+        deleted++
+        overflow--
+      }
+      if (overflow > 0) cursor.continue()
+    }
+    if (cache.has(row.owner)) return step()
+    const state = states.get(row.owner)
+    state.onsuccess = () => { cache.set(row.owner, state.result?.incident); step() }
+  }
+}
+
 // Prune in the same transaction as the insert, including across multiple tabs.
 async function append(rows: Row[]): Promise<void> {
   const db = await openLog()
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite')
+    const tx = db.transaction([STORE, DELIVERY], 'readwrite')
     tx.oncomplete = () => resolve()
     tx.onabort = () => reject(tx.error)
     const store = tx.objectStore(STORE)
     store.delete(IDBKeyRange.upperBound([Date.now() - MAX_AGE]))
-    for (const row of rows) store.put(row)
+    for (const row of rows) {
+      store.put(row)
+      if (row.event !== 'table.interrupted' && row.event !== 'boot') continue
+      const states = tx.objectStore(DELIVERY)
+      const request = states.get(row.owner)
+      request.onsuccess = () => {
+        if (row.event === 'boot') {
+          // Upgrade existing 48h logs without restarting their daily delivery window.
+          if (!request.result) {
+            const oldest = store.index('account').getKey(IDBKeyRange.bound([row.owner, row.time - MAX_AGE], [row.owner, row.time]))
+            oldest.onsuccess = () => {
+              const first = oldest.result as [number, string, number] | undefined
+              states.put({ dailyAt: (first?.[0] ?? row.time) + DAY }, row.owner)
+            }
+          }
+          return
+        }
+        const state: Delivery = request.result ?? { dailyAt: row.time + DAY }
+        const lastCheckpoint = row.time - row.values[0]
+        state.incident = { time: row.time, from: lastCheckpoint - 15 * 60000 }
+        states.put(state, row.owner)
+      }
+    }
     const count = store.count()
     count.onsuccess = () => {
-      if (count.result <= MAX_ROWS) return
-      const oldest = store.openKeyCursor(null, 'prev')
-      let advanced = false
-      oldest.onsuccess = () => {
-        const cursor = oldest.result
-        if (!cursor) return
-        if (!advanced) {
-          advanced = true
-          cursor.advance(MAX_ROWS)
-        } else {
-          store.delete(IDBKeyRange.upperBound(cursor.key))
-        }
-      }
+      if (count.result > MAX_ROWS) prune(store, count.result - MAX_ROWS)
     }
   })
 }
@@ -105,12 +198,13 @@ export function logTableEvent(event: EventName, ...values: number[]): void {
   if (pending.length >= MAX_PENDING) pending.shift()
   pending.push({
     owner, time, session, seq: ++sequence, event,
-    values: values.slice(0, 9).map(n => Number.isSafeInteger(n) ? n : 0),
+    values: values.slice(0, 10).map(n => Number.isSafeInteger(n) ? n : 0),
   })
   if (event === 'deal' || event === 'winner' || event === 'clear' || event === 'pagehide'
     || event === 'hidden' || event === 'boot' || event === 'error' || event === 'rejection'
     || event === 'mount.failed' || event === 'ws.close' || event === 'sample'
     || event === 'table.enter' || event === 'table.exit' || event === 'contextlost'
+    || event.startsWith('dx.') || event === 'stall' || event === 'table.interrupted'
     || pending.length >= MAX_PENDING) {
     immediate = true
     flush()
@@ -136,41 +230,70 @@ export function setDiagnosticAccount(userId: string): void {
     typeof __APP_INFO__ === 'undefined' ? 0 : Date.parse(__APP_INFO__.lastBuildTime))
 }
 
-async function readRows(userId: string): Promise<Blob> {
-  if (!userId || owner !== userId) throw new Error('No diagnostic account')
+// Use the same transaction for the whole snapshot, but only stringify one page at a time.
+function deleteSnapshot(store: IDBObjectStore, id: string, snapshot: LogSnapshot): void {
+  const end = [id, snapshot.lastTime, []]
+  const remove = (start: IDBValidKey[], exclusive = false) => {
+    const keys = store.index('ordered').getAllKeys(IDBKeyRange.bound(start, end, exclusive), PAGE)
+    keys.onsuccess = () => {
+      const batch = keys.result as [number, string, number][]
+      for (const key of batch) {
+        if (key[2] <= snapshot.sequences[key[1]]) store.delete(key)
+      }
+      if (batch.length === PAGE) remove([id, ...batch[batch.length - 1]], true)
+    }
+  }
+  remove([id])
+}
+
+export async function flushDiagnostics() {
   await writing
   flush()
   await writing
+}
+
+async function readRows(userId: string, snapshot: LogSnapshot, signal?: AbortSignal): Promise<Blob> {
+  if (!userId || owner !== userId) throw new Error('No diagnostic account')
+  await flushDiagnostics()
   const db = await openLog()
   return new Promise<Blob>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readonly')
-    const range = IDBKeyRange.bound([userId, Date.now() - MAX_AGE], [userId, Date.now()])
-    const request = tx.objectStore(STORE).index('account').openCursor(range)
-    const lines: string[] = []
-    tx.onabort = () => reject(tx.error)
-    request.onsuccess = () => {
-      const cursor = request.result
-      if (!cursor) return
-      const { time, session, seq, event, values } = cursor.value as Row
-      lines.push(JSON.stringify({ time, session, seq, event, values }) + '\n')
-      cursor.continue()
+    const index = tx.objectStore(STORE).index('ordered')
+    const parts: Blob[] = []
+    const now = Date.now()
+    const read = (start: IDBValidKey[], exclusive = false) => {
+      if (signal?.aborted || userId !== owner) { tx.abort(); return }
+      const request = index.getAll(IDBKeyRange.bound(start, [userId, now, []], exclusive), PAGE)
+      request.onsuccess = () => {
+        const batch: Row[] = request.result
+        if (!batch.length) return
+        const lines = batch.map(({ time, session, seq, event, values }) => {
+          snapshot.sequences[session] = Math.max(snapshot.sequences[session] ?? 0, seq)
+          return JSON.stringify({ time, session, seq, event, values }) + '\n'
+        })
+        parts.push(new Blob([lines.join('')]))
+        const last = batch[batch.length - 1]
+        snapshot.lastTime = last.time
+        if (batch.length === PAGE) read([userId, last.time, last.session, last.seq], true)
+      }
     }
+    tx.onabort = () => reject(tx.error ?? new Error('Log read cancelled'))
     tx.oncomplete = () => {
-      if (!lines.length || owner !== userId) reject(new Error('No diagnostic data'))
-      else resolve(new Blob(lines, { type: 'text/plain' }))
+      if (!parts.length || owner !== userId) reject(new Error('No diagnostic data'))
+      else resolve(new Blob(parts, { type: 'text/plain' }))
     }
+    read([userId, now - MAX_AGE])
   })
 }
 
-export async function diagnosticFile(userId: string): Promise<File> {
+export async function diagnosticFile(userId: string, snapshot: LogSnapshot = { lastTime: 0, sequences: {} }, signal?: AbortSignal): Promise<File> {
   let timeout: ReturnType<typeof setTimeout> | undefined
   const limit = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => reject(new Error('Diagnostic storage timeout')), 8000)
   })
-  const log = await Promise.race([readRows(userId), limit]).finally(() => clearTimeout(timeout))
+  const log = await Promise.race([readRows(userId, snapshot, signal), limit]).finally(() => clearTimeout(timeout))
   const name = 'h5-dx-v1-' + Date.now()
   if (typeof CompressionStream === 'undefined') {
-    // Same plain text fallback as Unity SendTxt.
     return new File([log], name + '.txt', { type: 'text/plain' })
   }
   const stream = log.stream().pipeThrough(new CompressionStream('gzip'))

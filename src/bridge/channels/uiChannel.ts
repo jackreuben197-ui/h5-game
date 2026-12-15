@@ -1,3 +1,4 @@
+import { readonly, ref } from 'vue'
 import { subscribeCocosMessages } from '../core/cocosBridgeChannel'
 import {
   BRIDGE_ACTION,
@@ -5,6 +6,7 @@ import {
   H5_LOGIN_CONTEXT,
   type BridgeMessage,
   type H5NavigatePayload,
+  type SetHeartbeatModePayload,
 } from '@bridge-protocol'
 import router from '@/router'
 import type { RouteLocationRaw } from 'vue-router'
@@ -16,6 +18,11 @@ import { createLogger } from '@/utils/logger'
 const log = createLogger('[bridge]')
 
 let stopH5VisibilityListener: (() => void) | null = null
+
+// DX 加载时先隐藏大厅，房间就绪后才进入 gameplay。牌桌内的 H5 弹窗也会切换可见性。
+let tableRequested = false
+const tableActive = ref(false)
+export const isTableActive = readonly(tableActive)
 
 const COCOS_ACTIVE_ATTRIBUTE = 'data-cocos-active'
 const COCOS_TABLE_AUTH_OVERLAY_ATTRIBUTE = 'data-cocos-table-auth-overlay'
@@ -203,11 +210,21 @@ async function navigateH5(payload: unknown): Promise<void> {
 
 function onCocosMessage(message: BridgeMessage): void {
   if (message.action === BRIDGE_ACTION.H5_HIDE) {
+    tableRequested = true
     setH5Visible(false)
     return
   }
 
+  if (message.action === BRIDGE_ACTION.SET_HEARTBEAT_MODE) {
+    const mode = (message.payload as SetHeartbeatModePayload | undefined)?.mode
+    if (mode === 'in-gameplay' && tableRequested) tableActive.value = true
+    if (mode === 'normal') tableActive.value = false
+    return
+  }
+
   if (message.action === BRIDGE_ACTION.H5_SHOW) {
+    tableRequested = false
+    tableActive.value = false
     setH5Visible(true)
     return
   }
@@ -227,6 +244,8 @@ export function setupH5VisibilityBridgeChannel(): () => void {
   })
   stopH5VisibilityListener = () => {
     unsubscribe()
+    tableRequested = false
+    tableActive.value = false
     stopH5VisibilityListener = null
   }
 

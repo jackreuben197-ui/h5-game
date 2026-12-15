@@ -2,6 +2,7 @@
 import { computed, onActivated, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import MainBottomTab from '@/components/Tabbar/MainBottomTab.vue'
 import { useMainTabSwipe } from '@/composables/useMainTabSwipe'
+import { isTableActive } from '@/bridge/channels/uiChannel'
 import { loadRouteLocation, useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-router'
 import MainTabRoute from '@/components/Tabbar/MainTabRoute.vue'
 import mainBgUrl from '@/assets/images/main_bg.webp'
@@ -87,25 +88,30 @@ const scope = computed(() => JSON.stringify([gameStore.sessionToken, userInfoSto
   userInfoStore.channelDefaultClub?.club_id, appConfigStore.h5HomeVersion, isChannelPackage.value]))
 const cached = shallowRef<Record<string, RouteLocationNormalizedLoaded>>({})
 watch(scope, () => { cached.value = {} }, { flush: 'sync' })
-watch([activePath, current, scope], ([key, location]) => {
-  if (key) cached.value = { ...cached.value, [key]: location }
+watch([activePath, current, scope, isTableActive], ([key, location, , inTable], previous) => {
+  if (inTable) {
+    // 只在进桌时裁剪一次，保留入口的 key 和实例，临时打开钱包时也不替换它。
+    if (!previous[3]) cached.value = key ? { [key]: location } : {}
+  } else if (key) {
+    cached.value = { ...cached.value, [key]: location }
+  }
 }, { immediate: true })
 const menuPaths = computed(() => JSON.stringify(tabs.value.map(tab => tab.path)))
-watch([menuPaths, scope, layoutActive, () => gameStore.isRealUser], ([_paths, _scope, active], _, onCleanup) => {
-  if (!active || !tabs.value.length) return
+watch([menuPaths, scope, layoutActive, () => gameStore.isRealUser, isTableActive], ([_paths, _scope, active], _, onCleanup) => {
+  if (!active || isTableActive.value || !tabs.value.length) return
   const paths = tabs.value.map(tab => tab.path)
   cached.value = Object.fromEntries(Object.entries(cached.value).filter(([key]) => paths.includes(key)))
   let cancelled = false
   let timer: ReturnType<typeof setTimeout>
   async function warm(index: number) {
     const path = paths[index]
-    if (cancelled || !path) return
+    if (cancelled || isTableActive.value || !path) return
     if (path !== activePath.value && !cached.value[path]) {
       const resolved = router.resolve(path)
       if (!resolved.meta.requiresAuth || resolved.meta.guestPreview || gameStore.isRealUser) {
         try {
           const loaded = await loadRouteLocation(resolved)
-          if (!cancelled && !cached.value[path]) cached.value = { ...cached.value, [path]: loaded }
+          if (!cancelled && !isTableActive.value && !cached.value[path]) cached.value = { ...cached.value, [path]: loaded }
         } catch { /* Normal navigation retries a failed lazy import. */ }
       }
     }
@@ -125,7 +131,7 @@ const panes = computed(() => {
   return Object.entries(pages)
 })
 const swipe = useMainTabSwipe(deck, bottomMenu, activePath)
-watch([scope, theme, locale], swipe.clear)
+watch([scope, theme, locale, isTableActive], swipe.clear)
 function paneClasses(location: RouteLocationNormalizedLoaded) {
   const home = location.name === 'lobby'
   const search = location.name === 'channel-c-search'

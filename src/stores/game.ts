@@ -2,6 +2,14 @@ import dayjs from 'dayjs'
 import { defineStore } from 'pinia'
 import type { EnterTablePayload } from '@bridge-protocol'
 import type { PartnerUiFlags } from '@/api/user'
+
+export interface PartnerFeatureRule {
+  key: string
+  action: 'show' | 'hide' | 'redirect'
+  url?: string
+  open_mode?: 'self' | 'blank' | 'native'
+  label?: string
+}
 import StorageKey from '@/constants/storageKey'
 import { pushTokenClearToCocos, pushTokenToCocos } from '@/bridge/sync/tokenSync'
 import { useRoomListStore } from '@/stores/roomList'
@@ -31,6 +39,7 @@ interface GameState {
   partnerReturnUrl: string
   partnerContainer: 'browser' | 'webview' | 'pwa'
   partnerUiFlags: PartnerUiFlags
+  partnerFeatureMap: Record<string, PartnerFeatureRule>
 }
 
 export const useGameStore = defineStore(
@@ -66,15 +75,43 @@ export const useGameStore = defineStore(
         hide_club_switch: false,
         hide_lobby: false,
       },
+      partnerFeatureMap: {},
     }),
     getters: {
       isRealUser: (state): boolean =>
         Boolean(state.sessionToken.trim()) && !state.isGuestAccount,
       isPartnerUser: (state): boolean => state.partnerId > 0,
-      shouldHideRecharge: (state): boolean =>
-        state.partnerId > 0 && Boolean(state.partnerUiFlags?.hide_recharge),
+      shouldHideRecharge: (state): boolean => {
+        if (state.partnerId <= 0) return false
+        const rule = state.partnerFeatureMap?.recharge
+        if (rule) return rule.action === 'hide'
+        return Boolean(state.partnerUiFlags?.hide_recharge)
+      },
       isPartnerTableOnlyMode: (state): boolean =>
         state.partnerId > 0 && state.partnerEntryMode === 2,
+      getPartnerFeature: (state) => (key: string): PartnerFeatureRule | null => {
+        const k = String(key || '').trim().toLowerCase()
+        if (!k) return null
+        return state.partnerFeatureMap?.[k] ?? null
+      },
+      isPartnerFeatureHidden: (state) => (key: string): boolean => {
+        if (state.partnerId <= 0) return false
+        const k = String(key || '').trim().toLowerCase()
+        const rule = state.partnerFeatureMap?.[k]
+        if (rule) return rule.action === 'hide'
+        if (k === 'recharge') return Boolean(state.partnerUiFlags?.hide_recharge)
+        if (k === 'withdraw') return Boolean(state.partnerUiFlags?.hide_withdraw)
+        if (k === 'account_modify') return Boolean(state.partnerUiFlags?.hide_account_modify)
+        if (k === 'club_switch') return Boolean(state.partnerUiFlags?.hide_club_switch)
+        if (k === 'lobby') return Boolean(state.partnerUiFlags?.hide_lobby)
+        return false
+      },
+      getPartnerFeatureRedirectUrl: (state) => (key: string): string => {
+        if (state.partnerId <= 0) return ''
+        const k = String(key || '').trim().toLowerCase()
+        const rule = state.partnerFeatureMap?.[k]
+        return rule && rule.action === 'redirect' ? String(rule.url || '').trim() : ''
+      },
     },
     actions: {
       setGuestAccount(isGuest: boolean): void {
@@ -189,6 +226,21 @@ export const useGameStore = defineStore(
         this.partnerContainer = payload.container ?? 'browser'
         this.partnerUiFlags = { ...payload.uiFlags }
       },
+      setPartnerFeatures(rules: PartnerFeatureRule[] | Record<string, PartnerFeatureRule>): void {
+        const next: Record<string, PartnerFeatureRule> = {}
+        if (Array.isArray(rules)) {
+          for (const rule of rules) {
+            const k = String(rule?.key || '').trim().toLowerCase()
+            if (k) next[k] = { ...rule, key: k }
+          }
+        } else if (rules && typeof rules === 'object') {
+          for (const [k, rule] of Object.entries(rules)) {
+            const nk = String(rule?.key || k || '').trim().toLowerCase()
+            if (nk && rule) next[nk] = { ...rule, key: nk }
+          }
+        }
+        this.partnerFeatureMap = next
+      },
       clearPartnerSession(): void {
         this.partnerId = 0
         this.partnerUserId = ''
@@ -208,6 +260,7 @@ export const useGameStore = defineStore(
           hide_club_switch: false,
           hide_lobby: false,
         }
+        this.partnerFeatureMap = {}
       },
     },
     persist: {
@@ -232,6 +285,7 @@ export const useGameStore = defineStore(
         'partnerReturnUrl',
         'partnerContainer',
         'partnerUiFlags',
+        'partnerFeatureMap',
       ],
     },
   },

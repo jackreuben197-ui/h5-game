@@ -8,11 +8,41 @@ import { createLogger } from '@/utils/logger'
 import { getLocalDateKey } from '@/utils/time'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
+import { pinia } from '@/stores/pinia'
+import { useGameStore } from '@/stores/game'
+import { peekPartnerLaunchParams } from '@/session/partnerParams'
 
 const log = createLogger('[h5-display]')
 
+function isPartnerTableModeInUrl(): boolean {
+  if (typeof window === 'undefined') return false
+  const searchMode = new URLSearchParams(window.location.search).get('mode')?.trim()
+  if (searchMode === 'table') return true
+  if (window.location.hash.includes('?')) {
+    const hashQuery = window.location.hash.slice(window.location.hash.indexOf('?') + 1)
+    if (new URLSearchParams(hashQuery).get('mode')?.trim() === 'table') return true
+  }
+  return false
+}
+
+function shouldSuppressDailyH5DisplayPanel(): boolean {
+  const launch = peekPartnerLaunchParams()
+  if ((launch && launch.mode === 'table') || isPartnerTableModeInUrl()) {
+    return true
+  }
+  const gameStore = useGameStore(pinia)
+  if (gameStore.isPartnerTableOnlyMode || gameStore.isPartnerFeatureHidden('download_app')) {
+    return true
+  }
+  return false
+}
+
 // 每天首次进入 H5 自动弹出"H5 展示"通知面板：登录/未登录都触发，过 0 点后凭本地日期标记自动重置。
+// 第三方模式二（仅牌桌接入）或配置隐藏 download_app 时不弹出。
 export async function tryShowDailyH5DisplayPanel(): Promise<void> {
+  if (shouldSuppressDailyH5DisplayPanel()) {
+    return
+  }
   const isClubEntry = isChannelPackageHost()
   // 同一域名可通过不同链接进入官网或俱乐部，分别记录当天展示状态。
   const lastShownKey = isClubEntry

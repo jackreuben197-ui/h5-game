@@ -10,7 +10,10 @@ const gameStore = useGameStore()
 const loginModalStore = useLoginModalStore()
 const hasRealUserSession = computed(() => gameStore.isRealUser)
 const shouldMountRechargeRewardPopup = computed(
-  () => import.meta.env.DEV || hasRealUserSession.value,
+  () =>
+    !gameStore.isPartnerTableOnlyMode &&
+    !gameStore.shouldHideRecharge &&
+    (import.meta.env.DEV || hasRealUserSession.value),
 )
 const hasChatSession = computed(() => Boolean(gameStore.sessionToken.trim()))
 const isCocosTableAuthOverlay = computed(

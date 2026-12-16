@@ -15,15 +15,23 @@ if (typeof window !== 'undefined') {
   })
 }
 
+function getPartnerContainerAttr(): string {
+  if (typeof document === 'undefined') return ''
+  return document.documentElement.getAttribute('data-partner-container') || ''
+}
+
 // 当前 WebView 底层是否已暴露浏览器原生的 PWA 安装弹窗（beforeinstallprompt）
 // Chrome / Edge / Samsung Internet 系会触发；iOS Safari、原生 App 内嵌 WebView 一般不会触发
 export function canPromptInstall(): boolean {
+  const container = getPartnerContainerAttr()
+  if (container === 'webview' || container === 'pwa') return false
   return deferredInstallPrompt !== null
 }
 
 // 是否已经以独立窗口（standalone）模式运行，即已安装到桌面
 export function isStandaloneDisplay(): boolean {
   if (typeof window === 'undefined') return false
+  if (getPartnerContainerAttr() === 'pwa') return true
   if (window.matchMedia?.('(display-mode: standalone)').matches) return true
   const nav = window.navigator as Navigator & { standalone?: boolean }
   return nav.standalone === true

@@ -1,4 +1,5 @@
 export type PartnerLocaleCode = 'cn' | 'zh' | 'en' | 'pt'
+export type PartnerContainerType = 'browser' | 'webview' | 'pwa'
 
 export interface PartnerLaunchParams {
   ticket: string
@@ -7,6 +8,24 @@ export interface PartnerLaunchParams {
   roomId: number
   matchId: number
   returnUrl: string
+  container: PartnerContainerType
+}
+
+export function normalizePartnerContainer(raw: string): PartnerContainerType {
+  const lower = String(raw || '').trim().toLowerCase()
+  if (lower === 'webview' || lower === 'pwa' || lower === 'browser') {
+    return lower
+  }
+  if (typeof window !== 'undefined') {
+    const nav = window.navigator as (Navigator & { standalone?: boolean }) | undefined
+    if (
+      nav?.standalone === true ||
+      window.matchMedia?.('(display-mode: standalone)').matches
+    ) {
+      return 'pwa'
+    }
+  }
+  return 'browser'
 }
 
 /** 将第三方传入的标准化语言码（如 pt-BR / en-US / zh-CN / zh-TW）映射为 H5 内部 LocaleCode */
@@ -34,6 +53,7 @@ export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
   let roomIdRaw = searchParams.get('room_id')?.trim() || ''
   let matchIdRaw = searchParams.get('match_id')?.trim() || ''
   let returnUrl = searchParams.get('return_url')?.trim() || ''
+  let containerRaw = searchParams.get('container')?.trim() || ''
 
   if (!ticket && window.location.hash.includes('?')) {
     const hashQuery = window.location.hash.slice(window.location.hash.indexOf('?') + 1)
@@ -44,6 +64,7 @@ export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
     roomIdRaw = roomIdRaw || hashParams.get('room_id')?.trim() || ''
     matchIdRaw = matchIdRaw || hashParams.get('match_id')?.trim() || ''
     returnUrl = returnUrl || hashParams.get('return_url')?.trim() || ''
+    containerRaw = containerRaw || hashParams.get('container')?.trim() || ''
   }
 
   if (!ticket) return null
@@ -73,5 +94,6 @@ export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
     roomId: Number(roomIdRaw) || 0,
     matchId: Number(matchIdRaw) || 0,
     returnUrl,
+    container: normalizePartnerContainer(containerRaw),
   }
 }

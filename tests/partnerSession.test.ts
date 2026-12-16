@@ -1,9 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  normalizePartnerContainer,
   normalizePartnerLocale,
   extractPartnerLaunchParams,
 } from '../src/session/partnerParams.ts'
+
+test('normalizePartnerContainer maps container values with browser fallback', () => {
+  assert.equal(normalizePartnerContainer('webview'), 'webview')
+  assert.equal(normalizePartnerContainer('PWA'), 'pwa')
+  assert.equal(normalizePartnerContainer('browser'), 'browser')
+  assert.equal(normalizePartnerContainer(''), 'browser')
+  assert.equal(normalizePartnerContainer('unknown'), 'browser')
+})
 
 test('normalizePartnerLocale maps partner language tags to H5 LocaleCode', () => {
   assert.equal(normalizePartnerLocale('pt-BR'), 'pt')

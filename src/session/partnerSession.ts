@@ -11,11 +11,19 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { createLogger } from '@/utils/logger'
 import {
   extractPartnerLaunchParams,
+  normalizePartnerContainer,
   normalizePartnerLocale,
+  type PartnerContainerType,
   type PartnerLaunchParams,
 } from './partnerParams'
 
-export { extractPartnerLaunchParams, normalizePartnerLocale, type PartnerLaunchParams }
+export {
+  extractPartnerLaunchParams,
+  normalizePartnerContainer,
+  normalizePartnerLocale,
+  type PartnerContainerType,
+  type PartnerLaunchParams,
+}
 
 const log = createLogger('[partner-session]')
 
@@ -26,6 +34,10 @@ let syncOutInFlight = false
 export async function bootstrapPartnerSession(): Promise<PartnerTicketLoginResponse | null> {
   const params = extractPartnerLaunchParams()
   if (!params) return null
+
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-partner-container', params.container)
+  }
 
   // 优先按 URL 传入语言强制初始化，无需用户手动切换
   const urlLocale = normalizePartnerLocale(params.lang)
@@ -62,6 +74,7 @@ export async function bootstrapPartnerSession(): Promise<PartnerTicketLoginRespo
       roomId: data.room_id || params.roomId,
       matchId: data.match_id || params.matchId,
       returnUrl: data.return_url || params.returnUrl,
+      container: params.container,
       uiFlags: data.ui_flags ?? {
         hide_recharge: true,
         hide_withdraw: true,
@@ -85,6 +98,7 @@ export async function bootstrapPartnerSession(): Promise<PartnerTicketLoginRespo
           payload: {
             partnerId: data.partner_id,
             entryMode: data.entry_mode,
+            container: params.container,
             hideRecharge: true,
           },
         },
@@ -144,8 +158,21 @@ export async function syncPartnerWalletOutOnExit(bizType = 'LEAVE_ROOM_SYNC'): P
     syncOutInFlight = false
   }
 
-  if (gameStore.isPartnerTableOnlyMode && gameStore.partnerReturnUrl) {
-    window.location.replace(gameStore.partnerReturnUrl)
+  if (gameStore.isPartnerTableOnlyMode) {
+    if (gameStore.partnerReturnUrl) {
+      window.location.replace(gameStore.partnerReturnUrl)
+    } else if (gameStore.partnerContainer === 'webview') {
+      try {
+        window.postMessage({ type: 'PARTNER_EXIT', reason: bizType }, '*')
+      } catch {
+        // ignore
+      }
+      try {
+        window.close()
+      } catch {
+        // ignore
+      }
+    }
   }
 }
 

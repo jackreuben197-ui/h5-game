@@ -57,6 +57,7 @@ export const useGameStore = defineStore(
       partnerRoomId: 0,
       partnerMatchId: 0,
       partnerReturnUrl: '',
+      partnerContainer: 'browser' as 'browser' | 'webview' | 'pwa',
       partnerUiFlags: {
         hide_recharge: false,
         hide_withdraw: false,
@@ -174,6 +175,7 @@ export const useGameStore = defineStore(
         roomId: number
         matchId: number
         returnUrl: string
+        container?: 'browser' | 'webview' | 'pwa'
         uiFlags: PartnerUiFlags
       }): void {
         this.partnerId = payload.partnerId
@@ -183,6 +185,7 @@ export const useGameStore = defineStore(
         this.partnerRoomId = payload.roomId
         this.partnerMatchId = payload.matchId
         this.partnerReturnUrl = payload.returnUrl
+        this.partnerContainer = payload.container ?? 'browser'
         this.partnerUiFlags = { ...payload.uiFlags }
       },
       clearPartnerSession(): void {
@@ -193,6 +196,10 @@ export const useGameStore = defineStore(
         this.partnerRoomId = 0
         this.partnerMatchId = 0
         this.partnerReturnUrl = ''
+        this.partnerContainer = 'browser'
+        if (typeof document !== 'undefined') {
+          document.documentElement.removeAttribute('data-partner-container')
+        }
         this.partnerUiFlags = {
           hide_recharge: false,
           hide_withdraw: false,
@@ -222,6 +229,7 @@ export const useGameStore = defineStore(
         'partnerRoomId',
         'partnerMatchId',
         'partnerReturnUrl',
+        'partnerContainer',
         'partnerUiFlags',
       ],
     },

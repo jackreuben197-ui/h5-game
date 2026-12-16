@@ -187,7 +187,6 @@ const expandedGroupMap = ref<Record<string, boolean>>(
 )
 const listScrollRef = ref<HTMLElement | null>(null)
 const listScrollRestored = ref(false)
-const clubPage = ref<HTMLElement | null>(null)
 const announceExpanded = ref(false)
 const showSafetyGuardPopup = ref(false)
 const showClubNoticePopup = ref(false)
@@ -1187,7 +1186,6 @@ const handleBack = () => {
 
 <template>
   <div
-    ref="clubPage"
     class="page-shell room-list-page club-lobby-page themeType2"
     :class="{ 'room-list-page--channel': showChannelTabbar }"
     :style="[backgroundStyle, pageStyle]"
@@ -1452,7 +1450,7 @@ const handleBack = () => {
 
       <SafetyGuardDialog v-model:show="showSafetyGuardPopup" :tribe-id="selectedTribeId" />
     </div>
-    <MainBottomTab v-if="showChannelTabbar" :refraction-source="clubPage" />
+    <MainBottomTab v-if="showChannelTabbar" />
   </div>
 </template>
 

@@ -153,68 +153,6 @@ function paneClasses(location: RouteLocationNormalizedLoaded) {
 }
 const isGuestPreview = computed(() => !gameStore.isRealUser)
 
-const isBottomTabCompact = ref(false)
-const SCROLL_COLLAPSE_DISTANCE = 24
-const SCROLL_EXPAND_DISTANCE = 12
-const TAB_EXPAND_SETTLE_MS = 360
-interface ScrollState {
-  top: number
-  direction: number
-  distance: number
-  revision: number
-}
-const scrollStates = new WeakMap<HTMLElement, ScrollState>()
-let scrollRevision = 0
-let expandUntil = performance.now() + TAB_EXPAND_SETTLE_MS
-
-function expandBottomTab(): void {
-  isBottomTabCompact.value = false
-  scrollRevision += 1
-  // 点击和路由切换后的惯性滚动、滚动位置恢复不能立即把底栏再次缩小。
-  expandUntil = performance.now() + TAB_EXPAND_SETTLE_MS
-}
-
-function handleContentScroll(event: Event): void {
-  const element = event.target
-  if (!(element instanceof HTMLElement)) return
-  const maxTop = Math.max(0, element.scrollHeight - element.clientHeight)
-  if (maxTop === 0) return
-  // 兼容 Safari 顶部/底部回弹；每个嵌套滚动区分别累计方向和距离。
-  const top = Math.min(maxTop, Math.max(0, element.scrollTop))
-  const state = scrollStates.get(element) ?? { top: 0, direction: 0, distance: 0, revision: scrollRevision }
-  scrollStates.set(element, state)
-  if (state.revision !== scrollRevision) {
-    // 保留点击前的位置基线，避免停在列表中段时 1px 的滚动也触发缩小。
-    state.direction = 0
-    state.distance = 0
-    state.revision = scrollRevision
-  }
-  const delta = top - state.top
-  state.top = top
-  if (performance.now() < expandUntil) {
-    state.direction = 0
-    state.distance = 0
-    return
-  }
-  if (delta === 0) return
-  if (top <= 0) {
-    isBottomTabCompact.value = false
-    state.direction = 0
-    state.distance = 0
-    return
-  }
-  const direction = Math.sign(delta)
-  state.distance = direction === state.direction ? state.distance + Math.abs(delta) : Math.abs(delta)
-  state.direction = direction
-  const threshold = direction > 0 ? SCROLL_COLLAPSE_DISTANCE : SCROLL_EXPAND_DISTANCE
-  if (state.distance >= threshold) {
-    isBottomTabCompact.value = direction > 0
-    state.distance = 0
-  }
-}
-
-watch(() => route.fullPath, expandBottomTab, { flush: 'post' })
-
 async function fetchUserInfoOnEnter(): Promise<void> {
   const token = gameStore.sessionToken.trim()
   // 体验账号只做预览，真实账号资料由会话层统一同步。
@@ -334,8 +272,7 @@ watch(
 
 <template>
   <div ref="deck" class="main-tab-deck" @touchstart.passive="swipe.start" @touchmove="swipe.move"
-    @touchend="swipe.end" @touchcancel="swipe.cancel" @click.capture="swipe.guardClick"
-    @scroll.capture.passive="handleContentScroll">
+    @touchend="swipe.end" @touchcancel="swipe.cancel" @click.capture="swipe.guardClick">
     <div v-for="[key, location] in panes" :key="scope + key" :data-tab-pane="key"
       class="main-layout" :class="paneClasses(location)" :style="backgroundStyle(location)"
       :inert="key !== activeKey" :aria-hidden="key !== activeKey">
@@ -345,13 +282,7 @@ watch(
         </section>
       </div>
     </div>
-    <MainBottomTab
-      v-if="!hideBottomMenu"
-      ref="bottomMenu"
-      :compact="isBottomTabCompact"
-      :refraction-source="deck"
-      @expand="expandBottomTab"
-    />
+    <MainBottomTab v-if="!hideBottomMenu" ref="bottomMenu" />
   </div>
 </template>
 
@@ -441,18 +372,18 @@ watch(
   touch-action: pan-y;
   overscroll-behavior-y: none;
   padding: calc(var(--app-content-safe-area-top, env(safe-area-inset-top)) + 0.2rem)
-    env(safe-area-inset-right, 0px) calc(var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)) + 2.72rem)
+    env(safe-area-inset-right, 0px) calc(env(safe-area-inset-bottom) + 2.72rem)
     env(safe-area-inset-left, 0px);
 }
 
 .main-layout--home .main-layout-content {
   background: #222627;
   padding-top: var(--app-content-safe-area-top, env(safe-area-inset-top));
-  padding-bottom: calc(var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)) + 2rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 2rem);
 }
 
 .main-layout.is-version-b .main-layout-content {
-  padding-bottom: calc(var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)) + 2.5rem);
+  padding-bottom: calc(env(safe-area-inset-bottom) + 2.5rem);
 }
 
 .main-tab-deck {

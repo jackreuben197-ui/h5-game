@@ -6,7 +6,7 @@ import { useUserInfoStore } from '@/stores/userInfo'
 import { useWalletStore } from '@/stores/wallet'
 import BellButton from '@/components/Button/BellButton.vue'
 import CustomerServiceChatPopup from '@/views/wallet/components/CustomerServiceChatPopup.vue'
-import { resolveMatchOrderChatTarget, subscribeCsOrderChat } from './channel'
+import { resolveMatchOrderChatTarget, subscribeCsOrderChat, type MatchOrderChatClub } from './channel'
 import type { ClubFundOrderListOrderInfo } from '@/api/models/order'
 
 const userInfoStore = useUserInfoStore()
@@ -19,11 +19,13 @@ const csChatProps = ref<{
   supportUserId: number
   clubId: number | undefined
   orderClubId: number | undefined
+  orderClub: MatchOrderChatClub | undefined
 }>({
   tribeId: 0,
   supportUserId: 0,
   clubId: undefined,
   orderClubId: undefined,
+  orderClub: undefined,
 })
 
 const isLoggedIn = computed(() => !!userInfoStore.userInfo?.user?.p_u_id)
@@ -67,6 +69,7 @@ async function openChat(clubId?: number) {
     supportUserId: target.supportUserId,
     clubId: target.clubId,
     orderClubId,
+    orderClub: target.club,
   }
   csChatOpen.value = true
 }
@@ -120,6 +123,7 @@ watch(isLoggedIn, (val) => {
       :support-user-id="csChatProps.supportUserId"
       :club-id="csChatProps.clubId"
       :order-club-id="csChatProps.orderClubId"
+      :order-club="csChatProps.orderClub"
       :orders="walletStore.csChatOrders"
       @close="csChatOpen = false"
     />

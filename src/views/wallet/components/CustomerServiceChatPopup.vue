@@ -27,6 +27,7 @@ const props = withDefaults(
     /** 撮合聊天频道所属 club_id（联盟级频道为 0），优先于 currentClub */
     clubId?: number
     orderClubId?: number
+    orderClub?: { club_name?: string; logo?: string }
   }>(),
   {
     orderType: 'recharge',
@@ -205,6 +206,7 @@ const isApproved = computed(() => orderStatus.value === 2)
 
 const headerClub = computed(
   () =>
+    props.orderClub ??
     userInfoStore.clubList.find((club) => Number(club.club_id) === props.orderClubId) ??
     userInfoStore.currentClub ??
     userInfoStore.clubList[0],

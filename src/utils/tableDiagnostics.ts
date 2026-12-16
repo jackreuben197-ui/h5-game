@@ -12,11 +12,14 @@ export interface LogSnapshot {
 }
 export interface Delivery {
   dailyAt: number
+  // Only used by local capacity pruning. Never schedules a delivery.
+  protectedWindow?: { time: number, from: number }
+  // Legacy persisted fields, retired on the next scheduler check.
   incident?: { time: number, from: number }
   cooldown?: number
   retryAt?: number
   lease?: { id: string, until: number }
-  pending?: { url: string, snapshot: LogSnapshot, incidentTime: number }
+  pending?: { url: string, snapshot: LogSnapshot, incidentTime?: number }
 }
 const MAX_PENDING = 24
 let session = ''
@@ -92,7 +95,7 @@ export async function updateDelivery<T>(id: string, edit: (state: Delivery) => T
 // Protect recent pre-interruption rows during capacity pruning, never beyond the age/count cap.
 function prune(store: IDBObjectStore, overflow: number) {
   const states = store.transaction.objectStore(DELIVERY)
-  const cache = new Map<string, Delivery['incident']>()
+  const cache = new Map<string, Delivery['protectedWindow']>()
   const request = store.openCursor()
   const required = overflow
   let deleted = 0
@@ -126,7 +129,7 @@ function prune(store: IDBObjectStore, overflow: number) {
     }
     if (cache.has(row.owner)) return step()
     const state = states.get(row.owner)
-    state.onsuccess = () => { cache.set(row.owner, state.result?.incident); step() }
+    state.onsuccess = () => { cache.set(row.owner, state.result?.protectedWindow ?? state.result?.incident); step() }
   }
 }
 
@@ -158,7 +161,7 @@ async function append(rows: Row[]): Promise<void> {
         }
         const state: Delivery = request.result ?? { dailyAt: row.time + DAY }
         const lastCheckpoint = row.event === 'screen.fault' ? row.time : row.time - row.values[0]
-        state.incident = { time: row.time, from: lastCheckpoint - 15 * 60000 }
+        state.protectedWindow = { time: row.time, from: lastCheckpoint - 15 * 60000 }
         states.put(state, row.owner)
       }
     }

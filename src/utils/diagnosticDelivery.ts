@@ -7,12 +7,21 @@ import { postMiscReportFeedbackQuestIonApi } from '@/api/misc'
 import { DAY, diagnosticFile, flushDiagnostics, MAX_AGE, updateDelivery, type Delivery } from './tableDiagnostics'
 
 const RETRY = 5 * 60000
-const COOLDOWN = 30 * 60000
 function nextDue(state: Delivery): number {
+  // Drop legacy incident jobs without acknowledging or deleting their local events.
+  if (state.incident) {
+    state.protectedWindow ??= state.incident
+    delete state.incident
+  }
+  delete state.cooldown
+  if (state.pending?.incidentTime) {
+    delete state.pending
+    delete state.retryAt
+  }
   if (state.pending && state.pending.snapshot.lastTime < Date.now() - MAX_AGE) delete state.pending
-  if (state.incident && state.incident.time < Date.now() - MAX_AGE) delete state.incident
-  // A failed second step already has a file, so resume it before taking another snapshot.
-  const due = state.pending ? 0 : state.incident ? state.cooldown ?? 0 : state.dailyAt
+  if (state.protectedWindow && state.protectedWindow.time < Date.now() - MAX_AGE) delete state.protectedWindow
+  // Only resume a daily file whose feedback registration failed.
+  const due = state.pending ? 0 : state.dailyAt
   return Math.max(due, state.retryAt ?? 0, state.lease?.until ?? 0)
 }
 
@@ -27,9 +36,9 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
     const due = nextDue(state)
     if (due > Date.now()) return { due }
     state.lease = { id: leaseId, until: Date.now() + 120000 }
-    return { due: 0, incidentTime: state.incident?.time ?? 0, pending: state.pending }
+    return { due: 0, pending: state.pending }
   })
-  if (!('incidentTime' in claim)) return claim.due
+  if (!('pending' in claim)) return claim.due
   const assertLease = (state: Delivery) => {
     if (state.lease?.id !== leaseId) throw new Error('Diagnostic lease expired')
   }
@@ -50,7 +59,7 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
       if (upload.code !== 0 || typeof upload.data !== 'string' || !upload.data.trim()) {
         throw new Error('Diagnostic upload failed')
       }
-      const pending = { url: upload.data.trim(), snapshot, incidentTime: claim.incidentTime ?? 0 }
+      const pending = { url: upload.data.trim(), snapshot }
       await updateDelivery(id, state => {
         assertLease(state)
         state.pending = pending
@@ -58,19 +67,15 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
       batch = pending
     }
     assertCurrent()
-    const { url, incidentTime, snapshot } = batch
-    const title = incidentTime ? 'H5游戏日志(异常中断)' : 'H5游戏日志(每日)'
+    const { url, snapshot } = batch
+    const title = 'H5游戏日志(每日)'
     const report = await postMiscReportFeedbackQuestIonApi({
       title, log_url: url, description: title,
     }, options)
     if (report.code !== 0) throw new Error('Diagnostic report failed')
     return await updateDelivery(id, state => {
       assertLease(state)
-      if (incidentTime) {
-        state.cooldown = Date.now() + COOLDOWN
-        if (state.incident?.time === incidentTime) delete state.incident
-      }
-      // Both automatic paths include all retained events for this account.
+      if (state.protectedWindow && state.protectedWindow.time <= snapshot.lastTime) delete state.protectedWindow
       state.dailyAt = Date.now() + DAY
       delete state.pending
       delete state.lease

@@ -76,21 +76,22 @@ export async function resolveMatchOrderChatTarget(
   const tribeId = Number(club.tribe_id || 0)
   if (!hasOwnSupport && tribeId <= 0) return null
 
-  const target = hasOwnSupport ? { clubId, tribeId: 0 } : { clubId: 0, tribeId }
   const orderClub = { club_name: club.club_name, logo: club.logo }
-  try {
-    const response = await postChatSupportChannelListApi(
-      { im_service_types: [MATCH_ORDER_IM_SERVICE_TYPE], limit: 100, offset: 0 },
-      { suppressBusinessToast: true },
-    )
-    const rows = response.code === 0 ? (response.data?.list ?? []) : []
-    const row = rows.find(
+  const rows = await postChatSupportChannelListApi(
+    { im_service_types: [MATCH_ORDER_IM_SERVICE_TYPE], limit: 100, offset: 0 },
+    { suppressBusinessToast: true },
+  )
+    .then((response) => (response.code === 0 ? (response.data?.list ?? []) : []))
+    .catch(() => [])
+  const findRow = (rowClubId: number, rowTribeId: number) =>
+    rows.find(
       (item) =>
-        Number(item.club_id || 0) === target.clubId &&
-        Number(item.tribe_id || 0) === target.tribeId,
+        Number(item.club_id || 0) === rowClubId && Number(item.tribe_id || 0) === rowTribeId,
     )
-    return { ...target, club: orderClub, supportUserId: Number(row?.support_user_id || 0) }
-  } catch {
-    return { ...target, club: orderClub, supportUserId: 0 }
-  }
+  const hasLegacyAllianceRow = !hasOwnSupport && !!findRow(0, tribeId)
+  const target = hasOwnSupport
+    ? { clubId, tribeId: 0 }
+    : { clubId: hasLegacyAllianceRow ? 0 : clubId, tribeId }
+  const row = findRow(target.clubId, target.tribeId)
+  return { ...target, club: orderClub, supportUserId: Number(row?.support_user_id || 0) }
 }

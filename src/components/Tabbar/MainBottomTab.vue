@@ -819,14 +819,8 @@ onBeforeUnmount(() => {
   overflow: visible;
 
   @include theme-light-own {
-    --tabbar-tint: rgba(250, 253, 255, 0.17);
-    --tabbar-fallback-tint: rgba(250, 253, 255, 0.9);
-    --tabbar-backdrop: blur(4px) saturate(1.14);
-    --tabbar-rim-top: rgba(255, 255, 255, 0.72);
-    --tabbar-rim-middle: rgba(255, 255, 255, 0.26);
-    --tabbar-rim-bottom: rgba(255, 255, 255, 0.28);
-    --tabbar-body-edge: rgba(244, 249, 255, 0.22);
-    --tabbar-body-center: rgba(244, 249, 255, 0.47);
+    --tabbar-body-edge: rgba(19, 24, 33, 0.8);
+    --tabbar-body-center: rgba(19, 24, 33, 0.85);
   }
 }
 
@@ -843,16 +837,6 @@ onBeforeUnmount(() => {
   --tabbar-rim-bottom: rgba(255, 255, 255, 0.07);
   --tabbar-body-edge: rgba(0, 0, 0, 0.045);
   --tabbar-body-center: rgba(0, 0, 0, 0.12);
-
-  @include theme-light-own {
-    --tabbar-tint: rgba(0, 0, 0, 0.035);
-    --tabbar-backdrop: blur(1.15px);
-    --tabbar-rim-top: rgba(255, 255, 255, 0.25);
-    --tabbar-rim-middle: rgba(255, 255, 255, 0.08);
-    --tabbar-rim-bottom: rgba(255, 255, 255, 0.07);
-    --tabbar-body-edge: rgba(0, 0, 0, 0.045);
-    --tabbar-body-center: rgba(0, 0, 0, 0.12);
-  }
 }
 
 .tabbar-material {
@@ -887,11 +871,6 @@ onBeforeUnmount(() => {
   display: none;
   fill: #000;
   opacity: 0.2;
-
-  @include theme-light-own {
-    display: block;
-    opacity: 0.12;
-  }
 }
 
 .tabbar-stroke {
@@ -994,10 +973,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-wrap: balance;
   text-shadow: 0 0 2px rgba(0, 0, 0, 0.75);
-
-  @include theme-light-own {
-    text-shadow: 0 0 2px rgba(255, 255, 255, 0.9);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

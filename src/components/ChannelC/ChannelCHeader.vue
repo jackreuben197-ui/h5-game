@@ -53,7 +53,7 @@ const balanceFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 })
 const balanceText = computed(() =>
-  balance.value === undefined ? '—' : `¥${balanceFormatter.format(balance.value / 100)}`,
+  balance.value === undefined ? '—' : balanceFormatter.format(balance.value / 100),
 )
 const router = useRouter()
 const { isDark } = useTheme()

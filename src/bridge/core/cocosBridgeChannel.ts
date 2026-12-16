@@ -17,6 +17,7 @@ import {
 import StorageKey from '@/constants/storageKey'
 import { createLogger } from '@/utils/logger'
 import { isH5OnlyDevMode } from '@/utils/h5OnlyDev'
+import { sceneStartup } from '@/utils/sceneStartup'
 import { localStore } from '@/utils/localStore'
 import { showGameToast } from '@/components/Toast'
 import { showLocalBridgeDialog } from '../channels/dialogChannel'
@@ -353,12 +354,13 @@ export function sendBridgeMessage<TPayload>(
 
 // 进入牌桌前校验 cocos 是否就绪：窗口期内 toast 等待提示，超出窗口期弹窗提示刷新。
 // 返回 true 表示可以继续发送进入牌桌消息。
-function ensureCocosReadyForEnter(): boolean {
+function ensureCocosReadyForEnter(kind: 1 | 2): boolean {
   if (bridgeHandshakeDone) {
     return true
   }
 
   const elapsed = h5ReadyTime > 0 ? Date.now() - h5ReadyTime : 0
+  sceneStartup.blocked(kind, elapsed, elapsed > COCOS_READY_TIMEOUT_MS)
   if (elapsed <= COCOS_READY_TIMEOUT_MS) {
     showGameToast(t('UIBridge_SceneNotReady'))
   } else {
@@ -379,7 +381,7 @@ function ensureCocosReadyForEnter(): boolean {
 
 // 业务快捷方法：请求 Cocos 进入普通牌桌。
 export function enterTable(payload: EnterTablePayload): BridgeMessage<EnterTablePayload> | null {
-  if (!ensureCocosReadyForEnter()) {
+  if (!ensureCocosReadyForEnter(1)) {
     return null
   }
 
@@ -390,7 +392,7 @@ export function enterTable(payload: EnterTablePayload): BridgeMessage<EnterTable
 
 // 业务快捷方法：请求 Cocos 进入 MTT 赛事牌桌。
 export function enterMtt(payload: EnterMttPayload): BridgeMessage<EnterMttPayload> | null {
-  if (!ensureCocosReadyForEnter()) {
+  if (!ensureCocosReadyForEnter(2)) {
     return null
   }
 
@@ -424,11 +426,12 @@ function normalizeMessageRoute(raw: SubscribeCocosMessagesOptions['msgtype']): M
   return 'all'
 }
 
-function markBridgeHandshakeDone(): void {
+function markBridgeHandshakeDone(point: 1 | 2): void {
   if (bridgeHandshakeDone) {
     return
   }
   bridgeHandshakeDone = true
+  sceneStartup.bridge(point, h5ReadyTime)
   log.info('[handshake] done')
   handshakeDoneHandlers.forEach((handler) => handler())
 }
@@ -504,7 +507,7 @@ function handleHandshakeMessage(message: BridgeMessage): void {
     markCcReady()
     sendBridgeMessage(BRIDGE_ACTION.H5_ACK, {}, { msgtype: BRIDGE_MSG_TYPE.H5 })
     log.info('[handshake] send h5Ack')
-    markBridgeHandshakeDone()
+    markBridgeHandshakeDone(1)
     maybeSendH5Ready()
     return
   }
@@ -515,7 +518,7 @@ function handleHandshakeMessage(message: BridgeMessage): void {
       source: message.source,
     })
     markCcReady()
-    markBridgeHandshakeDone()
+    markBridgeHandshakeDone(2)
     return
   }
 }
@@ -664,5 +667,6 @@ if (typeof window !== 'undefined') {
     )
   })
   h5ReadyTime = Date.now()
+  sceneStartup.bridge(0, h5ReadyTime)
   maybeSendH5Ready()
 }

@@ -112,6 +112,7 @@ test('late safe area is forwarded after the Cocos handshake without resending to
     '@/utils/localStore': { localStore: { getItem: () => 'existing-token' } },
     '@/utils/logger': { createLogger: () => ({ info() {}, debug() {}, warn() {} }) },
     '@/utils/h5OnlyDev': { isH5OnlyDevMode: () => h5Only },
+    '@/utils/sceneStartup': { sceneStartup: { bridge() {} } },
     '@/components/Toast': {}, '../channels/dialogChannel': {},
     '@/i18n': { t: (key: string) => key },
   }

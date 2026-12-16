@@ -21,6 +21,22 @@
 
 提交时将当前账号最近 48 小时内的记录作为 `file` 发往 `/api/oss/upload/log`，再将返回地址作为 `log_url` 随 `/api/misc/report/feedback_question` 发送。日志读取或上传失败时仍提交文字，后台可根据 `log_url` 判断是否收到附件。留言提交失败时保留草稿。文件名为 `h5-dx-v1-<时间戳>.gz`，不支持压缩流时为 `.txt`。解压后每行一个 JSON 对象。按 `session` 区分会话，按 `seq` 查看先后顺序，`time` 是 Unix 毫秒时间戳。
 
+#### 游戏场景加载失败
+
+先按 session 查 scene.blocked，判断点击时是仍在加载、已有失败，还是已挂载但尚未完成握手。再看同会话的 scene.failed、scene.step 和 scene.bridge。启动早于账号确认时，只在内存暂存最多 12 条启动记录，并使用原始时间写入首个真实账号。未确认账号就关闭页面可能没有日志。只有异常和入桌拦截会要求立即刷写这些启动记录，上传仍沿用每日及留言机制。
+
+| 事件 | values 从左到右，耗时单位毫秒 |
+| --- | --- |
+| scene.start | 构建号高 32 位、低 32 位、样式表数量、启动时 performance.now、环境位 |
+| scene.step | 刚进入的阶段、上一阶段耗时、启动累计耗时、环境位 |
+| scene.failed | 失败阶段、错误类别、阶段耗时、累计耗时、CSS 文件序号（从 0 开始，其他为 -1）、资源 HTTP 状态（0 未知）、环境位、构建号高位、低位 |
+| scene.bridge | 0 H5 就绪、1 首次由 ccReady 完成握手、2 首次由 ccAck 完成握手。随后为距 H5 就绪毫秒、当前阶段、距 DX 启动毫秒、环境位。无起点时为 -1 |
+| scene.blocked | 1 普通桌或 2 赛事桌、是否弹刷新框、距 H5 就绪毫秒、当前阶段、停留毫秒、错误类别、环境位、构建号高位、低位 |
+
+阶段 0 无 DX 启动记录、1 样式组、2 JS 入口导入、3 运行时配置、4 挂载、5 挂载完成。握手可在挂载期间完成。错误类别 0 未捕获失败、1 样式加载错误、2 其他、3 TypeError、4 SyntaxError、5 NetworkError、6 SecurityError、7 AbortError、8 ReferenceError。脚本导入的 TypeError 可能源自依赖模块、网络或执行错误。HTTP 状态仅为浏览器能提供的目标资源状态，不能据此推断依赖文件的状态。
+
+环境位按位相加，1 离线、2 后台、4 已设 CC_READY、8 存在 CocosBridge、16 存在 H5Bridge。scene.start 只含前两位。构建号分高低两段，各转为 8 位十六进制补零后拼接，对照 web-mobile/version.json 的 buildId。开发入口无发布号，两段均为 0。未保存异常原文、资源完整地址、Token 或桌号。
+
 #### 网络与卡顿
 
 优先按玩家反馈时间和 session 查看同一分钟的记录。时间单位为毫秒。host 只含主机名，不含协议、端口、路径或查询参数。route 为去掉 /api 前缀的已知接口模板，数字 ID 替换为 :id，未收录的接口统一为 /other。新增业务接口时同步维护 src/utils/networkRoutes.ts。来源 1 网页、2 H5 API、3 DX API、4 WebSocket。请求耗时含客户端处理、网络和服务端等待，不能直接归为服务器耗时。

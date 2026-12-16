@@ -30,6 +30,7 @@ export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.pa
   | 'dx.cancel' | 'dx.asset' | 'dx.load' | 'dx.sound' | 'dx.build'
 type NetworkEvent = 'net.host' | 'api.sample' | 'api.issue' | 'ws.rtt' | 'ws.backlog' | 'ws.connect' | 'ws.high' | 'net.action' | 'net.render' | 'ui.pause'
 type EventName = DxEvent | NetworkEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
+  | 'scene.start' | 'scene.step' | 'scene.failed' | 'scene.bridge' | 'scene.blocked'
   | 'screen.fault' | 'screen.recovered' | 'screen.sample' | 'table.orphan' | 'table.last' | 'restart'
   | 'ws.sample' | 'ws.slow' | 'log.health' | 'dom.sample' | 'stack' | 'table.request'
   | 'ws.open' | 'ws.close' | 'ws.error' | 'ws.retry' | 'ws.restored' | 'ws.failed'
@@ -176,6 +177,9 @@ async function append(rows: Row[]): Promise<void> {
 }
 
 let owner = ''
+// Startup may finish before configReady restores the first real account.
+// Never queue other events, nor carry measurements across sign-out.
+const earlyScene: Pick<Row, 'event' | 'values' | 'time'>[] = []
 let pending: Row[] = []
 let writing: Promise<void> | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -218,9 +222,12 @@ export function logNetworkEvent(event: NetworkEvent, values: number[], host?: st
   appendEvent(event, values, host, route)
 }
 
-function appendEvent(event: EventName, values: number[], host?: string, route?: string) {
-  if (!owner) return
-  const time = Date.now()
+function appendEvent(event: EventName, values: number[], host?: string, route?: string, time = Date.now()) {
+  if (!owner) {
+    if (!session && event.startsWith('scene.') && earlyScene.length < 12)
+      earlyScene.push({ event, values, time })
+    return
+  }
   if (['error', 'rejection', 'resource', 'ws.error', 'stack', 'dx.asset', 'ws.slow'].includes(event)) {
     if (time - (lastFault.get(event) ?? 0) < 2000) return
     lastFault.set(event, time)
@@ -235,6 +242,7 @@ function appendEvent(event: EventName, values: number[], host?: string, route?: 
   if (event === 'deal' || event === 'winner' || event === 'clear' || event === 'pagehide'
     || event === 'hidden' || event === 'boot' || event === 'error' || event === 'rejection'
     || event === 'mount.failed' || event === 'ws.close' || event === 'sample'
+    || event === 'scene.failed' || event === 'scene.blocked'
     || event === 'table.enter' || event === 'table.exit' || event === 'contextlost'
     || (event.startsWith('dx.') && !['dx.bet', 'dx.fold', 'dx.sound'].includes(event))
     || event === 'stall' || event === 'table.interrupted'
@@ -255,6 +263,7 @@ export function setDiagnosticAccount(userId: string): void {
   if (!owner) return
   session = Math.random().toString(36).slice(2, 12)
   sequence = 0
+  for (const row of earlyScene.splice(0)) appendEvent(row.event, row.values, undefined, undefined, row.time)
   const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches
     || (navigator as Navigator & { standalone?: boolean }).standalone

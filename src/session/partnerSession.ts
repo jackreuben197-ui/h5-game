@@ -3,8 +3,15 @@ import {
   postPartnerTicketLoginApi,
   type PartnerTicketLoginResponse,
 } from '@/api/user'
-import { enterMtt, enterTable } from '@/bridge/core/cocosBridgeChannel'
+import { getRoomsDetailApi, postRoomcenterRoomInfoApi } from '@/api/roomcenter'
+import type { RoomRecord } from '@/api/models/roomcenter'
+import {
+  enterMtt,
+  enterTable,
+  type EnterTablePayload,
+} from '@/bridge/core/cocosBridgeChannel'
 import { setLocale } from '@/i18n'
+import { LoginSession } from '@/session/loginSession'
 import { pinia } from '@/stores/pinia'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -108,24 +115,72 @@ export async function bootstrapPartnerSession(): Promise<PartnerTicketLoginRespo
       // 忽略独立 H5 未挂载牌桌时的消息异常
     }
 
-    // 模式二（仅牌桌接入）：直接通过 Bridge 拉起目标牌桌或 MTT 比赛
+    // 模式二（仅牌桌接入）：先确保 WS 建连并拉取完整房间信息，再通过 Bridge 拉起目标牌桌或 MTT 比赛
     if (data.entry_mode === 2) {
       const targetRoomId = data.room_id || params.roomId
       const targetMatchId = data.match_id || params.matchId
+      let wsPort = 0
+      try {
+        wsPort = await LoginSession.EnsureWS()
+      } catch (wsErr) {
+        log.warn('partner mode2 EnsureWS failed:', wsErr)
+      }
       if (targetMatchId > 0) {
         tableEnteredInPartnerMode = true
         enterMtt({
+          userName: gameStore.loginNickname || gameStore.loginAccount || data.partner_user_id,
+          userId: gameStore.loginUserId || String(data.user_id),
           token: data.token,
+          websocketPort: wsPort,
+          clubId: data.club_id,
           matchId: targetMatchId,
           roomId: targetRoomId || 0,
         } as unknown as Parameters<typeof enterMtt>[0])
       } else if (targetRoomId > 0) {
-        tableEnteredInPartnerMode = true
-        enterTable({
+        let roomRecord: Partial<RoomRecord> | null = null
+        try {
+          const detailResp = await getRoomsDetailApi({ room_ids: [targetRoomId], room_type: 0 })
+          const matched = detailResp?.data?.records?.find((r) => Number(r.rid) === targetRoomId)
+          if (matched) {
+            roomRecord = matched
+          }
+        } catch (err) {
+          log.warn('partner mode2 getRoomsDetailApi failed:', err)
+        }
+        if (!roomRecord) {
+          try {
+            const infoResp = await postRoomcenterRoomInfoApi({ room_id: targetRoomId })
+            const rec = infoResp?.data?.data || (infoResp?.data?.room as Partial<RoomRecord> | undefined)
+            if (rec) {
+              roomRecord = rec
+            }
+          } catch (err) {
+            log.warn('partner mode2 postRoomcenterRoomInfoApi failed:', err)
+          }
+        }
+
+        const resolvedRoomInfo: RoomRecord = {
+          ...(roomRecord || {}),
+          rid: targetRoomId,
+          room_type: Number(roomRecord?.room_type ?? 0),
+          club_id: Number(roomRecord?.club_id ?? data.club_id),
+        } as RoomRecord
+
+        const tablePayload: EnterTablePayload = {
+          userName: gameStore.loginNickname || gameStore.loginAccount || data.partner_user_id,
+          userId: gameStore.loginUserId || String(data.user_id),
           token: data.token,
-          roomId: targetRoomId,
-          clubId: data.club_id,
-        } as unknown as Parameters<typeof enterTable>[0])
+          websocketPort: wsPort,
+          from: 'h5-partner-table',
+          clubId: Number(resolvedRoomInfo.club_id) || data.club_id,
+          clubRandomId: Number((roomRecord as Record<string, unknown> | null)?.club_rid ?? 0) || 0,
+          roomId: String(targetRoomId),
+          roomName: String(resolvedRoomInfo.name ?? ''),
+          roomInfo: resolvedRoomInfo,
+        }
+        tableEnteredInPartnerMode = true
+        enterTable(tablePayload)
+        gameStore.setLastEnterTable(tablePayload)
       }
     }
 

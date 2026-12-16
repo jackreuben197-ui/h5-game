@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { syncPartnerWalletOutOnExit } from '@/session/partnerSession'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import FilterTabbar from '@/components/Tabbar/FilterTabbar.vue'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
@@ -604,6 +605,14 @@ async function handleBuyinRecharge(payload: { clubId: number }): Promise<void> {
 }
 
 /* ===== 子组件事件处理 ===== */
+function handleHeaderBack(): void {
+  if (gameStore.isPartnerTableOnlyMode) {
+    void syncPartnerWalletOutOnExit('LEAVE_MTT_DETAIL')
+    return
+  }
+  router.back()
+}
+
 function handlePlayersRefresh(mode: 'rank' | 'hunter'): void {
   void loadPlayersData(mode)
 }
@@ -641,7 +650,7 @@ async function handleEnterTable(rid: number): Promise<void> {
     <div class="bg-overlay"></div>
 
     <!-- 顶部返回 -->
-    <HeaderBack :title="pageTitle" />
+    <HeaderBack :title="pageTitle" @back="handleHeaderBack" />
 
     <!-- Tab 筛选 -->
     <FilterTabbar v-model="activeTab" :tabs="tabs" active-bg="pill" class="filter-bar" />

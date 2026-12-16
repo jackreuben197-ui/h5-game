@@ -29,6 +29,7 @@ interface GameState {
   partnerRoomId: number
   partnerMatchId: number
   partnerReturnUrl: string
+  partnerContainer: 'browser' | 'webview' | 'pwa'
   partnerUiFlags: PartnerUiFlags
 }
 

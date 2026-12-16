@@ -5,12 +5,10 @@ import {
 } from '@/api/user'
 import { getRoomsDetailApi, postRoomcenterRoomInfoApi } from '@/api/roomcenter'
 import type { RoomRecord } from '@/api/models/roomcenter'
-import {
-  enterMtt,
-  enterTable,
-  type EnterTablePayload,
-} from '@/bridge/core/cocosBridgeChannel'
+import { enterTable } from '@/bridge/core/cocosBridgeChannel'
+type EnterTablePayload = Parameters<typeof enterTable>[0]
 import { setLocale } from '@/i18n'
+import router from '@/router'
 import LoginSession from '@/session/loginSession'
 import { pinia } from '@/stores/pinia'
 import { useGameStore } from '@/stores/game'
@@ -126,16 +124,11 @@ export async function bootstrapPartnerSession(): Promise<PartnerTicketLoginRespo
         log.warn('partner mode2 EnsureWS failed:', wsErr)
       }
       if (targetMatchId > 0) {
-        tableEnteredInPartnerMode = true
-        enterMtt({
-          userName: gameStore.loginNickname || gameStore.loginAccount || data.partner_user_id,
-          userId: gameStore.loginUserId || String(data.user_id),
-          token: data.token,
-          websocketPort: wsPort,
-          clubId: data.club_id,
-          matchId: targetMatchId,
-          roomId: targetRoomId || 0,
-        } as unknown as Parameters<typeof enterMtt>[0])
+        // MTT 必须进入赛事详情/报名页，不允许跳过报名直接进入牌桌
+        await router.replace({
+          name: 'mtt-detail',
+          query: { id: String(targetMatchId) },
+        })
       } else if (targetRoomId > 0) {
         let roomRecord: Partial<RoomRecord> | null = null
         try {

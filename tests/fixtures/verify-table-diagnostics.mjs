@@ -92,7 +92,7 @@ try {
     packet.write('private-cards', 55)
     wire.send(packet)
   }
-  for (const code of [1112, 1119, 1103]) serverPacket(code)
+  for (const code of [2, 1112, 1119, 1103]) serverPacket(code)
   await page.evaluate(() => {
     window.emitDX('dx.deal', 0)
     window.emitDX('dx.deal', 1)
@@ -112,6 +112,17 @@ try {
   // One throttled timer callback, then a background gap and resume. Only the visible
   // delay should be reported, and a clean exit should remove the tab checkpoint.
   await page.clock.fastForward(32000)
+  await page.evaluate(() => {
+    const emit = detail => window.dispatchEvent(new CustomEvent('dx:network', {detail}))
+    const host = 'api.example.invalid'
+    const start = performance.now() - 1600
+    emit({kind:'host', host})
+    for (let i = 0; i < 3; i++) emit({kind:'api', host, start, path:'/api/user/room/bringin/987654321', status:200, result:0})
+    emit({kind:'api', host, start, path:'/private-secret', status:0, result:2})
+    emit({kind:'host', host:'invalid.test/?token=test-secret'})
+    emit({kind:'render', ms:330})
+    emit({kind:'action', action:3, ms:903, prepare:12, result:0})
+  })
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true })
     document.dispatchEvent(new Event('visibilitychange'))
@@ -189,6 +200,23 @@ try {
   const frames = log.find(r => r.event === 'stack' && r.values[0] === 1).values
   assert.deepEqual(frames, [1, frames[1], 32, 42, frames[1], 4, 5])
   assert.ok(log.some(r => r.event === 'ws.sample' && r.values[0] >= 3))
+  assert.ok(log.some(r => r.event === 'net.host' && r.values[0] === 1 && r.host === base.hostname))
+  assert.ok(log.some(r => r.event === 'net.host' && r.values[0] === 2 && r.host))
+  assert.ok(log.some(r => r.event === 'api.sample' && r.values[0] === 2 && r.values[1] > 0))
+  assert.ok(!log.some(r => ['/oss/upload/log','/misc/report/feedback_question'].includes(r.route)))
+  assert.ok(log.some(r => r.event === 'ws.connect' && r.host === '127.0.0.1'))
+  assert.ok(log.some(r => r.event === 'ws.rtt' && r.values[0] >= 1))
+  assert.ok(log.some(r => r.event === 'ws.backlog' && r.values[0] >= 2))
+  assert.ok(log.some(r => r.event === 'ui.pause' && r.values[1] >= 1000))
+  const slow = log.filter(r => r.event === 'api.issue' && r.host === 'api.example.invalid')
+  assert.deepEqual(slow.map(r => r.route), ['/user/room/bringin/:id', '/other'])
+  const [source, count, avg, max, ...buckets] = log.find(r => r.event === 'api.sample' && r.host === 'api.example.invalid').values
+  // The shared start is 1600ms in the past. Synchronous event dispatch can add a few ms.
+  assert.ok(avg >= 1600 && max >= avg && max < 1700)
+  assert.deepEqual([source, count, ...buckets], [3, 4, 4, 1, 0, 2, 1, 4, 4, 0])
+  assert.deepEqual(log.find(r => r.event === 'net.action').values, [3, 12, 891, 0])
+  assert.ok(log.some(r => r.event === 'net.render' && r.values[1] === 330))
+  console.log('OK network domains, sanitized HTTP timing, limits, heartbeat, action and foreground stalls')
   assert.ok(events.includes('dom.sample') && events.includes('log.health'))
   console.log('OK hidden table, recovery, stale checkpoint, sanitized Safari/Chrome frames and resource metrics')
   assert.equal(log.filter(r => r.event === 'stall').length, 1)

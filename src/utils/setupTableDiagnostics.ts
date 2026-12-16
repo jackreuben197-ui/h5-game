@@ -3,6 +3,8 @@ import { isTableActive, isTableRequested } from '@/bridge/channels/uiChannel'
 import { useGameStore } from '@/stores/game'
 import { pinia } from '@/stores/pinia'
 import { setupDiagnosticDelivery } from './diagnosticDelivery'
+import { resolveApiBaseUrl } from './appConfig'
+import { setupNetworkDiagnostics, networkContext, flushNetwork } from './networkDiagnostics'
 import { recoverTable, saveCheckpoint } from './tableCheckpoint'
 import { TableHealth, traffic, faultFrames } from './tableHealth'
 import { logHealth, logTableEvent, setDiagnosticAccount, type DxEvent } from './tableDiagnostics'
@@ -33,6 +35,7 @@ function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[]
 export function setupTableDiagnostics(): () => void {
   const game = useGameStore(pinia)
   const controller = new AbortController()
+  setupNetworkDiagnostics(controller.signal)
   const options = { signal: controller.signal, capture: true }
   let interval: ReturnType<typeof setInterval> | undefined
   let started = 0
@@ -136,7 +139,9 @@ export function setupTableDiagnostics(): () => void {
       marker = ''
       monitor()
     }
+    flushNetwork()
     setDiagnosticAccount(id)
+    networkContext(old?.[0] !== id, !!id, active, resolveApiBaseUrl())
     if (old?.[0] !== id) {
       stopRecovery?.()
       stopRecovery = id ? recoverTable(id, value => { recovering.value = value }) : undefined

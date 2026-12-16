@@ -23,6 +23,7 @@ import { appConfig } from '@/utils/appConfig'
 import { createLogger } from '@/utils/logger'
 import { logTableEvent } from '@/utils/tableDiagnostics'
 import { traffic } from '@/utils/tableHealth'
+import { socketConnecting, socketOpened, heartbeatSent, heartbeatReceived } from '@/utils/networkDiagnostics'
 import { isH5OnlyDevMode, resolveWsProxyUrl } from '@/utils/h5OnlyDev'
 import {
   decodeHoldemCode,
@@ -525,6 +526,7 @@ function sendHeartbeatPacket(): boolean {
   })
   const sent = sendWsRaw(packet, 'h5-heartbeat')
   if (sent) {
+    heartbeatSent()
     pendingHeartbeatCount += 1
     // 累计未响应 ≥ 2 时即开始预警，方便观察弱网/堵塞渐进式恶化的过程。
     if (pendingHeartbeatCount >= 2) {
@@ -726,12 +728,12 @@ function logHoldemPacket(
 }
 
 // 二进制入站统一处理：解析日志 + 同步给 Cocos + 分发给 H5 业务层。
-function handleBinaryIncoming(buffer: ArrayBufferLike): void {
+function handleBinaryIncoming(buffer: ArrayBufferLike, source: WebSocket | null = ws): void {
   const started = performance.now()
-  try { dispatchBinaryIncoming(buffer) } finally { traffic.dispatch(started) }
+  try { dispatchBinaryIncoming(buffer, !!source && source === ws) } finally { traffic.dispatch(started) }
 }
 
-function dispatchBinaryIncoming(buffer: ArrayBufferLike): void {
+function dispatchBinaryIncoming(buffer: ArrayBufferLike, currentSocket: boolean): void {
   const packet = decodeHoldemPacket(buffer)
   const code = logHoldemPacket(buffer, packet)
   // Record receipt before handing the packet to DX. Never keep the packet or body.
@@ -744,6 +746,7 @@ function dispatchBinaryIncoming(buffer: ArrayBufferLike): void {
 
   // 收到心跳响应即认为链路活着，复位无响应计数（对齐 Unity 的 _sendCount = 0）。
   if (code === Code.MSG_D_HEARTBEAT) {
+    if (currentSocket) heartbeatReceived()
     if (pendingHeartbeatCount >= 2) {
       log.info('heartbeat recovered', { previousPending: pendingHeartbeatCount })
     }
@@ -856,6 +859,7 @@ function connectWs(payload: WsConnectPayload): void {
   }
 
   wsUrl = targetUrl
+  socketConnecting(targetUrl)
   ws = new WebSocket(targetUrl)
   ws.binaryType = 'arraybuffer'
 
@@ -866,6 +870,7 @@ function connectWs(payload: WsConnectPayload): void {
     const wasReconnecting = reconnectState === 'reconnecting' || firstFailedAt > 0
     const finishedAttempt = reconnectAttempts
     const durationMs = firstFailedAt > 0 ? Date.now() - firstFailedAt : 0
+    socketOpened(wasReconnecting, durationMs)
     reconnectAttempts = 0
     firstFailedAt = 0
     reconnectState = 'open'
@@ -949,11 +954,12 @@ function connectWs(payload: WsConnectPayload): void {
     }
 
     if (data instanceof Blob) {
+      const source = ws
       traffic.peak = Math.max(traffic.peak, ++traffic.pending)
       void data
         .arrayBuffer()
         .then((buffer) => {
-          handleBinaryIncoming(buffer)
+          handleBinaryIncoming(buffer, source)
         })
         .catch(() => {
           emitWsError('websocket message blob parse failed')

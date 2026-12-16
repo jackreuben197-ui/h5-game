@@ -15,6 +15,7 @@ import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
 import { resolveTraceHash } from '@/utils/channelPackage'
 import { isTelegramMiniAppEnv } from '@/utils/environment'
+import { startH5Request, finishH5Request } from '@/utils/networkDiagnostics'
 
 const http = axios.create({
   baseURL:
@@ -288,6 +289,7 @@ http.interceptors.request.use(async (config) => {
     }
   }
 
+  startH5Request(config, config.baseURL || '', config.url || '')
   return config
 })
 
@@ -296,6 +298,7 @@ http.interceptors.response.use(
     const body = response.data as { code?: number; message?: string; msg?: string } | undefined
     const businessCode = body?.code
     const requestConfig = response.config as HttpRequestConfigExt
+    finishH5Request(response.config, response.status, businessCode != null && Number(businessCode) !== 0 ? 5 : 0)
     if (isStalePreview(requestConfig)) {
       throw new axios.CanceledError('Preview belongs to a previous session')
     }
@@ -321,6 +324,8 @@ http.interceptors.response.use(
     return response
   },
   (error: AxiosError<{ message?: string; code?: number }>) => {
+    finishH5Request(error.config, error.response?.status ?? 0, axios.isCancel(error) ? 4
+      : error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT' ? 2 : error.response ? 1 : 3)
     if (axios.isCancel(error)) {
       return Promise.reject(error)
     }

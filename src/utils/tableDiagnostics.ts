@@ -1,4 +1,4 @@
-// Only fixed event names and bounded numeric measurements. Never persist logger arguments,
+// Fixed events and numeric measurements, with validated network labels only. Never persist logger arguments,
 // URLs, packet bodies, exception text or account credentials.
 const STORE = 'events'
 const MAX_ROWS = 20000
@@ -28,7 +28,8 @@ let sequence = 0
 export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.payout' | 'dx.sample' | 'dx.release'
   | 'dx.resources' | 'dx.scene' | 'dx.board' | 'dx.bet' | 'dx.fold' | 'dx.collect'
   | 'dx.cancel' | 'dx.asset' | 'dx.load' | 'dx.sound' | 'dx.build'
-type EventName = DxEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
+type NetworkEvent = 'net.host' | 'api.sample' | 'api.issue' | 'ws.rtt' | 'ws.backlog' | 'ws.connect' | 'ws.high' | 'net.action' | 'net.render' | 'ui.pause'
+type EventName = DxEvent | NetworkEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
   | 'screen.fault' | 'screen.recovered' | 'screen.sample' | 'table.orphan' | 'table.last' | 'restart'
   | 'ws.sample' | 'ws.slow' | 'log.health' | 'dom.sample' | 'stack' | 'table.request'
   | 'ws.open' | 'ws.close' | 'ws.error' | 'ws.retry' | 'ws.restored' | 'ws.failed'
@@ -42,6 +43,8 @@ type Row = {
   seq: number
   event: EventName
   values: number[]
+  host?: string
+  route?: string
 }
 
 let connection: Promise<IDBDatabase> | undefined
@@ -206,6 +209,16 @@ function flush(): void {
 }
 
 export function logTableEvent(event: EventName, ...values: number[]): void {
+  appendEvent(event, values)
+}
+
+export function logNetworkEvent(event: NetworkEvent, values: number[], host?: string, route?: string) {
+  if (host && !/^(?=.{1,253}$)[a-z0-9.-]+$|^\[[a-f0-9:]{2,45}\]$/.test(host)) return
+  if (route && !/^\/(?:[a-zA-Z0-9_/-]|:id){1,112}$/.test(route)) return
+  appendEvent(event, values, host, route)
+}
+
+function appendEvent(event: EventName, values: number[], host?: string, route?: string) {
   if (!owner) return
   const time = Date.now()
   if (['error', 'rejection', 'resource', 'ws.error', 'stack', 'dx.asset', 'ws.slow'].includes(event)) {
@@ -216,7 +229,8 @@ export function logTableEvent(event: EventName, ...values: number[]): void {
   peakQueue = Math.max(peakQueue, pending.length + 1)
   pending.push({
     owner, time, session, seq: ++sequence, event,
-    values: values.slice(0, 10).map(n => Number.isSafeInteger(n) ? n : 0),
+    ...(host && { host }), ...(route && { route }),
+    values: values.slice(0, event === 'api.sample' ? 12 : 10).map(n => Number.isSafeInteger(n) ? n : 0),
   })
   if (event === 'deal' || event === 'winner' || event === 'clear' || event === 'pagehide'
     || event === 'hidden' || event === 'boot' || event === 'error' || event === 'rejection'
@@ -275,6 +289,7 @@ export async function flushDiagnostics() {
 
 async function readRows(userId: string, snapshot: LogSnapshot, signal?: AbortSignal): Promise<Blob> {
   if (!userId || owner !== userId) throw new Error('No diagnostic account')
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('h5:diagnostic-snapshot'))
   await flushDiagnostics()
   const db = await openLog()
   return new Promise<Blob>((resolve, reject) => {
@@ -288,9 +303,9 @@ async function readRows(userId: string, snapshot: LogSnapshot, signal?: AbortSig
       request.onsuccess = () => {
         const batch: Row[] = request.result
         if (!batch.length) return
-        const lines = batch.map(({ time, session, seq, event, values }) => {
+        const lines = batch.map(({ time, session, seq, event, values, host, route }) => {
           snapshot.sequences[session] = Math.max(snapshot.sequences[session] ?? 0, seq)
-          return JSON.stringify({ time, session, seq, event, values }) + '\n'
+          return JSON.stringify({ time, session, seq, event, values, host, route }) + '\n'
         })
         parts.push(new Blob([lines.join('')]))
         const last = batch[batch.length - 1]

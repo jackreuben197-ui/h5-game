@@ -44,10 +44,10 @@ function simulate() {
     toast:() => toast, reloads:() => reloads}
 }
 
-test('5s boundary and confirm-to-refresh remain unchanged while recording both entry types', () => {
+test('entry shows a waiting toast through 15s and asks to refresh only after 15s', () => {
   const t = simulate()
   t.scene.begin('ffaabbcc00112233',1)
-  t.advance(5000)
+  t.advance(15000)
   assert.equal(t.bridge.enterTable({}),null)
   assert.equal(t.toast(),'UIBridge_SceneNotReady')
   assert.equal(t.dialogs.length,0)
@@ -57,7 +57,7 @@ test('5s boundary and confirm-to-refresh remain unchanged while recording both e
   assert.equal(t.reloads(),0)
   assert.deepEqual(t.sent,[])
   assert.deepEqual(t.rows.filter(r => r[0]==='scene.blocked').map(r => r.slice(1,6)),
-    [[1,0,5000,1,5000],[2,1,5001,1,5001]])
+    [[1,0,15000,1,15000],[2,1,15001,1,15001]])
   t.dialogs[0].onConfirm()
   assert.equal(t.reloads(),1)
 })
@@ -68,6 +68,8 @@ test('a late acknowledgement still allows entry and is timed only once', () => {
   t.scene.step(5)
   t.advance(6000)
   t.bridge.enterTable({})
+  assert.equal(t.toast(),'UIBridge_SceneNotReady')
+  assert.equal(t.dialogs.length,0)
   t.advance(900)
   t.win.H5Bridge.onMessageRecv('ccReady',{},1)
   t.win.H5Bridge.onMessageRecv('ccAck',{},1)

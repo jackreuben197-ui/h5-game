@@ -60,7 +60,7 @@ const CC_WINDOW_SOURCE = 'cc'
 // 兼容历史字段。
 const COCOS_LEGACY_SOURCE = 'cocos-game'
 // 进入牌桌时等待 cocos 就绪的窗口期：在此期间内仅 toast 提示等待，超出则弹窗提示刷新。
-const COCOS_READY_TIMEOUT_MS = 5000
+const COCOS_READY_TIMEOUT_MS = 15000
 const handlerEntries = new Set<MessageHandlerEntry>()
 const handshakeDoneHandlers = new Set<HandshakeDoneHandler>()
 

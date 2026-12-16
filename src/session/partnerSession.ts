@@ -18,6 +18,7 @@ import {
   extractPartnerLaunchParams,
   normalizePartnerContainer,
   normalizePartnerLocale,
+  peekPartnerLaunchParams,
   type PartnerContainerType,
   type PartnerLaunchParams,
 } from './partnerParams'
@@ -26,6 +27,7 @@ export {
   extractPartnerLaunchParams,
   normalizePartnerContainer,
   normalizePartnerLocale,
+  peekPartnerLaunchParams,
   type PartnerContainerType,
   type PartnerLaunchParams,
 }
@@ -73,9 +75,9 @@ export function hidePartnerMode2Mask(): void {
   }
 }
 
-/** 在 Vue 应用挂载前尽早挂载模式二遮罩，防止首帧闪现首页 */
+/** 在 Vue 应用挂载前尽早挂载模式二遮罩，防止首帧闪现首页（只读探测，不消耗 URL 中的 ticket） */
 export function ensurePartnerMode2MaskEarly(): void {
-  const params = extractPartnerLaunchParams()
+  const params = peekPartnerLaunchParams()
   if (params && params.mode === 'table' && params.roomId > 0) {
     showPartnerMode2Mask()
   }

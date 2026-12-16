@@ -5,6 +5,8 @@ import { postOrgClubDefaultApi } from '@/api/org'
 import StorageKey from '@/constants/storageKey'
 import { dzpkPersistStorage } from '@/utils/localStore'
 import { useAppConfigStore } from '@/stores/appConfig'
+import { useGameStore } from '@/stores/game'
+import { peekPartnerLaunchParams } from '@/session/partnerParams'
 import { getEntryLocation } from '@/utils/entryLocation'
 import { isHiddenOfficialLobbyWalletClub } from '@/features/officialLink/config'
 import {
@@ -219,8 +221,10 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
           if (!isChannelPackageHost(hostname)) return null
 
           const inviteCode = resolveInviteCode(hostname)
+          const isPartnerEntry = Boolean(peekPartnerLaunchParams() || useGameStore().isPartnerUser)
           const response = await postOrgClubDefaultApi(
             inviteCode ? { invite_code: inviteCode } : { base_url: hostname },
+            isPartnerEntry ? { suppressBusinessToast: true, suppressErrorToast: true } : undefined,
           )
           if (!isCurrentContext()) return null
           if (Number(response.code) !== 0) {

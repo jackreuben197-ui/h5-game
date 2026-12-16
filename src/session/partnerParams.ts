@@ -42,8 +42,8 @@ export function normalizePartnerLocale(rawLang: string): PartnerLocaleCode | nul
   return null
 }
 
-/** 从当前 URL search 或 hash query 中提取第三方免密启动参数，并立即抹除地址栏中的 ticket */
-export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
+/** 只读探测当前 URL 是否携带第三方免密启动参数，不修改地址栏（供首帧遮罩等提前判断使用） */
+export function peekPartnerLaunchParams(): PartnerLaunchParams | null {
   if (typeof window === 'undefined') return null
 
   const searchParams = new URLSearchParams(window.location.search)
@@ -69,6 +69,22 @@ export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
 
   if (!ticket) return null
 
+  return {
+    ticket,
+    mode: modeRaw === 'table' ? 'table' : 'full',
+    lang,
+    roomId: Number(roomIdRaw) || 0,
+    matchId: Number(matchIdRaw) || 0,
+    returnUrl,
+    container: normalizePartnerContainer(containerRaw),
+  }
+}
+
+/** 从当前 URL search 或 hash query 中提取第三方免密启动参数，并立即抹除地址栏中的 ticket */
+export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
+  const parsed = peekPartnerLaunchParams()
+  if (!parsed) return null
+
   try {
     const cleanUrl = new URL(window.location.href)
     cleanUrl.searchParams.delete('ticket')
@@ -87,13 +103,5 @@ export function extractPartnerLaunchParams(): PartnerLaunchParams | null {
     // 忽略受限环境下的 replaceState 异常
   }
 
-  return {
-    ticket,
-    mode: modeRaw === 'table' ? 'table' : 'full',
-    lang,
-    roomId: Number(roomIdRaw) || 0,
-    matchId: Number(matchIdRaw) || 0,
-    returnUrl,
-    container: normalizePartnerContainer(containerRaw),
-  }
+  return parsed
 }

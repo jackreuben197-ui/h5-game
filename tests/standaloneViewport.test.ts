@@ -12,6 +12,8 @@ function bootViewport(standalone = true, height = 894, iosVersion = 27) {
   const styles = new Map<string, string>()
   const attributes = new Map<string, string>()
   const listeners = new Map<string, Array<() => void>>()
+  const dispatched: string[] = []
+  const safe = { paddingTop: '62px', paddingRight: '0px', paddingBottom: '34px', paddingLeft: '0px' }
   const listen = (type: string, callback: () => void) => {
     listeners.set(type, [...(listeners.get(type) || []), callback])
   }
@@ -37,14 +39,15 @@ function bootViewport(standalone = true, height = 894, iosVersion = 27) {
     innerWidth: 440, innerHeight: height, screen: { height: 956 },
     visualViewport: { width: 440, height, addEventListener: listen },
     getComputedStyle: () => ({
-      paddingTop: '62px',
+      ...safe,
       getPropertyValue: (key: string) => styles.get(key === '--app-cocos-height' ? '--app-viewport-height' : key) || '',
     }),
     scrollX: 0, scrollY: 0,
     requestAnimationFrame() {}, addEventListener: listen, setTimeout() {},
+    dispatchEvent(event: Event) { dispatched.push(event.type) },
   }
-  runInNewContext(viewportScript, { window, document })
-  return { window, styles, attributes, resize: () => listeners.get('resize')?.forEach(fn => fn()) }
+  runInNewContext(viewportScript, { window, document, Event })
+  return { window, styles, attributes, safe, dispatched, resize: () => listeners.get('resize')?.forEach(fn => fn()) }
 }
 
 test('Home Screen background fills the screen while controls retain their safe area', () => {
@@ -62,6 +65,25 @@ test('Home Screen background fills the screen while controls retain their safe a
   assert.equal(browser.attributes.has('data-ios-standalone'), false)
 })
 
+test('opening and rotating a foldable publishes all four insets, including clearing them', () => {
+  const app = bootViewport()
+  assert.equal(app.window.__H5_SAFE_AREA_BOTTOM__, 34)
+  const initial = app.dispatched.length
+  app.resize()
+  assert.equal(app.dispatched.length, initial)
+  Object.assign(app.safe, { paddingTop: '0px', paddingRight: '12px', paddingBottom: '24px', paddingLeft: '64px' })
+  app.resize()
+  assert.deepEqual([
+    app.window.__H5_SAFE_AREA_TOP__, app.window.__H5_SAFE_AREA_RIGHT__,
+    app.window.__H5_SAFE_AREA_BOTTOM__, app.window.__H5_SAFE_AREA_LEFT__,
+  ], [0, 12, 24, 64])
+  assert.equal(app.dispatched.length, initial + 1)
+  Object.assign(app.safe, { paddingRight: '0px', paddingBottom: '0px', paddingLeft: '0px' })
+  app.resize()
+  assert.equal(app.window.__H5_SAFE_AREA_LEFT__, 0)
+  assert.equal(app.dispatched.length, initial + 2)
+})
+
 test('keyboard opening and closing keep the stable frame until the viewport recovers', () => {
   const app = bootViewport()
   app.window.__H5_KEYBOARD_OPEN__ = true
@@ -76,4 +98,18 @@ test('keyboard opening and closing keep the stable frame until the viewport reco
   app.window.innerHeight = app.window.visualViewport.height = 894
   app.resize()
   assert.equal(app.styles.get('--app-viewport-height'), '956px')
+})
+
+test('standalone Split View follows window bounds and returns to full-screen height', () => {
+  const app = bootViewport()
+  app.window.screen.width = 951
+  app.window.innerWidth = app.window.visualViewport.width = 440
+  app.window.innerHeight = app.window.visualViewport.height = 543
+  app.resize()
+  assert.equal(app.styles.get('--app-viewport-height'), '543px')
+  app.window.innerWidth = app.window.visualViewport.width = 951
+  app.window.screen.height = 600
+  app.window.innerHeight = app.window.visualViewport.height = 543
+  app.resize()
+  assert.equal(app.styles.get('--app-viewport-height'), '600px')
 })

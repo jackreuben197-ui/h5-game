@@ -30,6 +30,7 @@ import { waitForH5FirstPaint } from '@/utils/firstPaint'
 import { isH5OnlyDevMode } from '@/utils/h5OnlyDev'
 import ChannelCHome from '@/components/ChannelC/ChannelCHome.vue'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 
 const router = useRouter()
 const route = useRoute()
@@ -45,7 +46,7 @@ const isChannelPackage = computed(() => {
   return isChannelPackageHost()
 })
 const { isVersionB: isChannelMenuVersionB, isVersionC } = useChannelBottomMenu()
-const { isOfficialVersionB } = useOfficialWebsite()
+const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
 const noticeItemRef = ref<HTMLElement | null>(null)
@@ -249,10 +250,7 @@ function commitHomeContentMode(): void {
   homeContentMode.value = homeContentModeRaw.value
 }
 
-const currentJoinedClub = computed(() => userInfoStore.currentJoinedClub)
-const canManageChannelClub = computed(
-  () => isChannelPackage.value && Boolean(gameStore.isRealUser && currentJoinedClub.value),
-)
+const { canManageChannelClub } = useChannelClubAccess()
 const showChannelFloatingActions = computed(() => canManageChannelClub.value)
 
 function toSafeNumber(value: unknown): number {
@@ -559,6 +557,7 @@ async function bootstrapHomeContent(): Promise<void> {
   // 本地可能保留已被 pagehide/logout 释放的体验 token。牌桌与赛事无论是否已有
   // token，都必须等会话校验完成后再请求，不能让 contrast/rooms 携带旧 token 抢跑。
   const loadHomeLists = async (): Promise<void> => {
+    if (lobbyWallet.value) return
     await Promise.allSettled([
       roomListStore.bootstrapRoomList(),
       mttListStore.bootstrapMttList(),
@@ -1323,7 +1322,7 @@ onBeforeUnmount(() => {
 .floating-action-area {
   position: fixed;
   right: 0.48rem;
-  bottom: calc(2.82rem + env(safe-area-inset-bottom));
+  bottom: calc(2.82rem + var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)));
   z-index: 23;
   display: flex;
   align-items: center;

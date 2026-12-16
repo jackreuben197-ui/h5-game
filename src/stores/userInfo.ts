@@ -6,6 +6,7 @@ import StorageKey from '@/constants/storageKey'
 import { dzpkPersistStorage } from '@/utils/localStore'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { getEntryLocation } from '@/utils/entryLocation'
+import { isHiddenOfficialLobbyWalletClub } from '@/features/officialLink/config'
 import {
   isChannelPackageHost,
   isTemporaryInviteHost,
@@ -76,20 +77,21 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
     clubAgentInvitations: {},
   }),
   getters: {
-    currentJoinedClub(state): ClubInfo | null {
-      if (!state.currentClubId) {
-        return null
-      }
-      return (
-        state.clubList.find((club) => normalizeClubId(club.club_id) === state.currentClubId) || null
-      )
+    visibleClubList(state): ClubInfo[] {
+      const link = useAppConfigStore().officialLink
+      return link?.lobby_wallet_club_id
+        ? state.clubList.filter((club) => !isHiddenOfficialLobbyWalletClub(link, club))
+        : state.clubList
+    },
+    currentJoinedClub(): ClubInfo | null {
+      return this.currentClub
     },
     currentClub(state): ClubInfo | null {
       if (!state.currentClubId) {
         return null
       }
       return (
-        state.clubList.find((club) => normalizeClubId(club.club_id) === state.currentClubId) || null
+        this.visibleClubList.find((club) => normalizeClubId(club.club_id) === state.currentClubId) || null
       )
     },
   },
@@ -112,11 +114,13 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       return true
     },
     setClubList(list: ClubInfo[]): void {
+      const link = useAppConfigStore().officialLink
       const normalized = (Array.isArray(list) ? list : []).filter(
         (club): club is ClubInfo =>
           Boolean(club) &&
           typeof club === 'object' &&
-          normalizeClubId((club as ClubInfo).club_id) !== '',
+          normalizeClubId(club.club_id) !== '' &&
+          !isHiddenOfficialLobbyWalletClub(link, club),
       )
 
       this.clubList = normalized
@@ -251,7 +255,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
         return false
       }
 
-      const exists = this.clubList.some((club) => normalizeClubId(club.club_id) === targetId)
+      const exists = this.visibleClubList.some((club) => normalizeClubId(club.club_id) === targetId)
       if (!exists) {
         return false
       }

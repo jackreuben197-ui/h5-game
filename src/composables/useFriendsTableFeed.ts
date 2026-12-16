@@ -6,17 +6,20 @@ import { useRoomListStore } from '@/stores/roomList'
 import { useLobbyFeed } from '@/composables/useLobbyFeed'
 import { mergeFriendsTableRooms } from '@/features/friendsTable/feed'
 
-/** 好友桌汇总朋友桌及已加入俱乐部可见的内部/外部桌，按 rid 合并 HTTP 与 WS 数据。 */
-export function useFriendsTableFeed(includeClubRooms = true) {
+/** 好友桌按 rid 合并 HTTP 与 WS 数据，官网 B 还纳入俱乐部可见的联盟桌。 */
+export function useFriendsTableFeed({ includeClubRooms = true, includeUnionRooms = false } = {}) {
   const game = useGameStore()
   const rooms = useRoomListStore()
-  const { visibleClubRooms, resolveRoomClub } = useLobbyFeed()
+  const { visibleClubRooms, visibleRooms: lobbyRooms, resolveRoomClub } = useLobbyFeed()
   const apiRooms = ref<RoomcenterFriendRoomRecord[]>([])
   const loading = ref(false)
   let generation = 0
 
   const visibleRooms = computed(() => game.isRealUser
-    ? mergeFriendsTableRooms(apiRooms.value, rooms.records, includeClubRooms ? visibleClubRooms.value : [])
+    ? mergeFriendsTableRooms(apiRooms.value, rooms.records, [
+      ...(includeClubRooms ? visibleClubRooms.value : []),
+      ...(includeUnionRooms ? lobbyRooms.value : []),
+    ])
     : [])
 
   async function refresh(): Promise<void> {

@@ -44,13 +44,13 @@ const gameTypeTabs = computed(() => [
 ])
 
 const filterTypeOptions = computed(() => [
-  { value: 1, label: 'UC' },
+  { value: 1, label: t('UIChannelC_AllianceCoin') },
   { value: 3, label: t('UIGuild_CoinType1') },
 ])
 const filterSelectRef = ref<HTMLElement | null>(null)
 const filterSelectOpen = ref(false)
 const selectedFilterLabel = computed(
-  () => filterTypeOptions.value.find((item) => item.value === filterType.value)?.label || 'UC',
+  () => filterTypeOptions.value.find((item) => item.value === filterType.value)?.label || t('UIChannelC_AllianceCoin'),
 )
 
 // Player balance and profile from API (same as ClubMemberDetailView)
@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
         <strong v-else>{{ offlineUserCount }}</strong>
       </div>
       <div>
-        <p>{{ t('UIClub_Text2') }}UC</p>
+        <p>{{ t('UIClub_Text2') }}{{ t('UIChannelC_AllianceCoin') }}</p>
         <strong style="float: right">
           {{ displayBalance }} <img class="coin-icon" :src="imgChips" alt="" />
         </strong>

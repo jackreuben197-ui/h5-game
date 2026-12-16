@@ -228,7 +228,7 @@ watch(
               <div class="text">{{ t('PageMessageApplyForCreditLimit') }}</div>
               <div class="round-icon num">{{ creditUnreadCount }}</div>
             </button>
-            <button class="button" type="button" @click="goToMessagePage('uc', 'UC' + t('UIGuild_Fund_Apply'))">
+            <button class="button" type="button" @click="goToMessagePage('uc', t('UIChannelC_AllianceCoin') + t('UIGuild_Fund_Apply'))">
               <div class="text">{{ t('PageMessageApplyForUC') }}</div>
               <div class="round-icon num">{{ ucUnreadCount }}</div>
             </button>

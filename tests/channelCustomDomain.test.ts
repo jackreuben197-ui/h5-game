@@ -56,11 +56,14 @@ test('platform domain config ignores inactive and mismatched records', () => {
       { domain: 'active.example.com', domain_type: 1, status: 'active' },
       { domain: 'suspended.example.com', domain_type: 1, status: 'suspended' },
       { domain: 'main.example.com', domain_type: 2, status: 'active' },
+      { domain: 'official.example.com', domain_type: 3, status: 'active' },
+      { domain: 'disabled-official.example.com', domain_type: 3, status: 'suspended' },
     ],
   }
 
   assert.deepEqual(parseActivePlatformDomains(raw, 1), ['active.example.com'])
   assert.deepEqual(parseActivePlatformDomains(raw, 2), ['main.example.com'])
+  assert.deepEqual(parseActivePlatformDomains(raw, 3), ['official.example.com'])
 })
 
 test('channel table entry keeps the channel club through sitdown and account switch', () => {

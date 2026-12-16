@@ -58,6 +58,7 @@ function onDialogClose(): void {
       'notification-dialog': !noNotificationDialog,
     }"
     :show="visible"
+    :dialog-width="renderedPanel?.panelType === 'safetyGuard' ? '8.107rem' : undefined"
     :title="title"
     :show-footer="false"
     :show-confirm-button="false"

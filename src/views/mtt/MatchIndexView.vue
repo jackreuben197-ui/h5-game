@@ -16,6 +16,7 @@ import { useChannelCVersionRouting } from '@/composables/useChannelCVersionRouti
 type MttTabName = 'all' | 'poker' | 'mahjong'
 
 const activeTab = ref<MttTabName>('all')
+const matchPage = ref<HTMLElement | null>(null)
 useChannelCVersionRouting()
 const mttListStore = useMttListStore()
 const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages()
@@ -45,7 +46,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="match-page room-list-page themeType2">
+  <div ref="matchPage" class="match-page room-list-page themeType2">
     <div class="bg-overlay"></div>
 
     <div class="match-stage">
@@ -64,7 +65,7 @@ onMounted(() => {
     </div>
 
     <ChannelClubManageFloatingButton />
-    <MainBottomTab />
+    <MainBottomTab :refraction-source="matchPage" />
   </div>
 </template>
 

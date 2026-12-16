@@ -50,7 +50,8 @@ import {
   type H5NavigatePayload,
 } from '@bridge-protocol'
 import { useGameStore } from '@/stores/game'
-import { useMttListStore } from '@/stores/mttList'
+import { useMttListStore, useOfficialLobbyMttStore } from '@/stores/mttList'
+import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import LoginSession from '@/session/loginSession'
 import { requireRealUser } from '@/session/realUserGate'
 import { createLogger } from '@/utils/logger'
@@ -61,6 +62,9 @@ const route = useRoute()
 const router = useRouter()
 const gameStore = useGameStore()
 const mttListStore = useMttListStore()
+const lobbyMttStore = useOfficialLobbyMttStore()
+const { lobbyWallet } = useOfficialWebsite()
+const registrationWallet = computed(() => route.query.from === 'official-lobby' ? lobbyWallet.value : null)
 const log = createLogger('[mttDetail]')
 const activeTab = ref<DetailTabName>('status')
 const detailData = ref<RoomcenterMttDetailData | null>(null)
@@ -504,7 +508,7 @@ async function handleBtnClick(): Promise<void> {
       const res = await mttQuitApi(matchId.value)
       if (res && res.code === 0) {
         mttListStore.setMttRegistered(matchId.value, false)
-        await Promise.all([loadDetail(true), mttListStore.refreshMttRecord(matchId.value)])
+        await refreshRegistration()
       }
     } finally {
       btnLoading.value = false
@@ -516,6 +520,14 @@ async function resumeMttActionAfterLogin(): Promise<void> {
   // 登录后重新获取用户维度的报名状态，再从原按钮动作继续。
   await loadDetail(true)
   await handleBtnClick()
+}
+
+async function refreshRegistration(): Promise<void> {
+  const wallet = registrationWallet.value
+  await Promise.all([
+    loadDetail(true),
+    wallet ? lobbyMttStore.refresh(wallet) : mttListStore.refreshMttRecord(matchId.value),
+  ])
 }
 
 async function handleBuyinConfirm(payload: {
@@ -537,7 +549,7 @@ async function handleBuyinConfirm(payload: {
       ticket: payload.ticket,
       ratio: payload.ratio,
       use_free: payload.useFree,
-      club_id: payload.clubId ?? mtt?.club_id ?? 0,
+      club_id: registrationWallet.value?.lobby_wallet_club_id ?? payload.clubId ?? mtt?.club_id ?? 0,
     }
     let restrictions = mtt
     if (!isRebuy && mtt?.limit_gps === undefined) {
@@ -567,7 +579,7 @@ async function handleBuyinConfirm(payload: {
       : await mttBuyInApi(id, apiPayload, restrictions?.limit_gps_distance)
     if (res && res.code === 0) {
       if (!isRebuy) mttListStore.setMttRegistered(id, true)
-      await Promise.all([loadDetail(true), mttListStore.refreshMttRecord(id)])
+      await refreshRegistration()
     }
   } finally {
     btnLoading.value = false
@@ -691,6 +703,7 @@ async function handleEnterTable(rid: number): Promise<void> {
       v-model:show="showBuyinModal"
       :mtt="detailData?.mtt"
       :mtt-id="matchId"
+      :lobby-wallet-club-id="registrationWallet?.lobby_wallet_club_id"
       :join-mode="buyinJoinMode"
       :title="buyinModalTitle"
       @confirm="handleBuyinConfirm"

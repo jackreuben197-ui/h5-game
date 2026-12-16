@@ -11,7 +11,6 @@ import {
   postOrgClubApplyTribeListApi,
   postOrgClubCancleJoinTribeApi,
   postOrgMemberListApi,
-  postOrgClubUserInfoApi,
 } from '@/api/org'
 import type {
   OrgChangeClubDataRequest,
@@ -24,27 +23,17 @@ import imgChips from '@/assets/icons/icon_chips.png'
 import imgQuickSafety from '@/assets/images/club_quick_activity.png'
 import imgQuickRanking from '@/assets/images/club_quick_room_history.png'
 import imgQuickFund from '@/assets/images/club_quick_fund.png'
-import imgInviteCover from '@/assets/images/club_invite_cover.png'
 import imgSearch from '@/assets/icons/club_search.svg'
-import imgModalClose from '@/assets/icons/modal_close.svg'
 import ImageUploadSheet from '@/components/ImageUploadSheet/ImageUploadSheet.vue'
 import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
 import GameDialog from '@/components/Dialog/GameDialog.vue'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { generateQrCodeUrl } from '@/utils/qrcode'
-import {
-  buildChannelAgentInviteUrl,
-  buildChannelPlayerInviteUrl,
-  resolveChannelClubInviteFields,
-} from '@/utils/channelPackage'
+import ClubInviteShareDialog from '@/components/Club/ClubInviteShareDialog.vue'
 import { formatUC } from '@/utils/roomVisibility'
 import { showFailToast, showSuccessToast } from 'vant'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 import mainBgLightUrl from '@/assets/images/main_bg_light.png'
 import { t } from '@/i18n'
-import { useInviteShareExport } from '@/composables/useInviteShareExport'
-import { postOssUploadImageApi } from '@/api/oss'
-import { isTelegramMiniAppEnv } from '@/utils/environment'
 // 主容器背景图：全页面共用一张底图。
 const backgroundStyle = computed(() => ({
   '--club-detail-bg-dark': `url(${mainBgUrl})`,
@@ -69,11 +58,6 @@ interface SettingItem {
 
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
-
-const imgInviteQr = ref('')
-const agentInviteCode = ref('')
-const agentShareNickname = ref('')
-const agentShareRandomId = ref('')
 
 const loading = ref(false)
 const clubDetail = ref<OrgClubSearchByIdResponseData | null>(null)
@@ -118,16 +102,16 @@ const settings = computed<SettingItem[]>(() => {
       value: displayClub.value?.club_creator_nickname || '--',
     },
     { id: 2, label: t('UIClub_Invite'), kind: 'arrow' },
-    {
-      id: 3,
-      label: t('UIClub_Info_rUC1C7lI'),
-      kind: 'tribe',
-      value: displayClub.value?.tribe_name || '--',
-    },
   ]
 
   if (isFounder.value) {
     list.push(
+      {
+        id: 3,
+        label: t('UIClub_Info_rUC1C7lI'),
+        kind: 'tribe',
+        value: displayClub.value?.tribe_name || '--',
+      },
       {
         id: 4,
         label: t('UIGuild_Level'),
@@ -177,31 +161,6 @@ const tribeApplyContactInput = ref('')
 const tribeIdKeypadOpen = ref(false)
 const searchedTribe = ref<{ randomId: number; name: string; logo: string } | null>(null)
 const clubAvatarUrl = ref('')
-const inviteModalRef = ref<HTMLElement | null>(null)
-const inviteShareImage = ref('')
-const savingInviteShare = ref(false)
-let inviteShareGenerationId = 0
-let telegramInviteShareUrl = ''
-let inviteLongPressTimer: number | null = null
-let inviteTouchStart: { x: number; y: number } | null = null
-const { exporting: generatingInviteShare, generateImage: generateInviteShare } =
-  useInviteShareExport({
-    target: inviteModalRef,
-    onError: (error) => {
-      console.error('generateInviteShare error', error)
-      showFailToast(t('UIClub_SaveFail2'))
-    },
-  })
-
-const clubName = computed(() => displayClub.value?.club_name || t('UIClub_Creat_2LvGNmS7'))
-const clubAlias = computed(() => displayClub.value?.tribe_name || 'XXXX')
-const clubId = computed(() => String(displayClub.value?.random_id || '--'))
-const shareAgentNickname = computed(() =>
-  String(agentShareNickname.value || userInfoStore.userInfo?.user?.nickname || '--'),
-)
-const shareAgentId = computed(() =>
-  String(agentShareRandomId.value || userInfoStore.userInfo?.user?.un_id || '--'),
-)
 const tribeName = computed(() => String(displayClub.value?.tribe_name || '').trim())
 const hasTribe = computed(() => tribeName.value.length > 0)
 
@@ -667,7 +626,6 @@ function onSettingClick(item: SettingItem): void {
   }
 
   if (item.label === t('UIClub_Invite')) {
-    inviteShareImage.value = ''
     showInvitePopup.value = true
     return
   }
@@ -767,162 +725,9 @@ async function onClubAvatarUploaded(url: string): Promise<void> {
   }
 }
 
-function closeInvitePopup(): void {
-  clearInviteLongPressTimer()
-  inviteShareGenerationId += 1
-  inviteShareImage.value = ''
-  telegramInviteShareUrl = ''
-  showInvitePopup.value = false
-}
-
 function closeCopyPopup(): void {
   showCopyPopup.value = false
 }
-
-async function prepareInviteShareImage(): Promise<void> {
-  if (
-    !showInvitePopup.value ||
-    !imgInviteQr.value ||
-    inviteShareImage.value ||
-    generatingInviteShare.value
-  ) {
-    return
-  }
-
-  const generationId = ++inviteShareGenerationId
-  const imageUrl = await generateInviteShare()
-  if (generationId === inviteShareGenerationId && showInvitePopup.value && imageUrl) {
-    inviteShareImage.value = imageUrl
-  }
-}
-
-function resolveUploadedImageUrl(raw: unknown): string {
-  if (typeof raw === 'string') return raw.trim()
-  if (!raw || typeof raw !== 'object') return ''
-
-  const data = raw as Record<string, unknown>
-  const candidates = [data.url, data.file_url, data.fileUrl, data.path, data.data]
-  for (const candidate of candidates) {
-    const resolved = resolveUploadedImageUrl(candidate)
-    if (resolved) return resolved
-  }
-  return ''
-}
-
-async function uploadInviteShareImage(fileName: string): Promise<string> {
-  if (telegramInviteShareUrl) return telegramInviteShareUrl
-
-  const response = await fetch(inviteShareImage.value)
-  const blob = await response.blob()
-  const file = new File([blob], fileName, { type: blob.type || 'image/jpeg' })
-  const formData = new FormData()
-  formData.append('file', file, fileName)
-  const uploadResponse = await postOssUploadImageApi(
-    formData as unknown as Parameters<typeof postOssUploadImageApi>[0],
-  )
-  if (uploadResponse.code !== 0) {
-    throw new Error(uploadResponse.message || t('UIClub_SaveFail2'))
-  }
-
-  const uploadedUrl = resolveUploadedImageUrl(uploadResponse.data)
-  if (!uploadedUrl) throw new Error(t('UIClub_SaveFail2'))
-  const absoluteUrl = new URL(uploadedUrl, window.location.href).href
-  if (!absoluteUrl.startsWith('https://')) throw new Error(t('UIClub_SaveFail2'))
-  telegramInviteShareUrl = absoluteUrl
-  return absoluteUrl
-}
-
-async function requestTelegramInviteDownload(fileName: string): Promise<void> {
-  const webApp = window.Telegram?.WebApp
-  if (
-    !webApp ||
-    typeof webApp.downloadFile !== 'function' ||
-    typeof webApp.isVersionAtLeast !== 'function' ||
-    !webApp.isVersionAtLeast('8.0')
-  ) {
-    throw new Error(t('UIClub_SaveFail2'))
-  }
-
-  const url = await uploadInviteShareImage(fileName)
-  const downloadFile = webApp.downloadFile.bind(webApp)
-
-  await new Promise<void>((resolve, reject) => {
-    try {
-      downloadFile({ url, file_name: fileName }, (accepted) => {
-        if (accepted) showSuccessToast(t('UIClub_DoneSave'))
-        resolve()
-      })
-    } catch (error) {
-      reject(error)
-    }
-  })
-}
-
-async function downloadInviteShareImage(): Promise<void> {
-  if (!inviteShareImage.value) return
-
-  const fileName = `club-invite-${displayClub.value?.random_id || Date.now()}.jpg`
-  if (isTelegramMiniAppEnv()) {
-    if (savingInviteShare.value) return
-    savingInviteShare.value = true
-    try {
-      await requestTelegramInviteDownload(fileName)
-    } catch (error) {
-      console.error('telegram invite image download failed', error)
-      showFailToast(error instanceof Error ? error.message : t('UIClub_SaveFail2'))
-    } finally {
-      savingInviteShare.value = false
-    }
-    return
-  }
-
-  const link = document.createElement('a')
-  link.href = inviteShareImage.value
-  link.download = fileName
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  showSuccessToast(t('UIClub_DoneSave'))
-}
-
-function clearInviteLongPressTimer(): void {
-  if (inviteLongPressTimer !== null) {
-    window.clearTimeout(inviteLongPressTimer)
-    inviteLongPressTimer = null
-  }
-  inviteTouchStart = null
-}
-
-function onInviteShareTouchStart(event: TouchEvent): void {
-  if (!isTelegramMiniAppEnv() || event.touches.length !== 1) return
-  clearInviteLongPressTimer()
-  const touch = event.touches[0]
-  inviteTouchStart = { x: touch.clientX, y: touch.clientY }
-  inviteLongPressTimer = window.setTimeout(() => {
-    inviteLongPressTimer = null
-    inviteTouchStart = null
-    void downloadInviteShareImage()
-  }, 650)
-}
-
-function onInviteShareTouchMove(event: TouchEvent): void {
-  const touch = event.touches[0]
-  if (!touch || !inviteTouchStart) return
-  if (
-    Math.abs(touch.clientX - inviteTouchStart.x) > 10 ||
-    Math.abs(touch.clientY - inviteTouchStart.y) > 10
-  ) {
-    clearInviteLongPressTimer()
-  }
-}
-
-watch(
-  [showInvitePopup, imgInviteQr],
-  () => {
-    void prepareInviteShareImage()
-  },
-  { flush: 'post' },
-)
 
 async function submitCopyRequest(): Promise<void> {
   if (!isFounder.value) {
@@ -982,67 +787,8 @@ async function confirmDeleteClub(): Promise<void> {
   }
 }
 
-async function generateInviteQrCode(): Promise<void> {
-  const { clubInviteCode, safariBaseUrl } = resolveChannelClubInviteFields(
-    displayClub.value,
-    userInfoStore.channelDefaultClub,
-  )
-  const url = isAgent.value && agentInviteCode.value
-    ? buildChannelAgentInviteUrl(
-        agentInviteCode.value,
-        clubInviteCode,
-        safariBaseUrl,
-        agentShareRandomId.value || userInfoStore.userInfo?.user?.un_id,
-      )
-    : buildChannelPlayerInviteUrl(userInfoStore.userInfo?.user?.un_id, clubInviteCode, safariBaseUrl)
-
-  try {
-    imgInviteQr.value = await generateQrCodeUrl(url, { size: 720, margin: 2 })
-  } catch (error) {
-    console.error('generateInviteQrCode error', error)
-  }
-}
-
-async function fetchAgentShareInfo(): Promise<void> {
-  agentInviteCode.value = ''
-  agentShareNickname.value = ''
-  agentShareRandomId.value = ''
-  if (!isAgent.value) {
-    return
-  }
-
-  const currentClub = displayClub.value
-  const clubId = Number(currentClub?.club_id || 0)
-  const userId = Number(currentClub?.user_id ?? userInfoStore.userInfo?.user?.id ?? 0)
-  if (!clubId) {
-    return
-  }
-
-  try {
-    const response = await postOrgClubUserInfoApi({
-      club_id: clubId,
-      user_id: Number.isFinite(userId) && userId > 0 ? userId : undefined,
-    })
-
-    if (Number(response.code) !== 0 || !response.data) {
-      console.error('fetchAgentShareInfo API error', response.msg)
-      return
-    }
-
-    agentInviteCode.value = String(
-      response.data.invite_code || response.data.invitation_code || '',
-    ).trim()
-    agentShareNickname.value = String(response.data.user_info?.nickname || '').trim()
-    agentShareRandomId.value = String(response.data.user_info?.random_id || '').trim()
-  } catch (error) {
-    console.error('fetchAgentShareInfo error', error)
-  }
-}
-
 onMounted(async () => {
   await refreshClubDetail()
-  await fetchAgentShareInfo()
-  await generateInviteQrCode()
 })
 </script>
 
@@ -1250,116 +996,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <GameDialog
-      v-model:show="showInvitePopup"
-      class="invite-game-dialog"
-      :show-footer="false"
-      :show-confirm-button="false"
-      :close-on-click-overlay="true"
-      dialog-width="9.1rem"
-      body-max-height="16rem"
-    >
-      <template #title>
-        <header class="invite-modal__head">
-          <h3>{{ t('UIClub_InviteLink') }}</h3>
-          <button
-            type="button"
-            class="invite-modal__close"
-            data-invite-export-ignore
-            :aria-label="t('UIBackDialog_ticketsbtnClose')"
-            @click="closeInvitePopup"
-          >
-            <img :src="imgModalClose" alt="" aria-hidden="true" />
-          </button>
-        </header>
-      </template>
-
-      <section class="invite-modal">
-        <div ref="inviteModalRef" class="invite-modal__capture">
-          <div class="invite-modal__body">
-            <p class="invite-modal__subtitle">{{ t('UIClub_Of4') }}</p>
-            <div class="invite-modal__cover-wrap">
-              <img class="invite-modal__cover" :src="imgInviteCover" :alt="t('UIClub_Text102')" />
-            </div>
-            <div class="invite-modal__identity">
-              <template v-if="isAgent">
-                <div class="invite-modal__agent-info">
-                  <p class="invite-modal__agent-name">{{ shareAgentNickname }}</p>
-                  <p class="invite-modal__agent-id-row">
-                    <span class="invite-modal__id-tag">ID</span>
-                    <span>{{ shareAgentId }}</span>
-                  </p>
-                  <!-- <p class="invite-modal__club-name">{{ clubName }}</p> -->
-                </div>
-              </template>
-              <template v-else>
-                <p class="invite-modal__club-name">{{ clubName }}</p>
-                <p class="invite-modal__club-alias">{{ clubAlias }}</p>
-                <p class="invite-modal__id-row">
-                  <span class="invite-modal__id-tag">ID</span>
-                  <span>{{ clubId }}</span>
-                </p>
-              </template>
-            </div>
-          </div>
-
-          <div class="invite-modal__qr-section">
-            <div class="invite-modal__qr-wrap">
-              <img
-                v-if="imgInviteQr"
-                class="invite-modal__qr"
-                :src="imgInviteQr"
-                :alt="t('UIClub_CodeJoinClub')"
-              />
-              <div v-else class="invite-modal__qr-placeholder" :aria-label="t('UIClub_Code9')">
-                <span></span>
-              </div>
-            </div>
-            <p class="invite-modal__qr-tip">
-              {{ t('UIClub_CodeJoin') }}，{{ t('UIClub_Text103') }}
-            </p>
-          </div>
-          <img
-            v-if="inviteShareImage"
-            class="invite-share-save-target"
-            data-invite-export-ignore
-            data-allow-native-menu="true"
-            :src="inviteShareImage"
-            :alt="t('UIClub_Text102')"
-            @touchstart="onInviteShareTouchStart"
-            @touchmove="onInviteShareTouchMove"
-            @touchend="clearInviteLongPressTimer"
-            @touchcancel="clearInviteLongPressTimer"
-          />
-        </div>
-        <button
-          type="button"
-          class="modal-primary-btn invite-share-save-btn"
-          data-invite-export-ignore
-          :disabled="generatingInviteShare || savingInviteShare || !inviteShareImage"
-        >
-          <!-- 点击下载逻辑暂时停用，改为长按真实图片唤起浏览器原生保存菜单。 -->
-          <img
-            v-if="inviteShareImage"
-            class="invite-share-save-btn__target"
-            data-allow-native-menu="true"
-            :src="inviteShareImage"
-            :alt="t('UIClub_Text102')"
-            @touchstart="onInviteShareTouchStart"
-            @touchmove="onInviteShareTouchMove"
-            @touchend="clearInviteLongPressTimer"
-            @touchcancel="clearInviteLongPressTimer"
-          />
-          {{
-            generatingInviteShare
-              ? '生成中...'
-              : savingInviteShare
-                ? t('UIClub_Save3') + '...'
-                : t('UIClub_LongPressSaveToAlbum')
-          }}
-        </button>
-      </section>
-    </GameDialog>
+    <ClubInviteShareDialog v-model:show="showInvitePopup" :club="displayClub" />
 
     <div v-if="showCopyPopup" class="club-modal-mask" @click="closeCopyPopup">
       <section class="copy-modal" @click.stop>
@@ -2214,311 +1851,6 @@ onMounted(async () => {
   color: rgba(255, 255, 255, 0.72);
 }
 
-.invite-modal {
-  position: relative;
-  width: 100%;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.28rem;
-}
-
-.invite-modal__capture {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4831rem;
-  width: 100%;
-  padding: 0;
-  background: transparent;
-}
-
-.invite-share-save-target,
-.invite-share-save-btn__target {
-  position: absolute;
-  z-index: 3;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.001;
-  -webkit-touch-callout: default !important;
-  -webkit-user-select: auto;
-  user-select: auto;
-  -webkit-user-drag: auto;
-}
-
-.invite-share-save-btn {
-  position: relative;
-  overflow: hidden;
-}
-
-:global(.invite-share-export) {
-  min-height: 0 !important;
-  overflow: hidden !important;
-  border: 0 !important;
-  background: #242424 !important;
-  background-image: none !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  transform: none !important;
-}
-
-:global(.invite-share-export::before),
-:global(.invite-share-export::after) {
-  display: none !important;
-}
-
-:global(.invite-share-export *),
-:global(.invite-share-export *::before),
-:global(.invite-share-export *::after) {
-  animation: none !important;
-  transition: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
-:global(.invite-share-export .game-dialog__body) {
-  max-height: none !important;
-  overflow: visible !important;
-}
-
-:global(.invite-share-export .invite-modal__head h3) {
-  padding-left: 0 !important;
-}
-
-:global(.invite-game-dialog .game-dialog__card) {
-  padding: 0.4187rem 0.4106rem 0.6038rem;
-  gap: 0.4831rem;
-}
-
-:global(.invite-game-dialog .game-dialog__body) {
-  max-height: none !important;
-  overflow: visible !important;
-}
-
-.invite-modal__head {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 1.0241rem 1fr 1.0241rem;
-  align-items: center;
-}
-
-.invite-modal__head h3 {
-  grid-column: 2;
-  margin: 0;
-  text-align: center;
-  font-size: 0.41866rem;
-  font-weight: 500;
-  line-height: 1.4;
-  padding: 0;
-}
-
-.invite-modal__close {
-  grid-column: 3;
-  width: 1.0241rem;
-  height: 1.0241rem;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.invite-modal__close img {
-  width: 0.66rem;
-  height: 0.66rem;
-  object-fit: contain;
-}
-
-.invite-modal__body {
-  padding: 0.3462rem 0.4187rem 0.1771rem;
-  border-radius: 0.72464rem;
-  background: linear-gradient(100deg, rgba(255, 255, 255, 0.08), rgba(230, 230, 230, 0.12));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.3382rem;
-}
-
-.invite-modal__subtitle {
-  margin: 0;
-  font-size: 0.35565rem;
-  line-height: 1.35;
-}
-
-.invite-modal__cover-wrap {
-  width: 100%;
-  height: 2.3752rem;
-  border-radius: 0.58rem;
-  overflow: hidden;
-  border: 0.01778rem solid rgba(255, 255, 255, 0.14);
-  margin-top: 0;
-}
-
-.invite-modal__cover {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.invite-modal__club-name {
-  margin: 0;
-  font-size: 0.35565rem;
-  line-height: 1.35;
-}
-
-.invite-modal__agent-info {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.06rem;
-  margin: 0;
-}
-
-.invite-modal__agent-name {
-  margin: 0;
-  font-size: 0.4rem;
-  line-height: 1.25;
-  font-weight: 700;
-}
-
-.invite-modal__agent-id-row {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.09333rem;
-  font-size: 0.32293rem;
-  line-height: 1;
-  font-weight: 600;
-}
-
-.invite-modal__identity {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  gap: 0;
-}
-
-.invite-modal__club-alias {
-  margin: 0;
-  font-size: 0.48309rem;
-  line-height: 1.2;
-  font-weight: 700;
-}
-
-.invite-modal__id-row {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.09333rem;
-  font-size: 0.32293rem;
-  line-height: 1;
-  font-weight: 600;
-}
-
-.invite-modal__id-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0.46rem;
-  height: 0.3rem;
-  padding: 0 0.12rem;
-  border-radius: 0.13rem;
-  background: rgba(255, 255, 255, 0.3);
-  font-size: 0.23111rem;
-  color: #444;
-  font-weight: 600;
-}
-
-.invite-modal__qr-wrap {
-  position: relative;
-  width: 3.33333rem;
-  height: 3.33333rem;
-  margin: 0 auto;
-  border-radius: 0.30747rem;
-  background: #fff;
-  padding: 0.10667rem;
-  border: 0.10067rem solid var(--c-brand);
-  overflow: hidden;
-
-  @include theme-light {
-    border-color: var(--c-brand);
-  }
-}
-
-.invite-modal__qr-section {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.0966rem;
-  width: 100%;
-  background: transparent;
-}
-
-.invite-modal__qr {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-.invite-modal__qr-placeholder {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 0.12rem;
-  overflow: hidden;
-  background:
-    linear-gradient(90deg, rgba(35, 35, 35, 0.08) 50%, transparent 50%) 0 0 / 0.28rem 0.28rem,
-    linear-gradient(rgba(35, 35, 35, 0.08) 50%, transparent 50%) 0 0 / 0.28rem 0.28rem,
-    #fff;
-}
-
-.invite-modal__qr-placeholder span {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0.58rem;
-  height: 0.58rem;
-  margin: -0.29rem 0 0 -0.29rem;
-  border: 0.055rem solid rgba(105, 190, 255, 0.26);
-  border-top-color: var(--c-brand);
-  border-radius: 50%;
-  animation: invite-qr-loading 0.8s linear infinite;
-}
-
-.invite-modal__qr-heart {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: 0.9888rem;
-  height: 0.9888rem;
-  border-radius: 50%;
-  background: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.invite-modal__qr-heart img {
-  width: 0.64rem;
-  height: 0.64rem;
-  object-fit: contain;
-}
-
-.invite-modal__qr-tip {
-  margin: 0;
-  text-align: center;
-  font-size: 0.314rem;
-  font-weight: 500;
-  line-height: 1.3;
-  background: transparent;
-}
-
 .modal-primary-btn,
 .modal-secondary-btn {
   width: 100%;
@@ -2546,12 +1878,6 @@ onMounted(async () => {
 
 .modal-primary-btn:disabled {
   opacity: 0.72;
-}
-
-@keyframes invite-qr-loading {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .copy-modal {
@@ -2591,14 +1917,9 @@ onMounted(async () => {
 }
 
 @media (max-width: 340px) {
-  .invite-modal,
   .copy-modal {
     padding-left: 0.3rem;
     padding-right: 0.3rem;
-  }
-
-  .invite-modal__head h3 {
-    font-size: 0.36rem;
   }
 
   .copy-modal p {

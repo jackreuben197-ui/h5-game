@@ -1095,6 +1095,7 @@ export interface MiscH5DisplayDownloadApp {
   title?: string
   download_url?: string
   status?: number
+  display_scope?: number // 0=两端展示，1=仅官网，2=仅俱乐部；缺失按 0
   publish_time?: string
   [key: string]: unknown
 }
@@ -1104,6 +1105,7 @@ export interface MiscH5DisplayPopupNotice {
   title?: string
   content?: string
   status?: number
+  display_scope?: number
   weight?: number
   publish_time?: string
   [key: string]: unknown
@@ -1115,6 +1117,7 @@ export interface MiscH5DisplayFindUs {
   content?: string
   link_list?: string[]
   status?: number
+  display_scope?: number
   publish_time?: string
   [key: string]: unknown
 }

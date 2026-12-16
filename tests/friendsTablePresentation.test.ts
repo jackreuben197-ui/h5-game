@@ -7,7 +7,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   if (specifier === '@/utils/roomVisibility') return { url: new URL('../src/utils/roomVisibility.ts', import.meta.url).href, shortCircuit: true }
   return nextResolve(specifier, context)
 } })
-const { friendTableCreatorName, friendTableDisplayName, friendTableScope, isExternalClubTable } = await import('../src/features/friendsTable/presentation.ts')
+const { friendTableCreatorName, friendTableDisplayName, friendTableScope, isExternalTable } = await import('../src/features/friendsTable/presentation.ts')
 hooks.deregister()
 
 function room(origin_type: number, extra = {}): RoomRecord {
@@ -47,11 +47,19 @@ test('legacy club default names created in another supported language still reso
   assert.equal(friendTableDisplayName(room(3, { name: 'Alice的牌桌' }), creator => `Game of ${creator}`), 'Game of Alice')
 })
 
-test('union coin is shown only for external club tables, independent of currency and password flags', () => {
-  assert.equal(isExternalClubTable(room(3, { share_table: 2 })), true)
-  assert.equal(isExternalClubTable(room(3, { share_table: 1, gold_type: 1 })), false)
-  assert.equal(isExternalClubTable(room(4, { share_table: 2, gold_type: 1, private_room: 1 })), false)
-  assert.equal(isExternalClubTable(room(2, { share_table: 2 })), false)
+test('the coin icon distinguishes external club and alliance tables', () => {
+  assert.equal(isExternalTable(room(3, { share_table: 2 })), true)
+  assert.equal(isExternalTable(room(3, { share_table: 1, gold_type: 1 })), false)
+  assert.equal(isExternalTable(room(4, { share_table: 2, gold_type: 1, private_room: 1 })), false)
+  assert.equal(isExternalTable(room(2, { share_table: 2 })), true)
+  assert.equal(isExternalTable(room(2, { share_table: 1 })), false)
+})
+
+test('alliance tables show their owning alliance when visible through a different club', () => {
+  const clubs = [{ club_id: 10, club_name: '竞技场', tribe_id: 100, tribe_name: '星海联盟', tribe_logo: '/tribe100.png' }]
+  assert.deepEqual(friendTableScope(room(2, { tribe_id: 100 }), clubs), { name: '星海联盟', avatar: '/tribe100.png' })
+  const sharedRoom = room(2, { tribe_id: 200, tribe_name: '云海联盟', tribe_logo: '/tribe200.png', relate_tribe_club_list: [{ tribe_id: 100, club_ids: [10] }] })
+  assert.deepEqual(friendTableScope(sharedRoom, clubs), { name: '云海联盟', avatar: '/tribe200.png' })
 })
 
 test('scope shows the creator for friend tables and the owning club for internal and shared external tables', () => {

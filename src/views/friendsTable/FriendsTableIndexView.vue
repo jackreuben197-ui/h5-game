@@ -14,6 +14,7 @@ import { showGameToast } from '@/components/Toast'
 import { t } from '@/i18n'
 import { useGameStore } from '@/stores/game'
 import { useFriendsTableFeed } from '@/composables/useFriendsTableFeed'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import { formatUC, ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import { isRoomParticipated } from '@/utils/roomListSort'
 import { formatRoomLeftAndTotalByUnity } from '@/utils/time'
@@ -24,7 +25,8 @@ import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/us
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
-const { visibleRooms: friendRooms, resolveRoomClub, loading } = useFriendsTableFeed(!isChannelPackageHost())
+const { visibleRooms: friendRooms, resolveRoomClub, loading } = useFriendsTableFeed({ includeClubRooms: !isChannelPackageHost() })
+useRoomListPageActive()
 const hideDiamondElements = isChannelDiamondFreeMode()
 const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH
 const friendEntry = useFriendTableEntry()

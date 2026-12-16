@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isMttRecordVisible } from '@/utils/mttVisibility'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
+import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import {
   computed,
   nextTick,
@@ -34,6 +35,7 @@ import { useMainTabsStore } from '@/stores/mainTabs'
 import { useRoomListStore } from '@/stores/roomList'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 import { useCachedImage } from '@/utils/imageCache'
 import { localStore } from '@/utils/localStore'
 import {
@@ -161,6 +163,7 @@ const activeTab = ref<GameTypeTabName>(
 const clubHeaderTab = ref<ClubHeaderTabName>(
   mttListStore.getActiveListTab('club-home-section') === 'event' ? 'event' : 'poker',
 )
+useRoomListPageActive(() => clubHeaderTab.value !== 'event')
 const mttActiveTab = ref<MttTabName>('all')
 const sourceRecords = computed<RoomRecord[]>(() => roomListStore.records)
 const expandedMap = reactive<Record<string, boolean>>({})
@@ -169,6 +172,7 @@ const expandedGroupMap = ref<Record<string, boolean>>(
 )
 const listScrollRef = ref<HTMLElement | null>(null)
 const listScrollRestored = ref(false)
+const clubPage = ref<HTMLElement | null>(null)
 const announceExpanded = ref(false)
 const showSafetyGuardPopup = ref(false)
 const showClubNoticePopup = ref(false)
@@ -206,9 +210,10 @@ const canCreateTable = computed(() => {
   return userLevel >= 1 && userLevel <= 3
 })
 
-const canManageClub = computed(() => {
-  return Boolean(gameStore.isRealUser && currentJoinedClub.value)
-})
+const { canManageChannelClub } = useChannelClubAccess()
+const canManageClub = computed(() => isChannelPackage
+  ? canManageChannelClub.value
+  : Boolean(gameStore.isRealUser && currentJoinedClub.value))
 
 const showFloatingActionArea = computed(() => {
   return canCreateTable.value || canManageClub.value
@@ -385,8 +390,8 @@ onMounted(() => {
     tabsStore.setActiveTab('club')
   }
 
-  if (!isChannelPackage && !userInfoStore.currentClub && userInfoStore.clubList.length) {
-    userInfoStore.setCurrentClub(userInfoStore.clubList[0] || null)
+  if (!isChannelPackage && !userInfoStore.currentClub && userInfoStore.visibleClubList.length) {
+    userInfoStore.setCurrentClub(userInfoStore.visibleClubList[0] || null)
   }
 
   void initializeClubIndex().finally(() => restoreListScrollPosition())
@@ -1178,6 +1183,7 @@ const handleBack = () => {
 
 <template>
   <div
+    ref="clubPage"
     class="page-shell room-list-page club-lobby-page themeType2"
     :class="{ 'room-list-page--channel': showChannelTabbar }"
     :style="[backgroundStyle, pageStyle]"
@@ -1426,7 +1432,7 @@ const handleBack = () => {
 
       <SafetyGuardDialog v-model:show="showSafetyGuardPopup" :tribe-id="selectedTribeId" />
     </div>
-    <MainBottomTab v-if="showChannelTabbar" />
+    <MainBottomTab v-if="showChannelTabbar" :refraction-source="clubPage" />
   </div>
 </template>
 

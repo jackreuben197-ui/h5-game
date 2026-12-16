@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useGameStore } from '@/stores/game'
@@ -24,7 +24,12 @@ import support from '@/assets/channelC/support.svg'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
+import { useWebAppBranding } from '@/composables/useWebAppBranding'
+import { formatUC } from '@/utils/roomVisibility'
 import shop from '@/assets/officialB/shop.svg'
+import ChannelClubBalance from '@/components/Club/ChannelClubBalance.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 
 const props = defineProps<{
   official?: boolean
@@ -33,10 +38,18 @@ const props = defineProps<{
   refreshBanner: RefreshLobbyBanner
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
-const { officialLink, isOfficialActivityEnabled } = useOfficialWebsite()
+const { officialLink, isOfficialActivityEnabled, lobbyWallet } = useOfficialWebsite()
+const lobbyWalletClubId = computed(() => props.official ? lobbyWallet.value?.lobby_wallet_club_id ?? 0 : 0)
+const { balance } = useOfficialLobbyBalance(() => lobbyWalletClubId.value)
+const balanceText = computed(() => {
+  const locale = getLocale()
+  const separator = locale === 'cn' || locale === 'zh' ? '：' : ': '
+  return t('Wallet_BalanceLabel') + separator + (balance.value === undefined ? '—' : formatUC(balance.value))
+})
+const { branding } = useWebAppBranding()
 const logo = computed(() => props.official
-  ? officialLink.value?.lobby_icon || defaultLogo
-  : user.channelDefaultClub?.home_logo || defaultLogo)
+  ? officialLink.value?.lobby_icon || branding.value.iconUrl
+  : user.channelDefaultClub?.home_logo || branding.value.iconUrl)
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
@@ -62,17 +75,32 @@ function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
 }
 
+function openLobbyRecharge() {
+  const clubId = lobbyWalletClubId.value
+  if (!clubId || !requireRealUser(openLobbyRecharge)) return
+  void router.push({ name: 'wallet', query: { clubId: String(clubId), from: 'official-lobby' } })
+}
 </script>
 
 <template>
-  <header class="c-header">
+  <header class="c-header" :class="{ 'c-header--channel': !official, 'c-header--lobby-wallet': lobbyWalletClubId }">
     <img
 class="c-logo"
 :src="logo"
-:alt="officialLink?.desktop_name || 'POKER'"
+:alt="branding.label"
       @error="($event.target as HTMLImageElement).src = defaultLogo"
 />
     <div class="c-header-actions">
+      <ChannelClubBalance v-if="!official" />
+      <button
+        v-if="lobbyWalletClubId"
+        type="button"
+        class="c-lobby-balance"
+        @click="openLobbyRecharge"
+      >
+        <span>{{ balanceText }}</span>
+        <van-icon name="arrow" aria-hidden="true" />
+      </button>
       <GuestAuthActions class="c-auth-actions" />
       <button
         type="button"
@@ -106,7 +134,7 @@ class="c-logo"
       </button>
     </div>
   </header>
-  <div class="c-quick-row">
+  <div class="c-quick-row" :class="{ 'c-quick-row--channel': !official }">
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
@@ -118,6 +146,7 @@ class="c-logo"
         <span>{{ t(action.label) }}</span>
       </button>
     </div>
+    <ChannelClubInviteButton v-if="!official" class="c-share-invite" />
     <ThemeQuickSwitch class="c-theme-switch" />
   </div>
   <HomeBannerSwiper
@@ -151,6 +180,31 @@ class="c-logo"
   flex-shrink: 0;
   align-items: center;
   gap: 0.256rem;
+}
+.c-header--channel {
+  .c-logo { width: 3rem; }
+  .c-header-actions { gap: 0.14rem; }
+}
+.c-header--lobby-wallet {
+  .c-logo { width: 2.6rem; flex: 0 1 2.6rem; }
+  .c-header-actions { min-width: 0; flex: 1; gap: 0.16rem; }
+  .c-search, .c-user { flex: none; }
+  .c-header-actions .c-lobby-balance {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    gap: 0.12rem;
+    min-width: 0;
+    padding: 0.13rem 0.23rem;
+    border-radius: 1rem;
+    color: #fff;
+    background: #0007;
+    font: inherit;
+    font-size: 0.36rem;
+    white-space: nowrap;
+
+    span { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  }
 }
 .c-auth-actions {
   --guest-auth-button-height: 0.82rem;
@@ -206,6 +260,19 @@ class="c-logo"
   gap: 0.14rem;
   margin-top: 0.15rem;
 }
+.c-quick-actions:not(.c-quick-actions--official) {
+  flex: 1;
+  width: auto;
+  gap: 0.04rem;
+}
+.c-share-invite {
+  --club-invite-color: #000c;
+  --club-invite-icon-size: 0.872rem;
+  align-self: flex-start;
+  margin-top: 0.15rem;
+  min-width: 1.05rem;
+  max-width: 1.4rem;
+}
 .c-quick-actions button {
   display: flex;
   flex-direction: column;
@@ -252,5 +319,9 @@ class="c-logo"
   transform: scale(1.85);
   transform-origin: right center;
   margin: 0 0.05rem 0 0.4rem;
+}
+.c-quick-row--channel .c-theme-switch {
+  transform: scale(1.5);
+  margin-left: 0.2rem;
 }
 </style>

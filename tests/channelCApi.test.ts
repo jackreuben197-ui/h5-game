@@ -5,17 +5,21 @@ import { withPlayerInviter } from '../src/utils/playerInvitation.ts'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const stubUrl = moduleUrl(`
-  export const state = { calls: [], data: null };
-  export default { async post(...args) { state.calls.push(args); return { data: { code: 0, data: state.data } }; } };
+  export const state = { calls: [], data: null, pathData: null, game: { sessionToken: 'api-account' }, app: { officialLink: {} }, clubs: [] };
+  export default { async post(...args) { state.calls.push(args); return { data: { code: 0, data: state.pathData ? state.pathData[args[0]] : state.data } }; } };
   export const forwardUserClubToCocos = () => {};
   export const forwardUserInfoToCocos = () => {};
-  export const useGameStore = () => ({ sessionToken: 'api-account' });
+  export const useGameStore = () => state.game;
+  export const useAppConfigStore = () => state.app;
   export const pinia = {};
-  export const useUserInfoStore = () => ({ setClubList() {} });
+  export const useUserInfoStore = () => ({ setClubList(clubs) { state.clubs = clubs; } });
   export const writeClubListCache = () => {};
   export const isExperienceUserInfo = () => false;
 `)
 const aliases = new Map([
+  ['@/api/org', new URL('../src/api/org.ts', import.meta.url).href],
+  ['@/features/officialLink/config', new URL('../src/features/officialLink/config.ts', import.meta.url).href],
+  ['@/utils/entryLocation', new URL('../src/utils/entryLocation.ts', import.meta.url).href],
   [
     '@/utils/lobbyDisplayFields',
     new URL('../src/utils/lobbyDisplayFields.ts', import.meta.url).href,
@@ -25,6 +29,7 @@ const stubbed = new Set([
   '@/api/http',
   '@/bridge/sync',
   '@/stores/game',
+  '@/stores/appConfig',
   '@/stores/pinia',
   '@/stores/userInfo',
   '@/utils/userClubListCache',
@@ -43,6 +48,32 @@ const org = await import('../src/api/org.ts')
 const { state } = await import(stubUrl)
 hooks.deregister()
 
+test('official login and registration forward the active URL channel', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'location')
+  const location = { href: 'https://play.example.com/#/login?channel=Ab0123' }
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: location })
+  try {
+    state.calls = []
+    state.data = { token: 'auth-fixture' }
+    await user.loginApi({} as never)
+    await user.loginV2Api({} as never)
+    await user.postUserRegisterApi({} as never)
+    await user.postUserInviteRegisterApi({} as never)
+    assert.deepEqual(state.calls.map(([path, body]) => [path, body.official_channel]), [
+      ['/user/login', 'Ab0123'],
+      ['/user/login2', 'Ab0123'],
+      ['/user/register', 'Ab0123'],
+      ['/user/invite_register', 'Ab0123'],
+    ])
+    location.href = 'https://play.example.com/#/login'
+    await user.loginV2Api({} as never)
+    assert.deepEqual(state.calls.at(-1)?.[1], {})
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'location', previous)
+    else Reflect.deleteProperty(globalThis, 'location')
+  }
+})
+
 test('invited membership requests retain their captured account token and omit club headers when applying', async () => {
   state.calls = []
   state.data = []
@@ -54,6 +85,32 @@ test('invited membership requests retain their captured account token and omit c
   assert.equal(state.calls[0][2].authToken, 'api-account')
   assert.equal(state.calls[1][0], '/org/club/user_club')
   assert.equal(state.calls[1][2].authToken, 'api-account')
+})
+
+test('wallet club omitted by the member list is recovered only for its verified founder', async () => {
+  const ordinaryClub = { club_id: 49, user_level: 1 }
+  state.game.isRealUser = true
+  try {
+    for (const clubRid of [908776, 0]) {
+      for (const userLevel of [1, 2, 3, 4, 5, undefined]) {
+        state.calls = []
+        state.app.officialLink = { lobby_wallet_club_id: 48, lobby_wallet_club_random_id: clubRid }
+        const walletClub = { club_id: 48, random_id: 908776, user_level: userLevel }
+        state.pathData = {
+          '/org/club/user_club': [ordinaryClub],
+          '/org/club/48': { random_id: 908776 },
+          '/org/club/info': walletClub,
+        }
+        await user.getUserClubApi('api-account')
+        assert.deepEqual(state.clubs, userLevel === 1 ? [ordinaryClub, walletClub] : [ordinaryClub])
+        assert.deepEqual(state.calls.at(-1)?.slice(0, 2), ['/org/club/info', { club_random_id: 908776 }])
+      }
+    }
+  } finally {
+    state.game.isRealUser = false
+    state.app.officialLink = {}
+    state.pathData = null
+  }
 })
 
 test('existing extension-service room APIs preserve nested responses and send new fields at the body root', async () => {

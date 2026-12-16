@@ -147,7 +147,7 @@ const pageTitle = computed(() => {
 
   if (pageType.value === 'system') return t('Msg3')
   if (pageType.value === 'credit') return t('UIClub_RoomSitApplyRecords_title')
-  if (pageType.value === 'uc') return "UC" + t('UIGuild_Fund_Apply')
+  if (pageType.value === 'uc') return t('UIChannelC_AllianceCoin') + t('UIGuild_Fund_Apply')
   return t('UIMine_MsgSystemContent')
 })
 
@@ -819,7 +819,7 @@ async function fetchUcList(append = false, silent = false): Promise<void> {
       time: formatTime(item.create_time),
       playerName: String(item.nickname ?? '--'),
       playerId: String(item.user_random_id ?? '--'),
-      amount: `+${formatUC(item.amount ?? 0)}`,
+      amount: `+${formatUC(item.gold_num ?? item.amount ?? 0)}`,
       status: mapStatus(rawStatus),
       approverName: item.audit_name ? String(item.audit_name) : undefined,
       approverId: item.audit_user_id ? String(item.audit_user_id) : undefined,
@@ -1095,7 +1095,7 @@ onBeforeUnmount(() => {
           </div>
 
           <div class="request-footer request-footer--uc">
-            <img :src="iconPeople" alt="uc" />
+            <img :src="iconPeople" :alt="t('UIChannelC_AllianceCoin')" />
             <p>{{ t('UIPlatformrecharge') }}：{{ item.amount }}</p>
           </div>
         </article>

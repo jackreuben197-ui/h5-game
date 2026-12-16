@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { useRoute, useRouter } from 'vue-router'
-import { postOrgClubGetApi, postOrgClubJoinApi, postOrgClubSearchByIdApi } from '@/api/org'
+import { postOrgClubJoinApi, postOrgClubSearchByIdApi } from '@/api/org'
+import { getUserClubApi } from '@/api/user'
 import imgBalance from '@/assets/icons/icon_credit_chip.png'
 import imgChips from '@/assets/icons/icon_chips.png'
 import imgClubRoleIcon from '@/assets/icons/club_role_icon.png'
@@ -28,11 +29,12 @@ import {
   getRoomPlayerCount,
 } from '@/utils/roomVisibility'
 import { isChannelPackageHost } from '@/utils/channelPackage'
-import { readClubListCache, writeClubListCache } from '@/utils/userClubListCache'
+import { readClubListCache } from '@/utils/userClubListCache'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { isOfficialLobbyWalletClub } from '@/features/officialLink/config'
 
 type QuickActionKind = 'create-club' | 'club-panel' | 'create-union' | 'club-career'
 
@@ -59,7 +61,7 @@ interface ClubCardItem {
 
 const router = useRouter()
 const route = useRoute()
-const { isOfficialVersionB } = useOfficialWebsite()
+const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
 const roomListStore = useRoomListStore()
@@ -83,7 +85,7 @@ const quickActions: QuickActionItem[] = [
 
 const clubList = computed<ClubCardItem[]>(() => {
   const records = roomListStore.records
-  return userInfoStore.clubList.map((club, index) => {
+  return userInfoStore.visibleClubList.map((club, index) => {
     const fallbackBanner = fallbackBanners[index % fallbackBanners.length]
     const displayId = normalizeClubId(club.random_id ?? club.club_id)
     const clubId = normalizeClubId(club.club_id)
@@ -253,7 +255,7 @@ function findClubInMine(target: ClubInfo): ClubInfo | null {
   const targetRandomId = normalizeClubId(target.random_id)
 
   return (
-    userInfoStore.clubList.find((club) => {
+    userInfoStore.visibleClubList.find((club) => {
       const clubId = normalizeClubId(club.club_id)
       const randomId = normalizeClubId(club.random_id)
       if (targetClubId && clubId === targetClubId) {
@@ -287,16 +289,7 @@ async function loadMyClubList(force = false): Promise<void> {
   }
 
   try {
-    const response = await postOrgClubGetApi()
-    if (Number(response.code) !== 0) {
-      throw new Error(response.message || t('UIClub_FetchClubFail'))
-    }
-
-    const list = Array.isArray(response.data) ? response.data : []
-    userInfoStore.setClubList(list)
-    if (userId) {
-      void writeClubListCache(userId, list)
-    }
+    await getUserClubApi()
   } catch (error) {
     // 有缓存兜底时静默失败，避免在已有展示之上弹错。
     if (!hasInitialData) {
@@ -318,6 +311,13 @@ async function onSearchClub(): Promise<void> {
     showFailToast(t('tc_xDSyCM') + 'ID')
     return
   }
+  const clubRandomId = Number(keyword)
+  if (isOfficialLobbyWalletClub(lobbyWallet.value, { random_id: clubRandomId })) {
+    const mine = findClubInMine({ random_id: clubRandomId })
+    if (mine) goToClubDetail(mine)
+    else showFailToast(t('UIClub_NotFoundClub2'))
+    return
+  }
 
   if (searchLoading.value) {
     return
@@ -325,7 +325,7 @@ async function onSearchClub(): Promise<void> {
 
   searchLoading.value = true
   try {
-    const response = await postOrgClubSearchByIdApi({ club_random_id: Number(keyword) })
+    const response = await postOrgClubSearchByIdApi({ club_random_id: clubRandomId })
     if (Number(response.code) !== 0) {
       showFailToast(t('UIClub_NotFoundClub2'))
       return
@@ -340,6 +340,10 @@ async function onSearchClub(): Promise<void> {
     const mine = findClubInMine(targetClub)
     if (mine) {
       goToClubDetail(mine)
+      return
+    }
+    if (isOfficialLobbyWalletClub(lobbyWallet.value, targetClub)) {
+      showFailToast(t('UIClub_NotFoundClub3'))
       return
     }
 
@@ -500,13 +504,14 @@ watch(
       <span class="divider-line"></span>
     </section>
 
-    <section class="club-list">
+    <section class="club-list" data-club-refraction-list>
       <p v-if="loadingMyClubs" class="club-empty-text">{{ t('UIClub_LoadClub') }}...</p>
       <p v-else-if="!displayClubList.length" class="club-empty-text">{{ t('UIClub_NoClub') }}，{{ t('UIClub_Text109') }}</p>
       <article
         v-for="club in displayClubList"
         :key="club.key"
         class="club-banner"
+        data-club-refraction-card
         @click="goToClubDetail(club.source)"
       >
         <img class="club-banner-bg" :src="club.bannerBg" alt="" aria-hidden="true" />

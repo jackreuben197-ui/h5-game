@@ -26,9 +26,14 @@ export function friendTableCreatorName(room: RoomRecord): string {
 
 export function friendTableScope(
   room: RoomRecord,
-  clubs: readonly { club_id?: number; club_name?: string; logo?: string }[],
+  clubs: readonly { club_id?: number; club_name?: string; logo?: string; tribe_id?: number; tribe_name?: string; tribe_logo?: string }[],
 ): { name: string; avatar: string } {
-  if (Number(room.origin_type) !== ROOM_ORIGIN_TYPE.CLUB) {
+  const origin = Number(room.origin_type)
+  if (origin === ROOM_ORIGIN_TYPE.UNION) {
+    const owner = clubs.find(club => Number(club.tribe_id) === Number(room.tribe_id))
+    return { name: String(room.tribe_name || owner?.tribe_name || ''), avatar: String(room.tribe_logo || owner?.tribe_logo || '') }
+  }
+  if (origin !== ROOM_ORIGIN_TYPE.CLUB) {
     return { name: friendTableCreatorName(room), avatar: String(room.creator_avatar ?? '').trim() }
   }
   const owner = clubs.find(club => Number(club.club_id) === Number(room.club_id))
@@ -36,13 +41,14 @@ export function friendTableScope(
   return { name: String(room.club_name || owner?.club_name || ''), avatar: String(room.club_logo || owner?.logo || '') }
 }
 
-/** 两种来源均按创建者命名；无法识别创建者的自定义名称保留原文。 */
+/** 按创建者命名；无法识别创建者的自定义名称保留原文。 */
 export function friendTableDisplayName(room: RoomRecord, formatName: (creator: string) => string): string {
   const creator = friendTableCreatorName(room)
   return creator ? formatName(creator) : String(room.name || '').trim()
 }
 
-/** 与 Unity 桌型口径一致：列表中内外桌均为来源 3，share_table=2 为外部桌。 */
-export function isExternalClubTable(room: RoomRecord): boolean {
-  return Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB && Number(room.share_table) === 2
+/** 俱乐部和联盟牌桌以 share_table=2 标记外部桌。 */
+export function isExternalTable(room: RoomRecord): boolean {
+  const origin = Number(room.origin_type)
+  return (origin === ROOM_ORIGIN_TYPE.CLUB || origin === ROOM_ORIGIN_TYPE.UNION) && Number(room.share_table) === 2
 }

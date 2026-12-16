@@ -33,7 +33,7 @@ const hooks = registerHooks({ resolve(specifier, context, nextResolve) {
   return nextResolve(specifier, context)
 } })
 const { useFriendsTableFeed } = await import('../src/composables/useFriendsTableFeed.ts')
-const { activeFriendsTableRooms, mergeFriendsTableRooms, filterFriendsTableRooms } = await import('../src/features/friendsTable/feed.ts')
+const { activeFriendsTableRooms, mergeFriendsTableRooms, filterClubFriendsTableRooms } = await import('../src/features/friendsTable/feed.ts')
 const { state, pending } = await import(fixture)
 hooks.deregister()
 
@@ -51,7 +51,8 @@ test.beforeEach(() => {
 test('friends page includes friend rooms and both club table types with membership changes applied immediately', () => {
   state.game.isRealUser = true
   state.rooms.records = [
-    room(1, 1), room(2, 2), room(3, 3, { relate_club_ids: [10], share_table: 1 }),
+    room(1, 1), room(2, 2, { relate_tribe_club_list: [{ tribe_id: 100, club_ids: [0] }] }),
+    room(3, 3, { relate_club_ids: [10], share_table: 1 }),
     room(4, 3, { relate_club_ids: [20], share_table: 2 }), room(5, 4),
     room(6, 3, { relate_club_ids: [999] }), room(7, 3, { relate_club_ids: [0] }),
   ]
@@ -68,13 +69,27 @@ test('friends page includes friend rooms and both club table types with membersh
   scope.stop()
 })
 
+test('official B includes visible alliance tables and resolves a club with access for entry', () => {
+  state.game.isRealUser = true
+  const allianceRoom = room(2, 2, { share_table: 2, relate_tribe_club_list: [{ tribe_id: 200, club_ids: [20] }] })
+  state.rooms.records = [room(1, 1), allianceRoom, room(3, 4, { private_room: 1 })]
+  const scope = effectScope()
+  const feed = scope.run(() => useFriendsTableFeed({ includeUnionRooms: true }))!
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [3, 2])
+  assert.equal(feed.resolveRoomClub(allianceRoom)?.club_id, 20)
+  state.user.clubList.splice(1, 1)
+  assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [3])
+  assert.equal(feed.resolveRoomClub(allianceRoom), null)
+  scope.stop()
+})
+
 test('merging API and WS rooms deduplicates numeric/string IDs, preserves participation and excludes other origins', () => {
   const merged = mergeFriendsTableRooms(
     [{ rid: 9, name: 'Old', participation_status: 1 }, { rid: 0 }, { rid: 8, origin_type: 1 }],
     [room(9, 4, { rid: '9', name: 'Live', participation_status: 0 }), room(8, 1)],
-    [room(7, 3, { share_table: 1 }), room(6, 3, { share_table: 2 })],
+    [room(7, 3, { share_table: 1 }), room(6, 3, { share_table: 2 }), room(5, 2), room(4, 1)],
   )
-  assert.deepEqual(merged.map(room => String(room.rid)), ['9', '7', '6'])
+  assert.deepEqual(merged.map(room => String(room.rid)), ['9', '7', '6', '5'])
   assert.equal(merged[0]?.name, 'Live')
   assert.equal(merged[0]?.participation_status, 1)
   assert.equal(merged[0]?.origin_type, 4)
@@ -126,19 +141,42 @@ test('account changes and disposal discard late friend-room responses without cl
   assert.deepEqual(feed.visibleRooms.value.map(room => room.rid), [2])
 })
 
-test('password category contains all friend tables and excludes club tables even when password protected', () => {
+test('club tabs include two of each club and alliance table type that the club can see', () => {
   const records = [
     room(1, 4), room(2, 4, { private_room: 1 }),
     room(3, 3, { relate_club_ids: [10], share_table: 1 }),
-    room(4, 3, { relate_club_ids: [10, 20], share_table: 2, private_room: 1 }),
-    room(5, 3, { relate_club_ids: [0] }),
+    room(4, 3, { relate_club_ids: [10], share_table: 1 }),
+    room(5, 3, { relate_club_ids: [10, 20], share_table: 2, private_room: 1 }),
+    room(6, 3, { relate_club_ids: [0], share_table: 2 }),
+    room(7, 2, { share_table: 1, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [0] }] }),
+    room(8, 2, { share_table: 1, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [10] }] }),
+    room(9, 2, { share_table: 2, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [10] }] }),
+    room(10, 2, { share_table: 2, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [10] }] }),
+    room(11, 2, { share_table: 2, relate_tribe_club_list: [{ tribe_id: 100, club_ids: [20] }] }),
+    room(12, 2, { share_table: 1, relate_tribe_club_list: [{ tribe_id: 200, club_ids: [10] }] }),
   ]
-  assert.deepEqual(filterFriendsTableRooms(records, 'all'), records)
-  assert.deepEqual(filterFriendsTableRooms(records, 'private').map(room => room.rid), [1, 2])
-  assert.deepEqual(filterFriendsTableRooms(records, 10).map(room => room.rid), [3, 4, 5])
-  assert.deepEqual(filterFriendsTableRooms(records, 20).map(room => room.rid), [4, 5])
-  assert.deepEqual(filterFriendsTableRooms(records, 0), [])
-  assert.equal(records.length, 5)
+  assert.deepEqual(filterClubFriendsTableRooms(records, { club_id: 10, tribe_id: 100 }).map(room => room.rid), [3, 4, 5, 6, 7, 8, 9, 10])
+  assert.deepEqual(filterClubFriendsTableRooms(records, { club_id: 20, tribe_id: 100 }).map(room => room.rid), [5, 6, 7, 11])
+  assert.deepEqual(filterClubFriendsTableRooms(records, { club_id: 10 }).map(room => room.rid), [3, 4, 5, 6])
+  assert.deepEqual(filterClubFriendsTableRooms(records, { club_id: 0, tribe_id: 100 }), [])
+})
+
+test('lobby wallet excludes tables by creator from the full list and club tab counts', () => {
+  const wallet = { lobby_wallet_tribe_id: 100, lobby_wallet_club_id: 48 }
+  const relation = [{ tribe_id: 100, club_ids: [10] }, { tribe_id: 200, club_ids: [20] }]
+  const rooms = [
+    room(1, 2, { tribe_id: '100', share_table: 1, relate_tribe_club_list: relation }),
+    room(2, 2, { tribe_id: 100, share_table: 2, relate_tribe_club_list: relation }),
+    room(3, 3, { club_id: '48', share_table: 1, relate_club_ids: [0] }),
+    room(4, 3, { club_id: 48, share_table: 2, relate_club_ids: [10] }),
+    room(5, 3, { club_id: 49, tribe_id: 100, relate_club_ids: [10, 48] }),
+    room(6, 2, { tribe_id: 200, relate_tribe_club_list: relation }),
+    room(7, 4, { club_id: 48, tribe_id: 100, private_room: 1 }),
+  ]
+  assert.deepEqual(activeFriendsTableRooms(rooms), rooms)
+  const active = activeFriendsTableRooms(rooms, wallet)
+  assert.deepEqual(active.map(room => room.rid), [5, 6, 7])
+  assert.deepEqual(filterClubFriendsTableRooms(active, { club_id: 10, tribe_id: 100 }).map(room => room.rid), [5, 6])
 })
 
 test('closed rooms and unsupported games do not appear in the list or inflate club counts', () => {
@@ -152,5 +190,5 @@ test('closed rooms and unsupported games do not appear in the list or inflate cl
     room(7, 4),
   ])
   assert.deepEqual(records.map(room => room.rid), [1, 2, 4, 7])
-  assert.equal(filterFriendsTableRooms(records, 10).length, 3)
+  assert.equal(filterClubFriendsTableRooms(records, { club_id: 10 }).length, 3)
 })

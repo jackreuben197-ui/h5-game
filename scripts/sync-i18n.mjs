@@ -18,7 +18,12 @@ const packageSourcePath = path.resolve(
   'node_modules/@silenthill/h5-cc-i18n/dist/h5-cc-i18n.min.js',
 )
 const targetPath = path.resolve(projectRoot, 'public/h5-cc-i18n.min.js')
-const sourcePath = fs.existsSync(localSourcePath) ? localSourcePath : packageSourcePath
+// Embedded H5 copies share the workspace's language source with the standalone checkout.
+const workspaceSourcePath = path.basename(path.dirname(projectRoot)) === 'deps'
+  ? path.resolve(projectRoot, '../../..', 'h5-cc-i18n/dist/h5-cc-i18n.min.js')
+  : ''
+const sourcePath = [localSourcePath, workspaceSourcePath, packageSourcePath]
+  .find((candidate) => candidate && fs.existsSync(candidate)) || packageSourcePath
 
 if (!fs.existsSync(sourcePath)) {
   console.error(`[sync:i18n] missing i18n runtime: ${sourcePath}`)

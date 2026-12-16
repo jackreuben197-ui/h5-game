@@ -11,7 +11,7 @@ import {
   type EnterTablePayload,
 } from '@/bridge/core/cocosBridgeChannel'
 import { setLocale } from '@/i18n'
-import { LoginSession } from '@/session/loginSession'
+import LoginSession from '@/session/loginSession'
 import { pinia } from '@/stores/pinia'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'

@@ -8,6 +8,8 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const state = reactive({
     channel: false,
     officialB: false,
+    lobbyLink: null,
+    lobby: { result: undefined, loadingKey: '' },
     diamond: undefined,
     app: { globalConfig: {}, clubDisplayPlatformMtt: true },
     rooms: { records: [] },
@@ -17,13 +19,14 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const useAppConfigStore = () => state.app;
   export const useRoomListStore = () => state.rooms;
   export const useMttListStore = () => state.mtts;
-  export const useOfficialLobbyMttStore = () => ({ scopeKey: String, refresh() {} });
+  export const useOfficialLobbyMttStore = () => ({ get result() { return state.lobby.result }, get loadingKey() { return state.lobby.loadingKey }, scopeKey: link => link ? String(link.lobby_wallet_tribe_id) : '', refresh() {} });
   export const useUserInfoStore = () => state.user;
   export const isChannelPackageHost = () => state.channel;
   export const usePlatformDiamondVisibility = () => computed(() => state.diamond);
-  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB), lobbyWallet: computed(() => null) });
+  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB), lobbyContent: computed(() => state.lobbyLink) });
 `)}`
 const aliases = new Map([
+  ['@/features/officialLink/lobby', new URL('../src/features/officialLink/lobby.ts', import.meta.url).href],
   ['@/utils/roomVisibility', new URL('../src/utils/roomVisibility.ts', import.meta.url).href],
   ['@/utils/mttVisibility', new URL('../src/utils/mttVisibility.ts', import.meta.url).href],
   ['@/composables/useLobbyFeed', new URL('../src/composables/useLobbyFeed.ts', import.meta.url).href],
@@ -49,6 +52,7 @@ const { useLobbyFeed } = await import('../src/composables/useLobbyFeed.ts')
 const { useChannelCFeed } = await import('../src/composables/useChannelCFeed.ts')
 const { checkIsShowForClubAndTribe } = await import('../src/utils/roomVisibility.ts')
 const { isMttRecordVisible } = await import('../src/utils/mttVisibility.ts')
+const { resolveOfficialLobbySection } = await import('../src/features/officialLink/lobby.ts')
 const { state } = await import(mockUrl)
 hooks.deregister()
 
@@ -91,6 +95,8 @@ function setRoomsAndMatches(records: RoomRecord[]): void {
 test.beforeEach(() => {
   state.channel = false
   state.officialB = false
+  state.lobbyLink = null
+  state.lobby.result = undefined
   state.diamond = undefined
   state.app.clubDisplayPlatformMtt = true
   state.user.clubList = [...clubs]
@@ -299,4 +305,28 @@ test('no joined clubs or an unresolved club context never exposes other club and
   assert.deepEqual(state.mtts.records.filter(record =>
     isMttRecordVisible(record, state.mtts.mttIdMetaMap[record.match_id], 0, 0, true),
   ).map(record => record.match_id), [1])
+})
+
+test('a bound lobby uses scoped self-created and shared tables and matches instead of membership feeds', () => {
+  state.officialB = true
+  state.lobbyLink = { tribe_id: 277, lobby_wallet_tribe_id: 35 }
+  state.user.clubList = []
+  state.lobby.result = { key: '35', rooms: [room(10, 35)], records: [{ match_id: 20 }], series: [] }
+  const feed = useChannelCFeed()
+  assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [10])
+  assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [20])
+  state.lobby.result.key = 'previous-alliance'
+  assert.deepEqual(feed.visibleRooms.value, [])
+  assert.deepEqual(feed.visibleMatches.value, [])
+})
+
+test('single-type official lobbies show the complete category even with a stale category link', () => {
+  for (const query of [undefined, 'home', 'mtt', 'poker']) {
+    assert.equal(resolveOfficialLobbySection(query, 0, 3), 'mtt')
+    assert.equal(resolveOfficialLobbySection(query, 3, 0), 'poker')
+  }
+  assert.equal(resolveOfficialLobbySection(undefined, 3, 3), 'home')
+  assert.equal(resolveOfficialLobbySection('poker', 3, 3), 'poker')
+  assert.equal(resolveOfficialLobbySection('mtt', 3, 3), 'mtt')
+  assert.equal(resolveOfficialLobbySection(undefined, 0, 0), 'home')
 })

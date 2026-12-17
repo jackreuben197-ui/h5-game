@@ -23,7 +23,7 @@ import countRing from '@/assets/officialB/friends/current/count-ring.svg'
 const router = useRouter()
 const game = useGameStore()
 const user = useUserInfoStore()
-const { lobbyWallet } = useOfficialWebsite()
+const { lobbyContent } = useOfficialWebsite()
 const { visibleRooms, resolveRoomClub, loading } = useFriendsTableFeed({ includeUnionRooms: true })
 useRoomListPageActive()
 const { enterFriendRoom } = useFriendTableEntry()
@@ -31,7 +31,7 @@ const joiningId = ref<string | null>(null)
 const selectedFilter = ref<'all' | number>('all')
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
-const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value, lobbyWallet.value))
+const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value, lobbyContent.value))
 const clubs = computed(() =>
   game.isRealUser ? user.visibleClubList.filter((club) => Number(club.club_id) > 0) : [],
 )

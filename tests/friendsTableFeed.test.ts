@@ -161,8 +161,8 @@ test('club tabs include two of each club and alliance table type that the club c
   assert.deepEqual(filterClubFriendsTableRooms(records, { club_id: 0, tribe_id: 100 }), [])
 })
 
-test('lobby wallet excludes tables by creator from the full list and club tab counts', () => {
-  const wallet = { lobby_wallet_tribe_id: 100, lobby_wallet_club_id: 48 }
+test('lobby alliance and wallet club tables are excluded while dating tables remain in friend lists', () => {
+  const link = { tribe_id: 200, lobby_wallet_tribe_id: 100, lobby_wallet_club_id: 48 }
   const relation = [{ tribe_id: 100, club_ids: [10] }, { tribe_id: 200, club_ids: [20] }]
   const rooms = [
     room(1, 2, { tribe_id: '100', share_table: 1, relate_tribe_club_list: relation }),
@@ -174,7 +174,7 @@ test('lobby wallet excludes tables by creator from the full list and club tab co
     room(7, 4, { club_id: 48, tribe_id: 100, private_room: 1 }),
   ]
   assert.deepEqual(activeFriendsTableRooms(rooms), rooms)
-  const active = activeFriendsTableRooms(rooms, wallet)
+  const active = activeFriendsTableRooms(rooms, link)
   assert.deepEqual(active.map(room => room.rid), [5, 6, 7])
   assert.deepEqual(filterClubFriendsTableRooms(active, { club_id: 10, tribe_id: 100 }).map(room => room.rid), [5, 6])
 })

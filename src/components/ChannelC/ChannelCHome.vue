@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { resolveOfficialLobbySection } from '@/features/officialLink/lobby'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useOfficialSupport } from '@/composables/useOfficialSupport'
 import type { ChannelCAction } from '@/features/channelC/rewards'
@@ -50,15 +51,18 @@ const props = withDefaults(
 )
 const route = useRoute()
 const router = useRouter()
-const { officialLink, lobbyWallet } = useOfficialWebsite()
+const { officialLink, lobbyContent } = useOfficialWebsite()
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
-const section = computed<ChannelCSection>(() => props.official
-  ? route.query.section === 'poker' && !lobbyWallet.value ? 'poker' : route.query.section === 'mtt' ? 'mtt' : 'home'
-  : props.section)
+const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
+const showOfficialTabs = computed(() => visibleRooms.value.length > 0 && visibleMatches.value.length > 0)
+const section = computed<ChannelCSection>(() => {
+  if (!props.official) return props.section
+  return resolveOfficialLobbySection(route.query.section, visibleRooms.value.length, visibleMatches.value.length)
+})
 const officialTabs = computed(() => [
   { name: 'home', title: t('UIOfficialB_Popular') },
-  ...(lobbyWallet.value ? [] : [{ name: 'poker', title: t('UITexasReport_Label_AllBarPZ') }]),
+  { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
   { name: 'mtt', title: t('UITabbarMatch') },
 ])
 function changeSection(value: string) {
@@ -73,11 +77,10 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
   }
   if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
 }
-const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
-useRoomListPageActive(() => !lobbyWallet.value && section.value !== 'mtt')
+useRoomListPageActive(() => !lobbyContent.value && section.value !== 'mtt')
 useChannelCVersionRouting()
 const dataReady = useChannelCDataReady(toRef(props, 'ready'))
-const ready = computed(() => dataReady.value && !lobbyMatchesLoading.value)
+const contentReady = computed(() => dataReady.value && !lobbyMatchesLoading.value)
 const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages()
 const roomStore = useRoomListStore()
 const root = ref<HTMLElement | null>(null)
@@ -160,11 +163,11 @@ function cancelScheduledRestore() {
   restoreFrame = undefined
 }
 function scheduleRestore() {
-  if (restoreFrame !== undefined || scrollRestored || !ready.value) return
+  if (restoreFrame !== undefined || scrollRestored || !contentReady.value) return
   restoreFrame = requestAnimationFrame(() => {
     restoreFrame = undefined
     const element = container()
-    if (!element || !ready.value) return
+    if (!element || !contentReady.value) return
     const target = savedScroll()
     const position = Math.min(target, Math.max(0, element.scrollHeight - element.clientHeight))
     element.scrollTop = position
@@ -203,9 +206,9 @@ onActivated(activate)
 onDeactivated(deactivate)
 onBeforeUnmount(deactivate)
 watch(
-  [ready, () => cards.value.length],
+  [contentReady, () => cards.value.length],
   () => {
-    if (ready.value && !scrollRestored) void restoreScroll()
+    if (contentReady.value && !scrollRestored) void restoreScroll()
   },
   { flush: 'post' },
 )
@@ -234,17 +237,17 @@ watch(
       :club-name="club?.club_name || ''"
       @action="handleAction"
     />
-    <div v-if="official" class="official-sections" role="tablist" :aria-label="t('UILobby_Menu_menu_btn_lobby')">
+    <div v-if="official && showOfficialTabs && contentReady" class="official-sections" role="tablist" :aria-label="t('UILobby_Menu_menu_btn_lobby')">
       <button
-v-for="tab in officialTabs"
-:key="tab.name"
-type="button"
-role="tab"
+        v-for="tab in officialTabs"
+        :key="tab.name"
+        type="button"
+        role="tab"
         :aria-selected="section === tab.name"
-@click="changeSection(tab.name)"
->
-{{ tab.title }}
-</button>
+        @click="changeSection(tab.name)"
+      >
+        {{ tab.title }}
+      </button>
     </div>
     <ChannelCFilters
       v-if="section !== 'home'"
@@ -256,7 +259,7 @@ role="tab"
       :blinds="blinds"
       :tournament-types="tournamentTypes"
     />
-    <div v-if="!ready" class="c-empty"><van-loading size="24" />{{ t('UIChannelC_Loading') }}</div>
+    <div v-if="!contentReady" class="c-empty"><van-loading size="24" />{{ t('UIChannelC_Loading') }}</div>
     <ChannelCWaterfall
       v-else-if="cards.length"
       :cards="cards"

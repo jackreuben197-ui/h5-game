@@ -7,18 +7,18 @@ import { roomCreatorPatch } from '@/utils/lobbyDisplayFields'
 /** 列表及俱乐部数量使用同一份有效牌桌，关闭中的终态不能继续计数。 */
 export function activeFriendsTableRooms(
   rooms: readonly RoomRecord[],
-  wallet?: Pick<OfficialLinkConfig, 'lobby_wallet_tribe_id' | 'lobby_wallet_club_id'> | null,
+  link?: Pick<OfficialLinkConfig, 'lobby_wallet_tribe_id' | 'lobby_wallet_club_id'> | null,
 ): RoomRecord[] {
   return rooms.filter(room => {
     const gameType = Number(room.game_type)
     if (!(gameType >= 0 && gameType < 5) || [3, 5].includes(Number(room.status))) return false
     const origin = Number(room.origin_type)
-    // 关联关系决定可见范围，创建方才决定是否属于大厅钱包。
-    if (origin === ROOM_ORIGIN_TYPE.UNION && wallet?.lobby_wallet_tribe_id) {
-      return Number(room.tribe_id) !== wallet.lobby_wallet_tribe_id
+    // 大厅体系的自建桌不进入好友桌；约局体系保持原有俱乐部可见范围。
+    if (origin === ROOM_ORIGIN_TYPE.UNION && link?.lobby_wallet_tribe_id) {
+      return Number(room.tribe_id) !== link.lobby_wallet_tribe_id
     }
-    if (origin === ROOM_ORIGIN_TYPE.CLUB && wallet?.lobby_wallet_club_id) {
-      return Number(room.club_id) !== wallet.lobby_wallet_club_id
+    if (origin === ROOM_ORIGIN_TYPE.CLUB && link?.lobby_wallet_club_id) {
+      return Number(room.club_id) !== link.lobby_wallet_club_id
     }
     return true
   })

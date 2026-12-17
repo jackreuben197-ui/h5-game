@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  useId,
+  watch,
+} from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import refractionMapUrl from '@/assets/icons/tabbar-refraction-map.svg?inline'
 import { useMainTabsStore, type MainTabKey } from '@/stores/mainTabs'
@@ -24,11 +33,13 @@ const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent
 const usesIosBrowserBrand = /\b(?:CriOS|FxiOS|EdgiOS|OPiOS)\//.test(userAgent)
 // DevTools 设备模拟会替换 UA，Chromium 仍然可以渲染折射。
 // WebKit 能解析 URL 写法，但可能不渲染背景位移。
-const canRefractBackdrop = typeof window !== 'undefined'
-  && ('chrome' in window || /\b(?:Chrome|Chromium)\/\d+/.test(userAgent))
-  && !usesIosBrowserBrand
-  && window.CSS?.supports('backdrop-filter', refractionFilter)
-const isMacSafari = /\bMacintosh\b/.test(userAgent) && /\bVersion\/[\d.]+.*\bSafari\//.test(userAgent)
+const canRefractBackdrop =
+  typeof window !== 'undefined' &&
+  ('chrome' in window || /\b(?:Chrome|Chromium)\/\d+/.test(userAgent)) &&
+  !usesIosBrowserBrand &&
+  window.CSS?.supports('backdrop-filter', refractionFilter)
+const isMacSafari =
+  /\bMacintosh\b/.test(userAgent) && /\bVersion\/[\d.]+.*\bSafari\//.test(userAgent)
 const isIosDevice = isIos()
 const canUseCanvasRefraction = !canRefractBackdrop && (isIosDevice || isMacSafari)
 const SafariTabbarRefraction = defineAsyncComponent(() => import('./SafariTabbarRefraction.vue'))
@@ -66,7 +77,21 @@ const candidateTabs = computed<TabItem[]>(() => {
     return []
   }
   const filterPartnerTabs = (tabs: TabItem[]): TabItem[] =>
-    gameStore.shouldHideRecharge ? tabs.filter((item) => item.key !== 'wallet') : tabs
+    tabs.flatMap((item) => {
+      if (item.key === 'wallet' && gameStore.isPartnerFeatureHidden('recharge')) {
+        return gameStore.isPartnerFeatureHidden('withdraw')
+          ? []
+          : [{ ...item, label: t('Wallet_Withdraw'), path: '/wallet?tab=withdraw' }]
+      }
+      if (item.key === 'home' && gameStore.isPartnerFeatureHidden('lobby')) return []
+      if (
+        item.key === 'club' &&
+        !isChannelPackage.value &&
+        gameStore.isPartnerFeatureHidden('club_switch')
+      )
+        return []
+      return [item]
+    })
 
   if (isOfficialVersionB.value) {
     return filterPartnerTabs([
@@ -223,7 +248,10 @@ const activeTabKey = computed<MainTabKey>(() => {
 
 const softPokerGlass = computed(() => {
   if (isOfficialVersionB.value) return route.name === 'lobby' && route.query.section === 'poker'
-  return isVersionB.value && (route.name === 'game-list' || (route.name === 'lobby' && activeTabKey.value === 'poker'))
+  return (
+    isVersionB.value &&
+    (route.name === 'game-list' || (route.name === 'lobby' && activeTabKey.value === 'poker'))
+  )
 })
 
 const activeIndex = computed(() => {
@@ -324,7 +352,10 @@ function indexToCenter(index: number): number {
 }
 
 // 参考 tabbar-bump.html：构建“底板 + 顶部弧形凸起”的路径。
-function buildTabbarPath(bumpCenterX: number, { width, height }: ReturnType<typeof getSvgSize>): string {
+function buildTabbarPath(
+  bumpCenterX: number,
+  { width, height }: ReturnType<typeof getSvgSize>,
+): string {
   const yOffset = height * (TABBAR_Y_OFFSET_REM / TOTAL_HEIGHT_REM)
   const apexY = yOffset
   const topY = height * STRAIGHT_TOP_RATIO
@@ -369,7 +400,10 @@ function buildTabbarPath(bumpCenterX: number, { width, height }: ReturnType<type
 function renderPath(bumpCenterX: number): void {
   const size = getSvgSize()
   fillPath.value = buildTabbarPath(bumpCenterX, size)
-  if (canRefractBackdrop && (size.width !== filterSize.value.width || size.height !== filterSize.value.height)) {
+  if (
+    canRefractBackdrop &&
+    (size.width !== filterSize.value.width || size.height !== filterSize.value.height)
+  ) {
     filterSize.value = size
   }
   currentCenter = bumpCenterX
@@ -729,7 +763,9 @@ onBeforeUnmount(() => {
 
   position: fixed;
   left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
-  bottom: calc(var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)) + 0.48 * var(--tabbar-unit));
+  bottom: calc(
+    var(--app-bottom-menu-safe-area, env(safe-area-inset-bottom, 0px)) + 0.48 * var(--tabbar-unit)
+  );
   transform: translateX(-50%);
   transform-origin: center bottom;
   transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);

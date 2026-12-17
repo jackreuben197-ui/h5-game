@@ -29,7 +29,10 @@ function holdemPbInjectPlugin(): Plugin {
     configResolved() {
       // 用 import.meta.resolve 这种新 API 不通用；直接拼 node_modules 路径稳。
       resolvedFile = fileURLToPath(new URL(`./node_modules/${PKG_FILE}`, import.meta.url))
-      runtimeVersion = createHash('sha256').update(readFileSync(resolvedFile)).digest('hex').slice(0, 12)
+      runtimeVersion = createHash('sha256')
+        .update(readFileSync(resolvedFile))
+        .digest('hex')
+        .slice(0, 12)
     },
     // dev：拦截 /libs/holdem-pb.js，直接从 node_modules 流回
     configureServer(server) {
@@ -141,7 +144,8 @@ function webpackBundleStatsPlugin(): Plugin {
         }
       }
 
-      const entrypointNames = entrypointAssets.size > 0 ? [...entrypointAssets] : assets.map((a) => a.name)
+      const entrypointNames =
+        entrypointAssets.size > 0 ? [...entrypointAssets] : assets.map((a) => a.name)
 
       const stats = {
         assets,
@@ -248,12 +252,10 @@ export default defineConfig(({ mode, command }) => {
       },
     },
     server: {
-      allowedHosts: [
-        'h5.com',
-        '.h5.com',
-      ],
+      allowedHosts: ['h5.com', '.h5.com'],
       port: 80,
       proxy: {
+        '/open': { target: proxyTarget, changeOrigin: true },
         '/api/imoss': {
           target: proxyImTarget,
           changeOrigin: true,
@@ -265,7 +267,10 @@ export default defineConfig(({ mode, command }) => {
           configure(proxy) {
             proxy.on('proxyReq', (proxyReq, req) => {
               // 官网配置根据 Origin 匹配主域名，与前端临时入口保持一致。
-              if (TEMPORARY_ENTRY_URL && req.url?.split('?')[0] === '/api/config/before/login/config') {
+              if (
+                TEMPORARY_ENTRY_URL &&
+                req.url?.split('?')[0] === '/api/config/before/login/config'
+              ) {
                 proxyReq.setHeader('Origin', new URL(TEMPORARY_ENTRY_URL).origin)
               }
             })

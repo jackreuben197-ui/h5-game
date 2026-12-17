@@ -1,3 +1,4 @@
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { pinia } from '@/stores/pinia'
 import { useUserInfoStore } from '@/stores/userInfo'
 
@@ -22,9 +23,7 @@ export interface MatchSupportOrderMessagePayload {
   address?: string
 }
 
-type GlobalCustomerServiceChatListener = (
-  payload: OpenGlobalCustomerServiceChatPayload,
-) => void
+type GlobalCustomerServiceChatListener = (payload: OpenGlobalCustomerServiceChatPayload) => void
 
 const listeners = new Set<GlobalCustomerServiceChatListener>()
 let pendingPayload: OpenGlobalCustomerServiceChatPayload | null = null
@@ -87,6 +86,7 @@ function preprocessOpenPayload(
 export function openGlobalCustomerServiceChat(
   payload: OpenGlobalCustomerServiceChatPayload = {},
 ): void {
+  if (handlePartnerFeatureAction('customer_service')) return
   const normalized = preprocessOpenPayload(payload)
   if (!listeners.size) {
     // 客服组件会在会话 token 就绪后异步挂载；保留最近一次打开请求，避免首击丢失。

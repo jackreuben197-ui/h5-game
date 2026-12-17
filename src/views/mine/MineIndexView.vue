@@ -31,7 +31,9 @@ const router = useRouter()
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = isChannelPackageHost()
-const hideDiamondElements = isChannelDiamondFreeMode()
+const hideDiamondElements = computed(
+  () => isChannelDiamondFreeMode() || gameStore.isPartnerFeatureHidden('diamond'),
+)
 
 interface BoxItem {
   key: string
@@ -140,7 +142,12 @@ const displayUser = computed(() => {
   <div class="page-shell mine-page">
     <div class="title-bar main-primary-header">
       <div class="title">{{ t('UIMine_title') }}</div>
-      <div v-if="!hideDiamondElements" class="currency-info main-primary-currency" @click="goToMineShop">
+      <div
+        v-partner-feature="'shop'"
+        v-if="!hideDiamondElements"
+        class="currency-info main-primary-currency"
+        @click="goToMineShop"
+      >
         <div class="icon-diamond">
           <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
         </div>
@@ -158,11 +165,21 @@ const displayUser = computed(() => {
       <div class="card-bg-outter">
         <div class="card-bg-innner">
           <div class="card-line1">
-            <button class="left-avatar" type="button" @click="goToProfileEdit">
+            <button
+              v-partner-feature="'account_modify'"
+              class="left-avatar"
+              type="button"
+              @click="goToProfileEdit"
+            >
               <img :src="String(displayUser.avatar)" :alt="t('UIMine_UserInfoSetting_btn_head')" />
             </button>
             <div class="right-box">
-              <button class="name" type="button" @click="goToProfileEdit">
+              <button
+                v-partner-feature="'account_modify'"
+                class="name"
+                type="button"
+                @click="goToProfileEdit"
+              >
                 {{ displayUser.nickname }}
               </button>
               <div class="idbox">
@@ -182,7 +199,13 @@ const displayUser = computed(() => {
                 <div class="num">{{ displayUser.diamond.toLocaleString() }}</div>
               </div>
             </div>
-            <button v-if="!hideDiamondElements" class="button" type="button" @click="goToMineShop">
+            <button
+              v-partner-feature="'shop'"
+              v-if="!hideDiamondElements"
+              class="button"
+              type="button"
+              @click="goToMineShop"
+            >
               <div class="text">{{ t('UIHappyShop_ActivityShop') }}</div>
               <div class="round-icon">
                 <img :src="iconShop" :alt="t('UIHappyShop_ActivityShop')" />

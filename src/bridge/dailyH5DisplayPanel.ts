@@ -10,27 +10,14 @@ import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { pinia } from '@/stores/pinia'
 import { useGameStore } from '@/stores/game'
-import { peekPartnerLaunchParams } from '@/session/partnerParams'
+import { peekPartnerLaunchParams, isPartnerBootstrapInProgress } from '@/session/partnerParams'
 
 const log = createLogger('[h5-display]')
 
-function isPartnerTableModeInUrl(): boolean {
-  if (typeof window === 'undefined') return false
-  const searchMode = new URLSearchParams(window.location.search).get('mode')?.trim()
-  if (searchMode === 'table') return true
-  if (window.location.hash.includes('?')) {
-    const hashQuery = window.location.hash.slice(window.location.hash.indexOf('?') + 1)
-    if (new URLSearchParams(hashQuery).get('mode')?.trim() === 'table') return true
-  }
-  return false
-}
-
 function shouldSuppressDailyH5DisplayPanel(): boolean {
-  const launch = peekPartnerLaunchParams()
-  if ((launch && launch.mode === 'table') || isPartnerTableModeInUrl()) {
-    return true
-  }
+  if (isPartnerBootstrapInProgress() || peekPartnerLaunchParams()) return true
   const gameStore = useGameStore(pinia)
+  if (gameStore.isPartnerUser && gameStore.shouldSyncIdentity(gameStore.sessionToken)) return true
   if (gameStore.isPartnerTableOnlyMode || gameStore.isPartnerFeatureHidden('download_app')) {
     return true
   }
@@ -49,10 +36,7 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     ? `${StorageKey.H5_DISPLAY_LAST_SHOWN_DATE}_CLUB`
     : StorageKey.H5_DISPLAY_LAST_SHOWN_DATE
   const today = getLocalDateKey()
-  const lastShown = localStore.getItem<string | null>(
-    lastShownKey,
-    null,
-  )
+  const lastShown = localStore.getItem<string | null>(lastShownKey, null)
   if (lastShown === today) {
     return
   }
@@ -98,6 +82,8 @@ function runTrigger(reason: string): void {
 export function setupDailyH5DisplayPanel(): () => void {
   // 1) 入口立即尝试一次。
   runTrigger('bootstrap')
+  const onPartnerReady = () => runTrigger('partner:ready')
+  if (typeof window !== 'undefined') window.addEventListener('partner:ready', onPartnerReady)
 
   // 2) document.visibilitychange：覆盖系统级前后台切换（如浏览器/系统层面）。
   const onVisibilityChange = (): void => {
@@ -120,6 +106,7 @@ export function setupDailyH5DisplayPanel(): () => void {
   )
 
   return () => {
+    if (typeof window !== 'undefined') window.removeEventListener('partner:ready', onPartnerReady)
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }

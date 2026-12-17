@@ -42,7 +42,9 @@ const clubNameText = computed(
 const clubGoldText = computed(() =>
   isChannelPackage.value
     ? clubBalance.value
-    : gameStore.isRealUser ? toSafeNumber(currentClub.value?.user_gold) / 100 : 0,
+    : gameStore.isRealUser
+      ? toSafeNumber(currentClub.value?.user_gold) / 100
+      : 0,
 )
 
 function toSafeString(value: unknown): string {
@@ -123,11 +125,7 @@ function handleOpenCustomerService(): void {
         />
       </div>
       <div class="club-balance-row">
-        <img
-          class="icon-sm"
-          src="@/assets/icons/icon_chips.png"
-          :alt="t('UIClub_CreateRoom31')"
-        />
+        <img class="icon-sm" src="@/assets/icons/icon_chips.png" :alt="t('UIClub_CreateRoom31')" />
         <span v-if="loading" class="balance-amount">
           <van-loading size="16" />
         </span>
@@ -148,18 +146,23 @@ function handleOpenCustomerService(): void {
             fill="#ABABAB"
           />
         </svg>
-        <button class="recharge-btn" type="button" @click="goToRecharge">
+        <button
+          v-partner-feature="'recharge'"
+          class="recharge-btn"
+          type="button"
+          @click="goToRecharge"
+        >
           {{ t('OpCodeString_RECHARGE') }}
         </button>
       </div>
     </div>
 
     <div class="club-right">
-      <div class="contact-item" @click="handleOpenTelegram">
+      <div v-partner-feature="'customer_service'" class="contact-item" @click="handleOpenTelegram">
         <AppSvgIcon class="contact-icon" name="telegram" title="Telegram" />
         <span class="contact-label">@game</span>
       </div>
-      <div class="contact-item" @click="handleOpenEmail">
+      <div v-partner-feature="'customer_service'" class="contact-item" @click="handleOpenEmail">
         <AppSvgIcon
           class="contact-icon"
           name="contact-user"
@@ -167,8 +170,17 @@ function handleOpenCustomerService(): void {
         />
         <span class="contact-label">{{ $txt('UISetting_SecurityBindEmailItem') }}</span>
       </div>
-      <div v-if="currentClub?.support_im_rid" class="contact-item" @click="handleOpenCustomerService">
-        <AppSvgIcon class="contact-icon" name="customer-service" :title="'IM' + t('UIMineMain01')" />
+      <div
+        v-partner-feature="'customer_service'"
+        v-if="currentClub?.support_im_rid"
+        class="contact-item"
+        @click="handleOpenCustomerService"
+      >
+        <AppSvgIcon
+          class="contact-icon"
+          name="customer-service"
+          :title="'IM' + t('UIMineMain01')"
+        />
         <span class="contact-label">{{ $txt('UIMineMain01') }}</span>
       </div>
     </div>

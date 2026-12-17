@@ -1,6 +1,15 @@
 export type PartnerLocaleCode = 'cn' | 'zh' | 'en' | 'pt'
 export type PartnerContainerType = 'browser' | 'webview' | 'pwa'
 
+export function redactPartnerTicket(raw: string): string {
+  const index = raw.indexOf('?')
+  if (index < 0) return raw
+  const query = new URLSearchParams(raw.slice(index + 1))
+  if (!query.has('ticket')) return raw
+  query.set('ticket', '[redacted]')
+  return `${raw.slice(0, index)}?${query}`
+}
+
 let partnerBootstrapInProgress = false
 
 export function setPartnerBootstrapInProgress(active: boolean): void {
@@ -22,16 +31,15 @@ export interface PartnerLaunchParams {
 }
 
 export function normalizePartnerContainer(raw: string): PartnerContainerType {
-  const lower = String(raw || '').trim().toLowerCase()
+  const lower = String(raw || '')
+    .trim()
+    .toLowerCase()
   if (lower === 'webview' || lower === 'pwa' || lower === 'browser') {
     return lower
   }
   if (typeof window !== 'undefined') {
     const nav = window.navigator as (Navigator & { standalone?: boolean }) | undefined
-    if (
-      nav?.standalone === true ||
-      window.matchMedia?.('(display-mode: standalone)').matches
-    ) {
+    if (nav?.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches) {
       return 'pwa'
     }
   }

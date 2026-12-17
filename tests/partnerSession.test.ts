@@ -4,7 +4,15 @@ import {
   normalizePartnerContainer,
   normalizePartnerLocale,
   extractPartnerLaunchParams,
+  redactPartnerTicket,
 } from '../src/session/partnerParams.ts'
+
+test('startup route logs redact both normal and encoded ticket parameter names', () => {
+  for (const route of ['#/home?ticket=secret&mode=table', '#/home?%74icket=secret']) {
+    assert.equal(redactPartnerTicket(route).includes('secret'), false)
+  }
+  assert.equal(redactPartnerTicket('#/home?section=poker'), '#/home?section=poker')
+})
 
 test('normalizePartnerContainer maps container values with browser fallback', () => {
   assert.equal(normalizePartnerContainer('webview'), 'webview')
@@ -30,7 +38,8 @@ test('extractPartnerLaunchParams extracts ticket/mode/lang/room_id and scrubs ti
   const mockWindow = {
     location: {
       href: 'https://h5.example.com/?ticket=tk_secret123&mode=table&lang=pt-BR&room_id=50001&return_url=https%3A%2F%2Fpartner.test%2Flobby',
-      search: '?ticket=tk_secret123&mode=table&lang=pt-BR&room_id=50001&return_url=https%3A%2F%2Fpartner.test%2Flobby',
+      search:
+        '?ticket=tk_secret123&mode=table&lang=pt-BR&room_id=50001&return_url=https%3A%2F%2Fpartner.test%2Flobby',
       hash: '',
     },
     history: {

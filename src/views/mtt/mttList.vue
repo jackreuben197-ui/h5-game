@@ -90,20 +90,18 @@ function handleOpenCustomerService() {
     <div class="bg-overlay"></div>
 
     <div class="room-list-stage mtt-list-stage">
-      <HeaderBack
-        :title="t('UIHomeMttArea')"
-        show-back
-        extra-padding
-      >
+      <HeaderBack :title="t('UIHomeMttArea')" show-back extra-padding>
         <template #right>
           <div class="action-wrap">
             <TopActionButton
+              v-partner-feature="'recharge'"
               :name="t('UIGuildFund_RechargeText')"
               :icon="walletIcon"
               icon-alt="wallet"
               @click="handleRecharge"
             />
             <TopActionButton
+              v-partner-feature="'customer_service'"
               v-if="selectedClub?.support_im_rid"
               :name="t('UIMineMain01')"
               :icon="serviceIcon"

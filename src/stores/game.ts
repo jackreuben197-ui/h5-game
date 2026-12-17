@@ -3,13 +3,12 @@ import { defineStore } from 'pinia'
 import type { EnterTablePayload } from '@bridge-protocol'
 import type { PartnerUiFlags } from '@/api/user'
 
-export interface PartnerFeatureRule {
-  key: string
-  action: 'show' | 'hide' | 'redirect'
-  url?: string
-  open_mode?: 'self' | 'blank' | 'native'
-  label?: string
-}
+import {
+  normalizePartnerFeatures,
+  resolvePartnerFeature,
+  type PartnerFeatureRule,
+} from '@/session/partnerPolicy'
+export type { PartnerFeatureRule } from '@/session/partnerPolicy'
 import StorageKey from '@/constants/storageKey'
 import { pushTokenClearToCocos, pushTokenToCocos } from '@/bridge/sync/tokenSync'
 import { useRoomListStore } from '@/stores/roomList'
@@ -31,6 +30,8 @@ interface GameState {
   lastBridgeAck: string
   lastBridgeAckAt: number
   partnerId: number
+  partnerInitializing: boolean
+  partnerSessionToken: string
   partnerUserId: string
   partnerClubId: number
   partnerEntryMode: number
@@ -42,9 +43,7 @@ interface GameState {
   partnerFeatureMap: Record<string, PartnerFeatureRule>
 }
 
-export const useGameStore = defineStore(
-  'h5-game-store',
-  {
+export const useGameStore = defineStore('h5-game-store', {
     state: (): GameState => ({
       // 启动时从 dzpk_TOKEN 恢复 token，保证与 Cocos 键名一致。
       sessionToken: localStore.getItem<string>(StorageKey.TOKEN, '') || '',
@@ -61,6 +60,8 @@ export const useGameStore = defineStore(
       lastBridgeAck: '',
       lastBridgeAckAt: 0,
       partnerId: 0,
+    partnerInitializing: false,
+    partnerSessionToken: '',
       partnerUserId: '',
       partnerClubId: 0,
       partnerEntryMode: 0,
@@ -78,49 +79,44 @@ export const useGameStore = defineStore(
       partnerFeatureMap: {},
     }),
     getters: {
-      isRealUser: (state): boolean =>
-        Boolean(state.sessionToken.trim()) && !state.isGuestAccount,
-      isPartnerUser: (state): boolean => state.partnerId > 0,
-      shouldHideRecharge: (state): boolean => {
-        if (state.partnerId <= 0) return false
-        const rule = state.partnerFeatureMap?.recharge
-        if (rule) return rule.action === 'hide'
-        return Boolean(state.partnerUiFlags?.hide_recharge)
-      },
+    isRealUser: (state): boolean => Boolean(state.sessionToken.trim()) && !state.isGuestAccount,
+    isPartnerUser: (state): boolean =>
+      state.partnerId > 0 &&
+      state.partnerSessionToken === state.sessionToken &&
+      !!state.sessionToken,
+    shouldHideRecharge: (state): boolean =>
+      resolvePartnerFeature(state, 'recharge')?.action === 'hide',
       isPartnerTableOnlyMode: (state): boolean =>
-        state.partnerId > 0 && state.partnerEntryMode === 2,
-      getPartnerFeature: (state) => (key: string): PartnerFeatureRule | null => {
-        const k = String(key || '').trim().toLowerCase()
-        if (!k) return null
-        return state.partnerFeatureMap?.[k] ?? null
-      },
-      isPartnerFeatureHidden: (state) => (key: string): boolean => {
-        if (state.partnerId <= 0) return false
-        const k = String(key || '').trim().toLowerCase()
-        const rule = state.partnerFeatureMap?.[k]
-        if (rule) return rule.action === 'hide'
-        if (k === 'recharge') return Boolean(state.partnerUiFlags?.hide_recharge)
-        if (k === 'withdraw') return Boolean(state.partnerUiFlags?.hide_withdraw)
-        if (k === 'account_modify') return Boolean(state.partnerUiFlags?.hide_account_modify)
-        if (k === 'club_switch') return Boolean(state.partnerUiFlags?.hide_club_switch)
-        if (k === 'lobby') return Boolean(state.partnerUiFlags?.hide_lobby)
-        return false
-      },
-      getPartnerFeatureRedirectUrl: (state) => (key: string): string => {
-        if (state.partnerId <= 0) return ''
-        const k = String(key || '').trim().toLowerCase()
-        const rule = state.partnerFeatureMap?.[k]
-        return rule && rule.action === 'redirect' ? String(rule.url || '').trim() : ''
+      state.partnerId > 0 &&
+      state.partnerEntryMode === 2 &&
+      state.partnerSessionToken === state.sessionToken &&
+      !!state.sessionToken,
+    getPartnerFeature:
+      (state) =>
+      (key: string): PartnerFeatureRule | null =>
+        resolvePartnerFeature(state, key),
+    isPartnerFeatureHidden:
+      (state) =>
+      (key: string): boolean =>
+        resolvePartnerFeature(state, key)?.action === 'hide',
+    getPartnerFeatureRedirectUrl:
+      (state) =>
+      (key: string): string => {
+        const rule = resolvePartnerFeature(state, key)
+        return rule?.action === 'redirect' ? rule.url || '' : ''
       },
     },
     actions: {
       setGuestAccount(isGuest: boolean): void {
         this.isGuestAccount = isGuest
         if (isGuest) {
+        this.clearPartnerSession()
           useUserInfoStore().clearPrivateInfo()
         }
       },
       setSessionToken(token: string): void {
+      if (this.partnerSessionToken && this.partnerSessionToken === this.sessionToken)
+        this.partnerSessionToken = token
         this.sessionToken = token
         // 双写到本地存储，便于非 Pinia 场景也能读取同一 token key。
         localStore.setItem(StorageKey.TOKEN, token)
@@ -169,6 +165,8 @@ export const useGameStore = defineStore(
         }
       },
       clearLogin(): void {
+      this.partnerInitializing = false
+      this.clearPartnerSession()
         // 仅清内存与同步状态；scope.meta 和 rooms 表保留，下次同账号登录走 hotSync 增量。
         useRoomListStore().clearRoomList()
         this.sessionToken = ''
@@ -216,6 +214,8 @@ export const useGameStore = defineStore(
         container?: 'browser' | 'webview' | 'pwa'
         uiFlags: PartnerUiFlags
       }): void {
+      this.partnerFeatureMap = {}
+      this.partnerSessionToken = this.sessionToken
         this.partnerId = payload.partnerId
         this.partnerUserId = payload.partnerUserId
         this.partnerClubId = payload.clubId
@@ -227,21 +227,10 @@ export const useGameStore = defineStore(
         this.partnerUiFlags = { ...payload.uiFlags }
       },
       setPartnerFeatures(rules: PartnerFeatureRule[] | Record<string, PartnerFeatureRule>): void {
-        const next: Record<string, PartnerFeatureRule> = {}
-        if (Array.isArray(rules)) {
-          for (const rule of rules) {
-            const k = String(rule?.key || '').trim().toLowerCase()
-            if (k) next[k] = { ...rule, key: k }
-          }
-        } else if (rules && typeof rules === 'object') {
-          for (const [k, rule] of Object.entries(rules)) {
-            const nk = String(rule?.key || k || '').trim().toLowerCase()
-            if (nk && rule) next[nk] = { ...rule, key: nk }
-          }
-        }
-        this.partnerFeatureMap = next
+      this.partnerFeatureMap = normalizePartnerFeatures(rules)
       },
       clearPartnerSession(): void {
+      this.partnerSessionToken = ''
         this.partnerId = 0
         this.partnerUserId = ''
         this.partnerClubId = 0
@@ -264,6 +253,13 @@ export const useGameStore = defineStore(
       },
     },
     persist: {
+    afterHydrate({ store }) {
+      if (
+        store.partnerId > 0 &&
+        (!store.sessionToken || store.partnerSessionToken !== store.sessionToken)
+      )
+        store.clearPartnerSession()
+    },
       // 与 Cocos StorageKey.LOGIN_DATA 对齐，最终落地为 dzpk_LOGIN_DATA。
       key: StorageKey.LOGIN_DATA,
       storage: dzpkPersistStorage,
@@ -277,6 +273,7 @@ export const useGameStore = defineStore(
         'lastEnterTable',
         'lastEnterAt',
         'partnerId',
+      'partnerSessionToken',
         'partnerUserId',
         'partnerClubId',
         'partnerEntryMode',
@@ -288,5 +285,4 @@ export const useGameStore = defineStore(
         'partnerFeatureMap',
       ],
     },
-  },
-)
+})

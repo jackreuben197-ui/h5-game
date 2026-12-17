@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import type { OrgClubData } from '@/api/models/org'
@@ -8,7 +9,11 @@ import GameDialog from '@/components/Dialog/GameDialog.vue'
 import { useInviteShareExport } from '@/composables/useInviteShareExport'
 import { t } from '@/i18n'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { buildChannelAgentInviteUrl, buildChannelPlayerInviteUrl, resolveChannelClubInviteFields } from '@/utils/channelPackage'
+import {
+  buildChannelAgentInviteUrl,
+  buildChannelPlayerInviteUrl,
+  resolveChannelClubInviteFields,
+} from '@/utils/channelPackage'
 import { isTelegramMiniAppEnv } from '@/utils/environment'
 import { generateQrCodeUrl } from '@/utils/qrcode'
 import imgInviteCover from '@/assets/images/club_invite_cover.png'
@@ -43,7 +48,9 @@ const { exporting: generatingInviteShare, generateImage: generateInviteShare } =
 
 const clubName = computed(() => displayClub.value?.club_name || t('UIClub_Creat_2LvGNmS7'))
 const clubAlias = computed(() => displayClub.value?.tribe_name || 'XXXX')
-const clubId = computed(() => String(displayClub.value?.pretty_id || displayClub.value?.random_id || '--'))
+const clubId = computed(() =>
+  String(displayClub.value?.pretty_id || displayClub.value?.random_id || '--'),
+)
 const shareAgentNickname = computed(() =>
   String(agentShareNickname.value || userInfoStore.userInfo?.user?.nickname || '--'),
 )
@@ -204,18 +211,24 @@ watch(
 )
 
 async function generateInviteQrCode(requestId: number): Promise<void> {
+  if (handlePartnerFeatureAction('invite')) return
   const { clubInviteCode, safariBaseUrl } = resolveChannelClubInviteFields(
     displayClub.value,
     userInfoStore.channelDefaultClub,
   )
-  const url = isAgent.value && agentInviteCode.value
+  const url =
+    isAgent.value && agentInviteCode.value
     ? buildChannelAgentInviteUrl(
         agentInviteCode.value,
         clubInviteCode,
         safariBaseUrl,
         agentShareRandomId.value || userInfoStore.userInfo?.user?.un_id,
       )
-    : buildChannelPlayerInviteUrl(userInfoStore.userInfo?.user?.un_id, clubInviteCode, safariBaseUrl)
+      : buildChannelPlayerInviteUrl(
+          userInfoStore.userInfo?.user?.un_id,
+          clubInviteCode,
+          safariBaseUrl,
+        )
 
   try {
     const image = await generateQrCodeUrl(url, { size: 720, margin: 2 })
@@ -352,9 +365,7 @@ onBeforeUnmount(() => {
             <span></span>
           </div>
         </div>
-        <p class="invite-modal__qr-tip">
-          {{ t('UIClub_CodeJoin') }}，{{ t('UIClub_Text103') }}
-        </p>
+          <p class="invite-modal__qr-tip">{{ t('UIClub_CodeJoin') }}，{{ t('UIClub_Text103') }}</p>
       </div>
       <img
         v-if="inviteShareImage"
@@ -742,8 +753,15 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 340px) {
-  .invite-modal { padding-left: 0.3rem; padding-right: 0.3rem; }
-  .invite-modal__head h3 { font-size: 0.36rem; }
-  .modal-primary-btn { font-size: 0.35rem; }
+  .invite-modal {
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+  }
+  .invite-modal__head h3 {
+    font-size: 0.36rem;
+  }
+  .modal-primary-btn {
+    font-size: 0.35rem;
+  }
 }
 </style>

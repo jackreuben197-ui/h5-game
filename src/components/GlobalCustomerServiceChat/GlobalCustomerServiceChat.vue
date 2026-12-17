@@ -1602,6 +1602,7 @@ watch(
 <template>
   <div
     v-if="shouldShowFloat"
+    v-partner-feature="'customer_service'"
     class="support-float-wrap"
     :style="floatPosition"
     @pointerdown="onFloatPointerDown"
@@ -1623,11 +1624,7 @@ watch(
       @click="closePanel"
     >
       <div class="chat-mask"></div>
-      <div
-        class="chat-sheet"
-        :class="{ 'chat-sheet--table': chatContext.fromTable }"
-        @click.stop
-      >
+      <div class="chat-sheet" :class="{ 'chat-sheet--table': chatContext.fromTable }" @click.stop>
         <div class="chat-sheet-frost"></div>
 
         <div class="chat-sheet-inner">
@@ -1779,7 +1776,9 @@ watch(
                     rel="noopener noreferrer"
                   >
                     <span class="file-name">{{ resolveFileName(msg) }}</span>
-                    <span v-if="formatFileSize(msg)" class="file-size">{{ formatFileSize(msg) }}</span>
+                    <span v-if="formatFileSize(msg)" class="file-size">{{
+                      formatFileSize(msg)
+                    }}</span>
                     <span v-if="msg.text" class="attachment-caption">{{ msg.text }}</span>
                   </a>
 
@@ -1789,7 +1788,9 @@ watch(
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                   >
                     <span class="file-name">{{ resolveFileName(msg) }}</span>
-                    <span v-if="formatFileSize(msg)" class="file-size">{{ formatFileSize(msg) }}</span>
+                    <span v-if="formatFileSize(msg)" class="file-size">{{
+                      formatFileSize(msg)
+                    }}</span>
                   </div>
 
                   <div

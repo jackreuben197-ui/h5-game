@@ -56,16 +56,20 @@ const sectionTop = computed<SettingItem[]>(() => [
     labelKey: 'tc_PpNL8LVJ',
     icon: 'language',
   },
-  { key: 'account', labelKey: 'UISettingPassword001', icon: 'account' },
+  ...(gameStore.isPartnerFeatureHidden('account_modify')
+    ? []
+    : [{ key: 'account', labelKey: 'UISettingPassword001', icon: 'account' as const }]),
 ])
 
-const sectionMiddle: SettingItem[] = [
+const sectionMiddle = computed<SettingItem[]>(() => [
   { key: 'sound', labelKey: 'tc_TsALrril', icon: 'sound', toggle: true },
   { key: 'line', labelKey: 'tc_FKurKJYR', icon: 'line', rightTextKey: 'UIClub_Text73' },
-  { key: 'cancel', labelKey: 'UIMine_DeleteUser', icon: 'cancel-account' },
+  ...(gameStore.isPartnerFeatureHidden('account_modify')
+    ? []
+    : [{ key: 'cancel', labelKey: 'UIMine_DeleteUser', icon: 'cancel-account' as const }]),
   { key: 'about', labelKey: 'tc_YQAGnw3p', icon: 'about' },
   { key: 'agreement', labelKey: 'tc_5E0V3qlb', icon: 'agreement' },
-]
+])
 
 const sectionBottom: SettingItem[] = [
   { key: 'privacy', labelKey: 'UIMine_Setting_UserSecret', icon: 'privacy' },

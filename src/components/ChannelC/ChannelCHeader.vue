@@ -39,17 +39,25 @@ const props = defineProps<{
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
 const { officialLink, isOfficialActivityEnabled, lobbyWallet } = useOfficialWebsite()
-const lobbyWalletClubId = computed(() => props.official ? lobbyWallet.value?.lobby_wallet_club_id ?? 0 : 0)
+const lobbyWalletClubId = computed(() =>
+  props.official ? (lobbyWallet.value?.lobby_wallet_club_id ?? 0) : 0,
+)
 const { balance } = useOfficialLobbyBalance(() => lobbyWalletClubId.value)
 const balanceText = computed(() => {
   const locale = getLocale()
   const separator = locale === 'cn' || locale === 'zh' ? '：' : ': '
-  return t('Wallet_BalanceLabel') + separator + (balance.value === undefined ? '—' : formatUC(balance.value))
+  return (
+    t('Wallet_BalanceLabel') +
+    separator +
+    (balance.value === undefined ? '—' : formatUC(balance.value))
+  )
 })
 const { branding } = useWebAppBranding()
-const logo = computed(() => props.official
-  ? officialLink.value?.lobby_icon || branding.value.iconUrl
-  : user.channelDefaultClub?.home_logo || branding.value.iconUrl)
+const logo = computed(() =>
+  props.official
+    ? officialLink.value?.lobby_icon || branding.value.iconUrl
+    : user.channelDefaultClub?.home_logo || branding.value.iconUrl,
+)
 const router = useRouter()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
@@ -62,14 +70,20 @@ const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
   { key: 'invite', label: 'UIChannelC_InviteGift', icon: invite },
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
-const officialActions: Array<{ key: ChannelCAction | 'news' | 'shop'; label: string; icon: string }> = [
+const officialActions: Array<{
+  key: ChannelCAction | 'news' | 'shop'
+  label: string
+  icon: string
+}> = [
   { key: 'notice', label: 'UIChannelC_Announcements', icon: notice },
   { key: 'shop', label: 'UIHappyShop_ActivityShop', icon: shop },
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
-const visibleActions = computed(() => props.official
-  ? officialActions.filter(action => action.key !== 'notice' || isOfficialActivityEnabled.value)
-  : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)))
+const visibleActions = computed(() =>
+  props.official
+    ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
+    : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
+)
 
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
@@ -83,16 +97,20 @@ function openLobbyRecharge() {
 </script>
 
 <template>
-  <header class="c-header" :class="{ 'c-header--channel': !official, 'c-header--lobby-wallet': lobbyWalletClubId }">
+  <header
+    class="c-header"
+    :class="{ 'c-header--channel': !official, 'c-header--lobby-wallet': lobbyWalletClubId }"
+  >
     <img
-class="c-logo"
-:src="logo"
-:alt="branding.label"
+      class="c-logo"
+      :src="logo"
+      :alt="branding.label"
       @error="($event.target as HTMLImageElement).src = defaultLogo"
-/>
+    />
     <div class="c-header-actions">
       <ChannelClubBalance v-if="!official" />
       <button
+        v-partner-feature="'recharge'"
         v-if="lobbyWalletClubId"
         type="button"
         class="c-lobby-balance"
@@ -124,6 +142,7 @@ class="c-logo"
         type="button"
         class="c-user"
         :aria-label="t('UIMine_UserInfoSetting_title')"
+        v-partner-feature="'account_modify'"
         @click="openAccount('/mine/profile/edit')"
       >
         <img
@@ -138,6 +157,15 @@ class="c-logo"
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
+        v-partner-feature="
+          action.key === 'support'
+            ? 'customer_service'
+            : action.key === 'invite'
+              ? 'invite'
+              : action.key === 'shop'
+                ? 'shop'
+                : 'activity'
+        "
         :key="action.key"
         type="button"
         @click="$emit('action', action.key)"
@@ -182,13 +210,27 @@ class="c-logo"
   gap: 0.256rem;
 }
 .c-header--channel {
-  .c-logo { width: 3rem; }
-  .c-header-actions { gap: 0.14rem; }
+  .c-logo {
+    width: 3rem;
+  }
+  .c-header-actions {
+    gap: 0.14rem;
+  }
 }
 .c-header--lobby-wallet {
-  .c-logo { width: 2.6rem; flex: 0 1 2.6rem; }
-  .c-header-actions { min-width: 0; flex: 1; gap: 0.16rem; }
-  .c-search, .c-user { flex: none; }
+  .c-logo {
+    width: 2.6rem;
+    flex: 0 1 2.6rem;
+  }
+  .c-header-actions {
+    min-width: 0;
+    flex: 1;
+    gap: 0.16rem;
+  }
+  .c-search,
+  .c-user {
+    flex: none;
+  }
   .c-header-actions .c-lobby-balance {
     display: flex;
     flex: 1;
@@ -203,7 +245,12 @@ class="c-logo"
     font-size: 0.36rem;
     white-space: nowrap;
 
-    span { flex: 1; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    span {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: center;
+    }
   }
 }
 .c-auth-actions {
@@ -296,7 +343,9 @@ class="c-logo"
     color: #fff;
     font-size: 0.282rem;
     font-weight: 500;
-    @include theme-light { color: #000c; }
+    @include theme-light {
+      color: #000c;
+    }
   }
 }
 .c-quick-actions button > span:last-child {

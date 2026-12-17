@@ -202,13 +202,22 @@ watch(
         @back="goBack"
       />
       <div v-else class="title">{{ t('UIMine_MsgSystemContent') }}</div>
-      <div v-if="!hideDiamondElements" class="currency-info main-primary-currency" @click="goToMineShop">
+      <div
+        v-partner-feature="'shop'"
+        v-if="!hideDiamondElements"
+        class="currency-info main-primary-currency"
+        @click="goToMineShop"
+      >
         <div class="icon-diamond">
           <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
         </div>
         <div class="num">{{ displayUser.diamond }}</div>
         <div class="icon-recharge">
-          <AppSvgIcon class="icon-recharge-svg" name="plus-circle" :title="t('UIMine_WalletAdd_EjPOTlsz')" />
+          <AppSvgIcon
+            class="icon-recharge-svg"
+            name="plus-circle"
+            :title="t('UIMine_WalletAdd_EjPOTlsz')"
+          />
         </div>
       </div>
     </div>
@@ -219,16 +228,28 @@ watch(
             <div class="left-text">MESSAGES</div>
             <div class="right-icon">
               <img class="only-dark" :src="iconMessages" :alt="t('UIMine_MsgSystemContent')" />
-              <img class="only-light" :src="iconMessagesLight" :alt="t('UIMine_MsgSystemContent')" />
+              <img
+                class="only-light"
+                :src="iconMessagesLight"
+                :alt="t('UIMine_MsgSystemContent')"
+              />
               <img v-if="showBell" class="icon-ding" :src="iconDing" :alt="t('UIMessage_Text2')" />
             </div>
           </div>
           <div class="card-line2">
-            <button class="button" type="button" @click="goToMessagePage('credit', t('UIMessage_BuyInApply'))">
+            <button
+              class="button"
+              type="button"
+              @click="goToMessagePage('credit', t('UIMessage_BuyInApply'))"
+            >
               <div class="text">{{ t('PageMessageApplyForCreditLimit') }}</div>
               <div class="round-icon num">{{ creditUnreadCount }}</div>
             </button>
-            <button class="button" type="button" @click="goToMessagePage('uc', t('UIChannelC_AllianceCoin') + t('UIGuild_Fund_Apply'))">
+            <button
+              class="button"
+              type="button"
+              @click="goToMessagePage('uc', t('UIChannelC_AllianceCoin') + t('UIGuild_Fund_Apply'))"
+            >
               <div class="text">{{ t('PageMessageApplyForUC') }}</div>
               <div class="round-icon num">{{ ucUnreadCount }}</div>
             </button>

@@ -1,3 +1,5 @@
+import { partnerFeatureForRoute } from '@/session/partnerPolicy'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import {
   createRouter,
   createWebHashHistory,
@@ -182,7 +184,10 @@ router.beforeEach(createOfficialChannelGuard(() => getEntryLocation().href))
 
 router.beforeEach(async (to, from) => {
   const appConfigStore = useAppConfigStore(pinia)
-  if ((!appConfigStore.platformDomainsReady || !appConfigStore.officialLinkReady) && !(await appConfigStore.ensurePlatformDomainsReady())) {
+  if (
+    (!appConfigStore.platformDomainsReady || !appConfigStore.officialLinkReady) &&
+    !(await appConfigStore.ensurePlatformDomainsReady())
+  ) {
     showLocalBridgeDialog({
       message: t('error999'),
       showConfirmButton: true,
@@ -195,7 +200,11 @@ router.beforeEach(async (to, from) => {
   const token = gameStore.sessionToken
   const isRealUser = gameStore.isRealUser
   const isChannelPackage = isChannelPackageHost()
-  if (!isChannelPackage && appConfigStore.officialLink.version === 'B' && to.name === 'friendsTable') {
+  if (
+    !isChannelPackage &&
+    appConfigStore.officialLink.version === 'B' &&
+    to.name === 'friendsTable'
+  ) {
     return { name: 'official-b-friends' }
   }
   const sectionRoutes = ['game-list', 'match-index', 'channel-c-poker', 'channel-c-mtt']
@@ -225,18 +234,18 @@ router.beforeEach(async (to, from) => {
     return { name: 'mine' }
   }
 
-  // 第三方平台用户：按后端下发的 ui_flags 隐藏充值/提现/商城入口
-  if (gameStore.shouldHideRecharge) {
-    const routeName = String(to.name || '')
-    const routePath = String(to.path || '')
+  let feature = partnerFeatureForRoute(to.path, to.query.tab)
+  if (isChannelPackage && to.path === '/club') feature = null
     if (
-      routePath.startsWith('/wallet') ||
-      routeName === 'wallet' ||
-      routeName === 'mine-shop'
-    ) {
-      return { name: 'lobby' }
-    }
-  }
+    to.path === '/wallet' &&
+    !to.query.tab &&
+    gameStore.isPartnerFeatureHidden('recharge') &&
+    !gameStore.isPartnerFeatureHidden('withdraw')
+  )
+    return { path: '/wallet', query: { ...to.query, tab: 'withdraw' } }
+  if (feature && handlePartnerFeatureAction(feature)) return from.name ? false : { name: 'mine' }
+  if (to.name === 'mine-shop' && handlePartnerFeatureAction('diamond'))
+    return from.name ? false : { name: 'mine' }
 
   if (to.meta.requiresAuth && !isRealUser && !to.meta.guestPreview) {
     if (isChannelPackage && to.name === 'club-index') {

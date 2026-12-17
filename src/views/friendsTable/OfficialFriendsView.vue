@@ -32,18 +32,32 @@ const selectedFilter = ref<'all' | number>('all')
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value, lobbyWallet.value))
-const clubs = computed(() => game.isRealUser ? user.visibleClubList.filter(club => Number(club.club_id) > 0) : [])
-const clubFilters = computed(() => clubs.value.map(club => ({
+const clubs = computed(() =>
+  game.isRealUser ? user.visibleClubList.filter((club) => Number(club.club_id) > 0) : [],
+)
+const clubFilters = computed(() =>
+  clubs.value
+    .map((club) => ({
   club,
   id: Number(club.club_id),
   name: club.club_name || t('UIClub_UnnamedClub'),
   rooms: filterClubFriendsTableRooms(tableRooms.value, club),
-})).filter(option => option.rooms.length > 0))
-const selectedClubFilter = computed(() => clubFilters.value.find(option => option.id === selectedFilter.value))
-const filteredRooms = computed(() => selectedFilter.value === 'all' ? tableRooms.value : selectedClubFilter.value?.rooms ?? [])
-const diamonds = computed(() => game.isRealUser ? (user.userInfo?.user.diamonds ?? 0) : 0)
-watch(clubFilters, options => {
-  if (typeof selectedFilter.value === 'number' && !options.some(option => option.id === selectedFilter.value)) selectedFilter.value = 'all'
+    }))
+    .filter((option) => option.rooms.length > 0),
+)
+const selectedClubFilter = computed(() =>
+  clubFilters.value.find((option) => option.id === selectedFilter.value),
+)
+const filteredRooms = computed(() =>
+  selectedFilter.value === 'all' ? tableRooms.value : (selectedClubFilter.value?.rooms ?? []),
+)
+const diamonds = computed(() => (game.isRealUser ? (user.userInfo?.user.diamonds ?? 0) : 0))
+watch(clubFilters, (options) => {
+  if (
+    typeof selectedFilter.value === 'number' &&
+    !options.some((option) => option.id === selectedFilter.value)
+  )
+    selectedFilter.value = 'all'
 })
 
 function goToShop(): void {
@@ -63,7 +77,9 @@ async function joinRoom(room: RoomRecord): Promise<void> {
   const club = requiresClub ? (selectedClubFilter.value?.club ?? resolveRoomClub(room)) : null
   if (requiresClub && !club) return
   if (Number(room.status) === 3 || Number(room.status) === 5) {
-    showGameToast(t(Number(room.status) === 3 ? 'UIFriendsTable_TableDone' : 'UIFriendsTable_TableDone2'))
+    showGameToast(
+      t(Number(room.status) === 3 ? 'UIFriendsTable_TableDone' : 'UIFriendsTable_TableDone2'),
+    )
     return
   }
   if (!club && Number(room.private_room) === 1) {
@@ -79,7 +95,11 @@ async function joinRoom(room: RoomRecord): Promise<void> {
     joiningId.value = null
   }
 }
-onMounted(() => { clock = setInterval(() => { now.value = Date.now() }, 1000) })
+onMounted(() => {
+  clock = setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
 onBeforeUnmount(() => clearInterval(clock))
 </script>
 
@@ -87,21 +107,45 @@ onBeforeUnmount(() => clearInterval(clock))
   <div class="page-shell official-friends-page">
     <div class="title-bar main-primary-header">
       <div class="title">{{ t('UILanding_Table2') }}</div>
-      <button type="button" class="currency-info main-primary-currency" :aria-label="t('UIMine_VIP_diamond')" @click="goToShop">
+      <button
+        v-partner-feature="'shop'"
+        type="button"
+        class="currency-info main-primary-currency"
+        :aria-label="t('UIMine_VIP_diamond')"
+        @click="goToShop"
+      >
         <div class="icon-diamond">
           <img :src="diamondIcon" :alt="t('UIMine_VIP_diamond')" />
         </div>
         <div class="num">{{ diamonds }}</div>
         <div class="icon-recharge">
-          <AppSvgIcon class="icon-recharge-svg" name="plus-circle" :title="t('UIMine_WalletAdd_EjPOTlsz')" />
+          <AppSvgIcon
+            class="icon-recharge-svg"
+            name="plus-circle"
+            :title="t('UIMine_WalletAdd_EjPOTlsz')"
+          />
         </div>
       </button>
     </div>
     <OfficialFriendEntries />
     <section class="friends-tables" :aria-label="t('UIFriendsTable_CurrentTable')">
       <nav class="friends-club-filters" role="tablist" :aria-label="t('UIClub_Info')">
-        <button type="button" role="tab" :aria-selected="selectedFilter === 'all'" @click="selectedFilter = 'all'"><span>{{ t('UIMatch_GtO8YEdb') }}</span></button>
-        <button v-for="option in clubFilters" :key="option.id" type="button" role="tab" :aria-selected="selectedFilter === option.id" @click="selectedFilter = option.id">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="selectedFilter === 'all'"
+          @click="selectedFilter = 'all'"
+        >
+          <span>{{ t('UIMatch_GtO8YEdb') }}</span>
+        </button>
+        <button
+          v-for="option in clubFilters"
+          :key="option.id"
+          type="button"
+          role="tab"
+          :aria-selected="selectedFilter === option.id"
+          @click="selectedFilter = option.id"
+        >
           <span>{{ option.name }}</span>
           <span class="friends-club-count">
             <span>{{ option.rooms.length }}</span>
@@ -120,7 +164,9 @@ onBeforeUnmount(() => clearInterval(clock))
           :joining="joiningId === String(room.rid)"
           @join="joinRoom"
         />
-        <p v-if="!filteredRooms.length" class="friends-empty" role="status">{{ t(loading ? 'UIChannelC_Loading' : 'UIFriendsTable_NoTable') }}</p>
+        <p v-if="!filteredRooms.length" class="friends-empty" role="status">
+          {{ t(loading ? 'UIChannelC_Loading' : 'UIFriendsTable_NoTable') }}
+        </p>
       </div>
     </section>
   </div>
@@ -140,13 +186,98 @@ onBeforeUnmount(() => clearInterval(clock))
   padding-inline: 0.3733rem;
   color: var(--c-text);
 }
-.currency-info { border: 0; color: inherit; font: inherit; cursor: pointer; }
-.friends-tables { min-width: 0; margin-top: 0.08rem; }
-.friends-club-filters { display: flex; align-items: center; gap: 0.16rem; min-width: 0; overflow-x: auto; scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
-.friends-club-filters > button { display: flex; flex: none; align-items: center; justify-content: center; gap: 0.0916rem; height: 0.8533rem; padding: 0 0.3467rem; border: 0; border-radius: 0.458rem; background: transparent; color: inherit; font-family: inherit; font-size: 0.3733rem; font-weight: 700; line-height: 0.5333rem; white-space: nowrap; cursor: pointer; > span:first-child { display: flex; align-items: center; height: 0.64rem; opacity: 0.9; border-bottom: 1.203px solid transparent; } &[aria-selected='true'] > span:first-child { font-weight: 800; opacity: 1; border-bottom-color: #eaeaea; } }
-.friends-club-count { position: relative; display: grid; flex: none; place-items: center; min-width: 0.7407rem; height: 0.5037rem; > span { min-width: 0.5778rem; padding-inline: 0.1185rem; border-radius: 0.178rem; background: #5baefb; color: #fff; font-size: 0.2933rem; font-weight: 700; line-height: 0.3733rem; text-align: center; } > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; } }
-.friends-table-list { display: flex; flex-direction: column; gap: 0.16rem; width: calc(100% - 0.3966rem); margin: 0.2933rem auto 0; }
-.friends-empty { margin: 0; padding: 0.8rem 0.25rem; text-align: center; font-size: 0.36rem; }
+.currency-info {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.friends-tables {
+  min-width: 0;
+  margin-top: 0.08rem;
+}
+.friends-club-filters {
+  display: flex;
+  align-items: center;
+  gap: 0.16rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+.friends-club-filters > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.0916rem;
+  height: 0.8533rem;
+  padding: 0 0.3467rem;
+  border: 0;
+  border-radius: 0.458rem;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.3733rem;
+  font-weight: 700;
+  line-height: 0.5333rem;
+  white-space: nowrap;
+  cursor: pointer;
+  > span:first-child {
+    display: flex;
+    align-items: center;
+    height: 0.64rem;
+    opacity: 0.9;
+    border-bottom: 1.203px solid transparent;
+  }
+  &[aria-selected='true'] > span:first-child {
+    font-weight: 800;
+    opacity: 1;
+    border-bottom-color: #eaeaea;
+  }
+}
+.friends-club-count {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 0.7407rem;
+  height: 0.5037rem;
+  > span {
+    min-width: 0.5778rem;
+    padding-inline: 0.1185rem;
+    border-radius: 0.178rem;
+    background: #5baefb;
+    color: #fff;
+    font-size: 0.2933rem;
+    font-weight: 700;
+    line-height: 0.3733rem;
+    text-align: center;
+  }
+  > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: fill;
+    pointer-events: none;
+  }
+}
+.friends-table-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16rem;
+  width: calc(100% - 0.3966rem);
+  margin: 0.2933rem auto 0;
+}
+.friends-empty {
+  margin: 0;
+  padding: 0.8rem 0.25rem;
+  text-align: center;
+  font-size: 0.36rem;
+}
 .official-friends-page {
   @include theme-light {
     .friends-club-filters > button {
@@ -154,10 +285,19 @@ onBeforeUnmount(() => clearInterval(clock))
       border-radius: 999px;
       background: #fff;
       color: #17191b;
-      > span:first-child { opacity: 1; border-bottom: 0; }
-      &[aria-selected='true'] { border-color: #4095da; background: #edf6ff; color: #184f79; }
+      > span:first-child {
+        opacity: 1;
+        border-bottom: 0;
+      }
+      &[aria-selected='true'] {
+        border-color: #4095da;
+        background: #edf6ff;
+        color: #184f79;
+      }
     }
-    .friends-table-list { width: 100%; }
+    .friends-table-list {
+      width: 100%;
+    }
   }
 }
 </style>

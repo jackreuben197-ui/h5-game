@@ -2,6 +2,19 @@
 
 返回 [开发入口](../../README.md) · [渠道 C 产品说明](../channel-c.md)
 
+## 第三方商户 H5 与 MX
+
+- 一次性票据在 `partnerParams` 解析后从地址栏清除，启动日志也脱敏。票据只交换一次；刷新时复用已绑定 token 的缓存身份重新初始化，不重放票据。资料、俱乐部、全局配置、功能配置、WS 或桥接未就绪时保留恢复界面，重试复用已签发 token，不再次消费票据。现金桌必须取得真实房间资料；MTT 先进入报名详情。
+- 功能规则由 `partnerPolicy` 统一解析：商户显式规则优先于 ui_flags 回退，充值、提现、账号修改、俱乐部切换、钻石、商城、客服、邀请、活动和大厅分别控制。`v-partner-feature` 负责入口显隐及点击跳转；路由守卫覆盖深链，支付提交另设拦截。自定义 key 可读取，但需具体业务消费。
+- `syncPartnerMode` 通过统一 Bridge 发送，并在握手 / ccReady 后重放；内容包含当前 token、商户、模式、俱乐部、initializing 状态与有效功能规则，MX 缓存返桌需等待 initializing=false。MX 发送 `partnerFeatureAction { key }` 时由 H5 执行跳转。此状态不替代服务端授权及渠道计费配置。
+- 商户持久状态绑定登录 token，刷新 token 时同步更新绑定；登出、普通账号登录、过期和模式二退出清理状态。功能请求、票据响应及离桌回包均隔离旧账号，历史未绑定缓存在恢复时清理。
+- 模式二仅在牌桌 `h5Show` 明确携带 `reason=tableHidden` 或 `partnerLeaveTable` 时执行离桌同步。打开客服 / 登录等面板及普通显隐事件不作为钱包转出依据。相同退出只请求一次，等待上限 2.5 秒；服务端负责最终结算和补偿，前端不自动重复转账。初始化已获 token 后取消，也尝试一次同步。
+- 票据成功时使用服务端 return_url；未获得可信返回地址时，URL 参数只能回到 document.referrer 同源地址，否则回本地安全页。所有外链只接受不含凭据的 HTTP(S) URL；无可用返回地址时有可操作的结束界面。
+
+宿主容器处理 `open_mode=native` 时需监听可取消的 `partner:open-url` DOM 事件，载荷为 `{ key, url, openMode: 'native' }`。宿主确认支持后同步调用 `event.preventDefault()` 并接管打开；未接管时 H5 提示失败，不静默改为当前页跳转。无返回地址的 WebView 退出另派发 `partner:exit { reason }`。真实宿主是否实现该适配需单独联调。
+
+公开功能配置通过同源 `/open/v1/h5/features` 或配置的 OpenAPI origin 读取；本地 Vite 的 `/open` 代理与 `/api` 使用同一代理目标。旧 CC 宿主需要补齐上述明确离桌 reason；本轮消息与限制适配对象是 MX。
+
 ## 1. Cocos Bridge 与 WS 协作规范
 
 目录分层及 Dialog、Panel、WS 重连和持久化协议详见 [Bridge 参考](../../src/bridge/README.md)。

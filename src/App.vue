@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { peekPartnerLaunchParams } from '@/session/partnerParams'
 import { computed, defineAsyncComponent } from 'vue'
 import { H5_LOGIN_CONTEXT } from '@bridge-protocol'
 import { useGameStore } from '@/stores/game'
@@ -11,8 +12,12 @@ const loginModalStore = useLoginModalStore()
 const hasRealUserSession = computed(() => gameStore.isRealUser)
 const shouldMountRechargeRewardPopup = computed(
   () =>
+    !gameStore.partnerInitializing &&
+    !peekPartnerLaunchParams() &&
+    (!gameStore.isPartnerUser || !gameStore.shouldSyncIdentity(gameStore.sessionToken)) &&
     !gameStore.isPartnerTableOnlyMode &&
     !gameStore.shouldHideRecharge &&
+    !gameStore.isPartnerFeatureHidden('activity') &&
     (import.meta.env.DEV || hasRealUserSession.value),
 )
 const hasChatSession = computed(() => Boolean(gameStore.sessionToken.trim()))
@@ -33,10 +38,7 @@ const GlobalRechargeRewardPopup = defineAsyncComponent(
 </script>
 
 <template>
-  <div
-    class="h5-route-host"
-    :class="{ 'h5-route-host--table-auth': isCocosTableAuthOverlay }"
-  >
+  <div class="h5-route-host" :class="{ 'h5-route-host--table-auth': isCocosTableAuthOverlay }">
     <RouterView />
   </div>
   <LoginModal />

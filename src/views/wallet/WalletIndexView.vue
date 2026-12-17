@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, onBeforeUnmount, onMounted, watch } from 'vue'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
+import { ref, computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showSuccessToast, showToast } from 'vant'
 import ava1 from '@/assets/images/wallet/avatars/ava1.png'
@@ -52,11 +53,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
 import { useGameStore } from '@/stores/game'
 import { requireRealUser, type PendingRealUserAction } from '@/session/realUserGate'
-import {
-  resolveWalletClub,
-  resolveWalletClubGold,
-  resolveWalletClubId,
-} from '@/utils/walletClub'
+import { resolveWalletClub, resolveWalletClubGold, resolveWalletClubId } from '@/utils/walletClub'
 
 const router = useRouter()
 const route = useRoute()
@@ -77,10 +74,11 @@ const directedClubId = computed(() => {
   return Number.isFinite(clubId) && clubId > 0 ? clubId : undefined
 })
 const { lobbyWallet } = useOfficialWebsite()
-const isLobbyWallet = computed(() => Boolean(lobbyWallet.value &&
-  directedClubId.value === lobbyWallet.value.lobby_wallet_club_id))
-const { balance: lobbyBalance, refresh: refreshLobbyBalance } = useOfficialLobbyBalance(
-  () => isLobbyWallet.value ? directedClubId.value ?? 0 : 0,
+const isLobbyWallet = computed(() =>
+  Boolean(lobbyWallet.value && directedClubId.value === lobbyWallet.value.lobby_wallet_club_id),
+)
+const { balance: lobbyBalance, refresh: refreshLobbyBalance } = useOfficialLobbyBalance(() =>
+  isLobbyWallet.value ? (directedClubId.value ?? 0) : 0,
 )
 const walletClub = computed(() => {
   if (!gameStore.isRealUser) {
@@ -93,9 +91,7 @@ const walletClub = computed(() => {
     directedClubId.value,
   )
 })
-const walletClubId = computed(
-  () => directedClubId.value ?? resolveWalletClubId(walletClub.value),
-)
+const walletClubId = computed(() => directedClubId.value ?? resolveWalletClubId(walletClub.value))
 const walletBalance = computed(() => {
   if (!gameStore.isRealUser) return 0
   if (isLobbyWallet.value) return lobbyBalance.value ?? 0
@@ -123,7 +119,13 @@ const isFromMttRegistration = computed(() => {
   return raw === 'mtt-registration'
 })
 
-const activeTab = ref(0)
+const activeTab = ref(route.query.tab === 'withdraw' ? 1 : 0)
+watchEffect(() => {
+  const current = activeTab.value === 0 ? 'recharge' : 'withdraw'
+  const other = current === 'recharge' ? 'withdraw' : 'recharge'
+  if (gameStore.isPartnerFeatureHidden(current) && !gameStore.isPartnerFeatureHidden(other))
+    activeTab.value = current === 'recharge' ? 1 : 0
+})
 const walletPage = ref<HTMLElement | null>(null)
 const activePreset = ref(0)
 const activeMethod = ref(0)
@@ -465,7 +467,7 @@ watch(
   () => route.fullPath,
   () => {
     if (isFromCocosTable.value || isFromMttRegistration.value) {
-      activeTab.value = 0
+      activeTab.value = route.query.tab === 'withdraw' ? 1 : 0
     }
   },
   { immediate: true },
@@ -641,7 +643,7 @@ const displayPayAmount = computed(() => {
   return selectedAmount.value
 })
 
-const tabLabels = [t('Wallet_Deposit'), t('Wallet_Withdraw')]
+const tabLabels = computed(() => [t('Wallet_Deposit'), t('Wallet_Withdraw')])
 
 async function fetchUniqueRechargeAmount(
   payType: PropGoldPriceListPayType,
@@ -683,6 +685,7 @@ async function refreshUniqueRechargeAmount(): Promise<void> {
 }
 
 async function onPayClick() {
+  if (handlePartnerFeatureAction('recharge')) return
   if (!requireRealUser(resumeWalletPayAfterLogin)) return
   const payTypes = filteredPayTypes.value
   const selectedPayType = payTypes[activeMethod.value]
@@ -751,6 +754,7 @@ async function onWithdrawCsChat(orderData: Record<string, unknown>) {
 }
 
 async function onCsSubmit() {
+  if (handlePartnerFeatureAction('recharge')) return
   if (!requireRealUser(onCsSubmit)) return
 
   const payTypes = filteredPayTypes.value
@@ -859,6 +863,7 @@ async function onCsSubmit() {
 }
 
 async function onUsdtSubmit(type: number) {
+  if (handlePartnerFeatureAction('recharge')) return
   if (!requireRealUser(() => onUsdtSubmit(type))) return
 
   const payTypes = filteredPayTypes.value
@@ -954,7 +959,12 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     />
   </div>
 
-  <div v-else ref="walletPage" class="wallet-screen" :class="{ 'wallet-screen--channel': isChannelPackage }">
+  <div
+    v-else
+    ref="walletPage"
+    class="wallet-screen"
+    :class="{ 'wallet-screen--channel': isChannelPackage }"
+  >
     <HeaderBack
       :title="t('Wallet_Title')"
       :show-back="!isChannelMenuVersionB"
@@ -964,7 +974,11 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
 
     <div class="wallet-screen__content-top">
       <div class="tabs-row">
-        <SegmentedToggle v-model="activeTab" :tabs="tabLabels" />
+        <SegmentedToggle
+          v-model="activeTab"
+          :tabs="tabLabels"
+          :feature-keys="['recharge', 'withdraw']"
+        />
         <BellButton
           v-if="activeCsOrder"
           :count="1"
@@ -1006,7 +1020,9 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
               <div class="balance-row">
                 <div class="balance-chip">
                   <span class="balance-chip__value">
-                    {{ isLobbyWallet && lobbyBalance === undefined ? '—' : formatUC(walletBalance) }}
+                    {{
+                      isLobbyWallet && lobbyBalance === undefined ? '—' : formatUC(walletBalance)
+                    }}
                   </span>
                   <img :src="icCoins" alt="" class="balance-chip__icon" />
                 </div>
@@ -1028,7 +1044,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
           </template>
         </UserCard>
 
-        <template v-if="activeTab === 0">
+        <template v-if="activeTab === 0 && !gameStore.isPartnerFeatureHidden('recharge')">
           <div class="recharge-content">
             <div class="presets-card">
               <PresetAmountGrid
@@ -1053,7 +1069,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
           />
         </template>
 
-        <template v-else>
+        <template v-else-if="!gameStore.isPartnerFeatureHidden('withdraw')">
           <WithdrawForm
             :club-id="walletClubId"
             :balance="walletBalance"

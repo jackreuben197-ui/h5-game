@@ -25,7 +25,11 @@ import { useFriendTableEntry, FRIEND_INVITE_CODE_LENGTH } from '@/composables/us
 const router = useRouter()
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
-const { visibleRooms: friendRooms, resolveRoomClub, loading } = useFriendsTableFeed({ includeClubRooms: !isChannelPackageHost() })
+const {
+  visibleRooms: friendRooms,
+  resolveRoomClub,
+  loading,
+} = useFriendsTableFeed({ includeClubRooms: !isChannelPackageHost() })
 useRoomListPageActive()
 const hideDiamondElements = isChannelDiamondFreeMode()
 const INVITE_CODE_LENGTH = FRIEND_INVITE_CODE_LENGTH
@@ -324,13 +328,22 @@ watch(
     <!-- 顶部标题栏 -->
     <div class="title-bar main-primary-header">
       <div class="title">{{ t('UIMessage_Default') }}</div>
-      <div v-if="!hideDiamondElements" class="currency-info main-primary-currency" @click="goToMineShop">
+      <div
+        v-partner-feature="'shop'"
+        v-if="!hideDiamondElements"
+        class="currency-info main-primary-currency"
+        @click="goToMineShop"
+      >
         <div class="icon-diamond">
           <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
         </div>
         <div class="num">{{ displayUser.diamond }}</div>
         <div class="icon-recharge">
-          <AppSvgIcon class="icon-recharge-svg" name="plus-circle" :title="t('UIMine_WalletAdd_EjPOTlsz')" />
+          <AppSvgIcon
+            class="icon-recharge-svg"
+            name="plus-circle"
+            :title="t('UIMine_WalletAdd_EjPOTlsz')"
+          />
         </div>
       </div>
     </div>
@@ -341,7 +354,9 @@ watch(
         <!-- 加入牌局 -->
         <div class="section join-section">
           <div class="section-title">{{ t('UIFriendsTable_JoinTableGame') }}</div>
-          <div class="section-subtitle">{{ t('UIDialogInvitationCodeTitle') }}，{{ t('UIFriendsTable_And') }}</div>
+          <div class="section-subtitle">
+            {{ t('UIDialogInvitationCodeTitle') }}，{{ t('UIFriendsTable_And') }}
+          </div>
           <div class="invite-inputs" @click="onInputCode">
             <div v-for="(digit, index) in inviteCode" :key="index" class="invite-input-wrap">
               <span class="invite-digit">{{ digit }}</span>
@@ -395,7 +410,10 @@ watch(
           >
             <!-- 左侧游戏图标 -->
             <div class="table-card-left">
-              <GameTypeBadge :game-type="Number(room.game_type)" :poker-type="Number(room.poker_type)" />
+              <GameTypeBadge
+                :game-type="Number(room.game_type)"
+                :poker-type="Number(room.poker_type)"
+              />
             </div>
 
             <!-- 中间信息 -->
@@ -405,7 +423,13 @@ watch(
                 <span class="room-name ml-2">{{ room.name }}</span>
               </div>
               <div class="info-row">
-                <span class="tag">{{ t(Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB ? 'UIClub_Info' : 'UIFriendsTable_Text2') }}</span>
+                <span class="tag">{{
+                  t(
+                    Number(room.origin_type) === ROOM_ORIGIN_TYPE.CLUB
+                      ? 'UIClub_Info'
+                      : 'UIFriendsTable_Text2',
+                  )
+                }}</span>
               </div>
               <div class="info-row info-row-last">
                 <div class="duration">
@@ -422,7 +446,9 @@ watch(
                     :src="item.src"
                     :alt="item.alt"
                   />
-                  <span v-if="isParticipated(room)" class="participated">{{ t('UIFriendsTable_Text3') }}</span>
+                  <span v-if="isParticipated(room)" class="participated">{{
+                    t('UIFriendsTable_Text3')
+                  }}</span>
                 </div>
               </div>
             </div>
@@ -867,7 +893,6 @@ watch(
   display: flex;
   align-items: center;
   justify-content: center;
-
 }
 
 /* 中间信息 */

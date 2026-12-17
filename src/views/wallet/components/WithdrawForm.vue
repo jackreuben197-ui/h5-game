@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { ref, computed, watch } from 'vue'
 import { showToast } from 'vant'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
@@ -270,6 +271,7 @@ async function onSheetSave(): Promise<void> {
 }
 
 async function handleSubmit(): Promise<void> {
+  if (handlePartnerFeatureAction('withdraw')) return
   if (props.preview) {
     emit('require-auth', handleSubmit)
     return
@@ -366,6 +368,7 @@ function cancelWithdrawConfirm(): void {
 }
 
 async function confirmWithdraw(): Promise<void> {
+  if (handlePartnerFeatureAction('withdraw')) return
   const withdraw = pendingWithdraw.value
   if (!withdraw || submitting.value) return
 

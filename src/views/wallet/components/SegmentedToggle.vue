@@ -3,6 +3,7 @@ import { nextTick, onMounted, ref, watch } from 'vue'
 
 interface Props {
   tabs: string[]
+  featureKeys?: string[]
   modelValue?: number
 }
 
@@ -53,12 +54,10 @@ watch(
 
 <template>
   <div class="seg">
-    <span
-      class="seg__indicator"
-      :style="indicatorStyle"
-    ></span>
+    <span class="seg__indicator" :style="indicatorStyle"></span>
     <button
       v-for="(t, i) in tabs"
+      v-partner-feature="featureKeys?.[i]"
       :key="i"
       :ref="(el) => setTabRef(i, el as Element | null)"
       class="seg__tab"

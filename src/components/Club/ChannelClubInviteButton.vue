@@ -26,7 +26,14 @@ function openInvite(): void {
 </script>
 
 <template>
-  <button v-if="isChannelPackage" v-bind="$attrs" class="club-invite-button" type="button" @click="openInvite">
+  <button
+    v-partner-feature="'invite'"
+    v-if="isChannelPackage"
+    v-bind="$attrs"
+    class="club-invite-button"
+    type="button"
+    @click="openInvite"
+  >
     <AppSvgIcon name="share" class="club-invite-button__icon" />
     <span>{{ t('UIClub_Invite') }}</span>
   </button>
@@ -54,7 +61,9 @@ function openInvite(): void {
   line-height: 1.4;
   cursor: pointer;
 
-  @include theme-light { color: #000c; }
+  @include theme-light {
+    color: #000c;
+  }
 
   > span {
     display: -webkit-box;

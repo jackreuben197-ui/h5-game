@@ -433,7 +433,9 @@ async function handleLogin(target: string) {
 }
 
 async function runLoginTransaction(target: string, replacingExperienceAccount: boolean) {
-  const effectiveInviteCode = await useUserInfoStore().resolveAuthInviteCode(inviteCodeFromChannel.value)
+  const effectiveInviteCode = await useUserInfoStore().resolveAuthInviteCode(
+    inviteCodeFromChannel.value,
+  )
   if (replacingExperienceAccount) {
     await logoutCurrentSession()
   }
@@ -475,6 +477,7 @@ async function runLoginTransaction(target: string, replacingExperienceAccount: b
     LoginSession.ClearWS()
   }
   gameStore.setGuestAccount(false)
+  gameStore.clearPartnerSession()
   gameStore.setSessionToken(token)
   gameStore.setLoginUser({ account: target, nickname: target, userId: '' })
   persistLoginDraft()
@@ -515,7 +518,9 @@ async function runLoginTransaction(target: string, replacingExperienceAccount: b
 }
 
 async function handleRegister(target: string) {
-  const effectiveInviteCode = await useUserInfoStore().resolveAuthInviteCode(inviteCodeFromChannel.value)
+  const effectiveInviteCode = await useUserInfoStore().resolveAuthInviteCode(
+    inviteCodeFromChannel.value,
+  )
 
   const payload: UserRegisterRequest = {
     password: md5(form.password.trim()),
@@ -1210,10 +1215,20 @@ function applyChannelInviteContext(): void {
 // Short foldable cover screens keep the complete login form in view.
 // Preserve a 44px touch target while reducing the tall portrait spacing.
 @media (max-height: 500px) {
-  .tab-row { margin-bottom: 10px; }
-  .form-fields { gap: 10px; }
+  .tab-row {
+    margin-bottom: 10px;
+  }
+  .form-fields {
+    gap: 10px;
+  }
   .input-row,
-  .primary-btn { height: 44px; flex-shrink: 0; }
-  .bottom-area { margin-top: 12px; gap: 8px; }
+  .primary-btn {
+    height: 44px;
+    flex-shrink: 0;
+  }
+  .bottom-area {
+    margin-top: 12px;
+    gap: 8px;
+  }
 }
 </style>

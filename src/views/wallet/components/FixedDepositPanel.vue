@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showFailToast, showToast } from 'vant'
@@ -69,6 +70,7 @@ function onNext(): void {
 }
 
 async function onConfirmDeposit(): Promise<void> {
+  if (handlePartnerFeatureAction('recharge')) return
   if (submitting.value) return
   showConfirm.value = false
   submitting.value = true
@@ -318,8 +320,12 @@ function onSuccessConfirm(): void {
       rgba(220, 175, 205, 0.4) 50%,
       rgba(240, 205, 225, 0.95) 100%
     );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
     pointer-events: none;

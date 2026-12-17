@@ -104,7 +104,9 @@ function shouldAttachXClub(url: string): boolean {
   if (/^\/?config\/online_withdraw/.test(url)) {
     return true
   }
-  return /^\/?order\/user\/(?:withdraw|recharge_no|recharge|order_records|club_order\/cancel)\b/.test(url)
+  return /^\/?order\/user\/(?:withdraw|recharge_no|recharge|order_records|club_order\/cancel)\b/.test(
+    url,
+  )
 }
 
 function readClubIdFromPayload(payload: unknown): string {
@@ -279,9 +281,14 @@ http.interceptors.response.use(
     // 业务码非 0：仅在存在多语言文案时弹出错误提示。
     if (businessCode !== undefined && businessCode !== 0 && !suppressToast) {
       const key = `ServerErrorCode_${businessCode}`
-      showGameToast(businessCode === 20145
-        ? resolveGameToastMessage(key) || body?.message || body?.msg || '该俱乐部已绑定联盟，请先解除绑定。'
-        : key)
+      showGameToast(
+        businessCode === 20145
+          ? resolveGameToastMessage(key) ||
+              body?.message ||
+              body?.msg ||
+              '该俱乐部已绑定联盟，请先解除绑定。'
+          : key,
+      )
     }
     return response
   },
@@ -418,6 +425,7 @@ async function doTelegramAutoLogin(): Promise<boolean> {
     }
     const gameStore = useGameStore(pinia)
     gameStore.setGuestAccount(false)
+    gameStore.clearPartnerSession()
     gameStore.setSessionToken(token)
     gameStore.setLoginUser({
       account: 'telegram',

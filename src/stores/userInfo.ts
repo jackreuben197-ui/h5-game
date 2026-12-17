@@ -93,7 +93,9 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
         return null
       }
       return (
-        this.visibleClubList.find((club) => normalizeClubId(club.club_id) === state.currentClubId) || null
+        this.visibleClubList.find(
+          (club) => normalizeClubId(club.club_id) === state.currentClubId,
+        ) || null
       )
     },
   },
@@ -132,8 +134,7 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
       const channelClubId = isChannel ? normalizeClubId(this.channelDefaultClub?.club_id) : ''
       if (isChannel || inviteCode) {
         // 渠道俱乐部以 default 返回的 ID 为准，用户列表可能未返回邀请码。
-        const targetClub = normalized.find(
-          (item) =>
+        const targetClub = normalized.find((item) =>
             channelClubId
               ? normalizeClubId(item.club_id) === channelClubId
               : inviteCode !== '' && item.invitation_code?.toLowerCase() === inviteCode,
@@ -195,11 +196,11 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
         this.channelDefaultClub = null
         this.currentClubId = ''
       }
-      const isCurrentContext = () => !temporaryContext || (
-        temporaryInviteContext === temporaryContext &&
+      const isCurrentContext = () =>
+        !temporaryContext ||
+        (temporaryInviteContext === temporaryContext &&
         isTemporaryInviteHost() &&
-        `${hostname}:${resolveInviteCode()}` === temporaryContext
-      )
+          `${hostname}:${resolveInviteCode()}` === temporaryContext)
       if (channelDefaultClubLoaded) {
         return this.channelDefaultClub
       }
@@ -255,6 +256,13 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
     },
     setCurrentClubById(clubId: number | string): boolean {
       const targetId = normalizeClubId(clubId)
+      const session = useGameStore()
+      if (
+        session.isPartnerUser &&
+        session.isPartnerFeatureHidden('club_switch') &&
+        targetId !== String(session.partnerClubId)
+      )
+        return false
       if (!targetId) {
         return false
       }

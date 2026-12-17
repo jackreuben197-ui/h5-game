@@ -5,6 +5,8 @@ import { createPinia, setActivePinia } from 'pinia'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const mockUrl = moduleUrl(`
+  export const useGameStore = () => ({ isPartnerUser: false, isPartnerFeatureHidden: () => false });
+  export const peekPartnerLaunchParams = () => null;
   export const state = {
     configRequests: [], defaultRequests: [], globalRequests: 0, cachedConfig: null,
     configResponse: async () => ({ code: 0, data: null }),
@@ -39,20 +41,33 @@ const mockUrl = moduleUrl(`
   export const dzpkPersistStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 `)
 const aliases = new Map([
-  ['@/features/officialLink/config', new URL('../src/features/officialLink/config.ts', import.meta.url).href],
+  [
+    '@/features/officialLink/config',
+    new URL('../src/features/officialLink/config.ts', import.meta.url).href,
+  ],
   ['@/stores/appConfig', new URL('../src/stores/appConfig.ts', import.meta.url).href],
   ['@/utils/channelPackage', new URL('../src/utils/channelPackage.ts', import.meta.url).href],
   ['@/utils/channelHost', new URL('../src/utils/channelHost.ts', import.meta.url).href],
   ['@/utils/playerInvitation', new URL('../src/utils/playerInvitation.ts', import.meta.url).href],
   ['@/constants/storageKey', moduleUrl('export default {};')],
 ])
-for (const name of ['api/config', 'api/org', 'utils/indexedDB', 'utils/localStore']) {
+for (const name of [
+  'api/config',
+  'api/org',
+  'utils/indexedDB',
+  'utils/localStore',
+  'stores/game',
+  'session/partnerParams',
+]) {
   aliases.set(`@/${name}`, mockUrl)
 }
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === '@/utils/entryLocation') {
-      return { url: new URL('./fixtures/entryLocation.ts', import.meta.url).href, shortCircuit: true }
+      return {
+        url: new URL('./fixtures/entryLocation.ts', import.meta.url).href,
+        shortCircuit: true,
+      }
     }
     const url = aliases.get(specifier)
     return url ? { url, shortCircuit: true } : nextResolve(specifier, context)
@@ -72,12 +87,16 @@ const channelUrl = `https://rhswehjy.${officialDomain}/`
 const domainConfig = {
   plat_domain_main_info: JSON.stringify({
     data: ['fanuf.maintest71.com', `official.${officialDomain}`].map((domain) => ({
-      domain, domain_type: 2, status: 'active',
+      domain,
+      domain_type: 2,
+      status: 'active',
     })),
   }),
   plat_domain_qrcode_info: JSON.stringify({
     data: ['nsh.cjsjd.com', officialDomain].map((domain) => ({
-      domain, domain_type: 1, status: 'active',
+      domain,
+      domain_type: 1,
+      status: 'active',
     })),
   }),
 }
@@ -139,7 +158,10 @@ test('only the founder sees the lobby wallet club in cached and refreshed member
 test('first visit waits for platform domains, deduplicates callers and sends the subdomain club code', async () => {
   window.location.href = `${channelUrl}#/?invite_code=OtherClub`
   let resolveConfig!: (response: ReturnType<typeof configResponse>) => void
-  state.configResponse = () => new Promise((resolve) => { resolveConfig = resolve })
+  state.configResponse = () =>
+    new Promise((resolve) => {
+      resolveConfig = resolve
+    })
   const user = useUserInfoStore()
   const first = user.ensureChannelDefaultClub()
   const second = user.ensureChannelDefaultClub()
@@ -150,7 +172,10 @@ test('first visit waits for platform domains, deduplicates callers and sends the
   assert.deepEqual(state.defaultRequests, [])
   resolveConfig(configResponse())
   const clubs = await Promise.all([first, second])
-  assert.deepEqual(clubs.map((club) => club?.club_id), [97, 97])
+  assert.deepEqual(
+    clubs.map((club) => club?.club_id),
+    [97, 97],
+  )
   assert.equal(await authCode, 'rhswehjy')
   assert.deepEqual(state.defaultRequests, [{ invite_code: 'rhswehjy' }])
   await user.ensureChannelDefaultClub()
@@ -162,7 +187,8 @@ test('first visit waits for platform domains, deduplicates callers and sends the
 test('stale cached domains cannot authorize a base_url request before a fresh domain list arrives', async () => {
   state.cachedConfig = {
     ...domainConfig,
-    plat_domain_qrcode_info: '{"data":[{"domain":"old.example.com","domain_type":1,"status":"active"}]}',
+    plat_domain_qrcode_info:
+      '{"data":[{"domain":"old.example.com","domain_type":1,"status":"active"}]}',
   }
   const app = useAppConfigStore()
   await app.restorePublicConfigCache()
@@ -176,7 +202,10 @@ test('stale cached domains cannot authorize a base_url request before a fresh do
 
 test('cache restoration during an existing config request cannot discard the fresh domain list', async () => {
   let resolveConfig!: (response: ReturnType<typeof configResponse>) => void
-  state.configResponse = () => new Promise((resolve) => { resolveConfig = resolve })
+  state.configResponse = () =>
+    new Promise((resolve) => {
+      resolveConfig = resolve
+    })
   const app = useAppConfigStore()
   const existingConfigRequest = app.ensureGuestGlobalConfig()
   state.cachedConfig = { ...domainConfig, plat_domain_qrcode_info: '{"data":[]}' }
@@ -217,7 +246,8 @@ test('home startup shares the first authenticated config result, and a later ref
 })
 
 test('a real custom domain still sends its full hostname after platform domains load', async () => {
-  window.location.href = 'https://club.example.com/#/home?mode=register&i=nvEDgGfw&random_id=92625674'
+  window.location.href =
+    'https://club.example.com/#/home?mode=register&i=nvEDgGfw&random_id=92625674'
   await useUserInfoStore().ensureChannelDefaultClub()
   assert.equal(state.configRequests.length, 1)
   assert.deepEqual(state.defaultRequests, [{ base_url: 'club.example.com' }])
@@ -264,7 +294,10 @@ test('a late temporary club response cannot overwrite a newer invitation on the 
   window.location.href = 'https://invite.awanptest.com/#/?invite_code=FirstClub'
   useAppConfigStore().setGlobalConfig(domainConfig)
   let resolveFirst!: (response: object) => void
-  state.defaultResponse = () => new Promise((resolve) => { resolveFirst = resolve })
+  state.defaultResponse = () =>
+    new Promise((resolve) => {
+      resolveFirst = resolve
+    })
   const user = useUserInfoStore()
   const first = user.ensureChannelDefaultClub()
   await nextTurn()
@@ -276,7 +309,8 @@ test('a late temporary club response cannot overwrite a newer invitation on the 
   assert.equal(user.channelDefaultClub?.club_id, 98)
   assert.equal((await user.ensureChannelDefaultClub())?.club_id, 98)
   assert.deepEqual(state.defaultRequests, [
-    { invite_code: 'FirstClub' }, { invite_code: 'SecondClub' },
+    { invite_code: 'FirstClub' },
+    { invite_code: 'SecondClub' },
   ])
 })
 
@@ -339,7 +373,12 @@ for (const url of [channelUrl, 'https://club.example.com/']) {
   })
 }
 
-for (const hostname of ['fanuf.maintest71.com', 'nsh.cjsjd.com', officialDomain, `official.${officialDomain}`]) {
+for (const hostname of [
+  'fanuf.maintest71.com',
+  'nsh.cjsjd.com',
+  officialDomain,
+  `official.${officialDomain}`,
+]) {
   test(`an official platform hostname does not query the channel default after config resolves: ${hostname}`, async () => {
     window.location.href = `https://${hostname}/#/home`
     const user = useUserInfoStore()
@@ -354,12 +393,21 @@ const unavailableConfigs = [
   ['business failure', async () => ({ code: 1, data: null })],
   ['missing global config', async () => ({ code: 0, data: null })],
   ['missing domain lists', async () => configResponse({})],
-  ['missing QR domain list', async () => configResponse({
+  [
+    'missing QR domain list',
+    async () =>
+      configResponse({
     plat_domain_main_info: domainConfig.plat_domain_main_info,
-  })],
-  ['invalid QR domain JSON', async () => configResponse({
-    ...domainConfig, plat_domain_qrcode_info: '{invalid',
-  })],
+      }),
+  ],
+  [
+    'invalid QR domain JSON',
+    async () =>
+      configResponse({
+        ...domainConfig,
+        plat_domain_qrcode_info: '{invalid',
+      }),
+  ],
 ] as const
 
 for (const [reason, response] of unavailableConfigs) {
@@ -379,8 +427,10 @@ for (const [reason, response] of unavailableConfigs) {
 }
 
 test('a valid empty QR domain list still supports custom domains when main domains are available', async () => {
-  state.configResponse = async () => configResponse({
-    ...domainConfig, plat_domain_qrcode_info: '{"data":[]}',
+  state.configResponse = async () =>
+    configResponse({
+      ...domainConfig,
+      plat_domain_qrcode_info: '{"data":[]}',
   })
   window.location.href = 'https://club.example.com/#/home'
   await useUserInfoStore().ensureChannelDefaultClub()
@@ -389,8 +439,10 @@ test('a valid empty QR domain list still supports custom domains when main domai
 })
 
 test('an empty platform list still recognizes the built-in official domain and its subdomain', async () => {
-  state.configResponse = async () => configResponse({
-    plat_domain_main_info: '{"data":[]}', plat_domain_qrcode_info: '{"data":[]}',
+  state.configResponse = async () =>
+    configResponse({
+      plat_domain_main_info: '{"data":[]}',
+      plat_domain_qrcode_info: '{"data":[]}',
   })
   window.location.href = 'https://test2-game.awanptest.com/'
   const user = useUserInfoStore()
@@ -411,6 +463,7 @@ test('a failed /default can retry using the ready domain list', async (t) => {
   assert.equal((await user.ensureChannelDefaultClub())?.club_id, 97)
   assert.equal(state.configRequests.length, 1)
   assert.deepEqual(state.defaultRequests, [
-    { invite_code: 'ksgubmmk' }, { invite_code: 'ksgubmmk' },
+    { invite_code: 'ksgubmmk' },
+    { invite_code: 'ksgubmmk' },
   ])
 })

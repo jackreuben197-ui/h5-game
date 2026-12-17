@@ -1,3 +1,6 @@
+import { redactPartnerTicket } from './session/partnerParams'
+import { partnerFeatureDirective } from './directives/partnerFeature'
+import { setupPartnerModeSync } from './bridge/sync/partnerSync'
 import { createApp, watch, type App as VueApp } from 'vue'
 import App from './App.vue'
 import router from './router'
@@ -70,6 +73,7 @@ let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
 let stopDailyH5DisplayPanel: (() => void) | null = null
 let stopExperienceSessionLifecycle: (() => void) | null = null
+let stopPartnerModeSync: (() => void) | null = null
 let stopPartnerExitLifecycle: (() => void) | null = null
 let stopStartupScreen: (() => void) | null = null
 // 启动即接管主题：恢复持久化模式 + 监听系统明暗变化（首帧由 index.html 内联脚本防闪烁）。
@@ -78,7 +82,8 @@ initTheme()
 restoreStorageFromUrl()
 
 const debugConsoleEnabled =
-  import.meta.env.DEV || ['true', '1', 'yes', 'on'].includes(import.meta.env.VITE_DEBUG_CONSOLE || '')
+  import.meta.env.DEV ||
+  ['true', '1', 'yes', 'on'].includes(import.meta.env.VITE_DEBUG_CONSOLE || '')
 
 if (debugConsoleEnabled) {
   void import('./utils/debugConsole')
@@ -119,7 +124,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
 
   recordDebugEvent('[h5]', 'mount start', {
     container: typeof container === 'string' ? container : '<element>',
-    route: window.location.hash || window.location.pathname,
+    route: redactPartnerTicket(window.location.hash || window.location.pathname),
   })
 
   const mountTarget = typeof container === 'string' ? document.querySelector(container) : container
@@ -140,6 +145,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
   try {
     app = createApp(App)
     app.use(pinia)
+    app.directive('partner-feature', partnerFeatureDirective)
     app.use(textI18nPlugin)
     app.use(router)
     // 启动 WS 代理通道：Cocos 发指令给 H5，由 H5 执行 websocket 收发并回传结果。
@@ -181,7 +187,11 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     )
     const { source: webAppBrandSource } = useWebAppBranding()
     stopWebAppBranding = watch(
-      [() => appConfigStore.platformDomainsReady, () => appConfigStore.officialLinkReady, webAppBrandSource],
+      [
+        () => appConfigStore.platformDomainsReady,
+        () => appConfigStore.officialLinkReady,
+        webAppBrandSource,
+      ],
       ([domainsReady, linkReady, source]) => {
         if (domainsReady && linkReady) applySafariWebAppConfig(source)
       },
@@ -194,10 +204,11 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     // pagehide 时体验账号必须调用服务端登出，真实账号保持正常持久登录。
     // 首次游客登录由首页在首帧后启动，不能与 Vue 壳争抢首次渲染。
     stopExperienceSessionLifecycle = setupExperienceSessionLifecycle()
+    stopPartnerModeSync = setupPartnerModeSync()
     stopPartnerExitLifecycle = setupPartnerExitLifecycle()
     void bootstrapPartnerSession()
     recordDebugEvent('[h5]', 'mount success', {
-      route: window.location.hash || window.location.pathname,
+      route: redactPartnerTicket(window.location.hash || window.location.pathname),
       visible: window.__H5_VISIBLE__ !== false,
     })
     return app
@@ -219,6 +230,8 @@ export function unmountH5App(): void {
   releaseExperienceSessionOnPageExit()
   stopExperienceSessionLifecycle?.()
   stopExperienceSessionLifecycle = null
+  stopPartnerModeSync?.()
+  stopPartnerModeSync = null
   stopPartnerExitLifecycle?.()
   stopPartnerExitLifecycle = null
   // 卸载时释放桥接订阅，避免重复监听。

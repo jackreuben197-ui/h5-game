@@ -469,7 +469,7 @@ async function onSaveQrCode() {
 
   try {
     await saveQrCodeImage(invitationLink.value, {
-      fileName: `club-invite-${userInfoStore.currentClub?.random_id || Date.now()}.png`,
+      fileName: `club-invite-${userInfoStore.currentClub?.pretty_id || userInfoStore.currentClub?.random_id || Date.now()}.png`,
     })
     showSuccessToast(t('UIClub_CodeDoneSave'))
   } catch (error) {

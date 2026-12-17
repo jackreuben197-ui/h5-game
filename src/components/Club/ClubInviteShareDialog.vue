@@ -43,7 +43,7 @@ const { exporting: generatingInviteShare, generateImage: generateInviteShare } =
 
 const clubName = computed(() => displayClub.value?.club_name || t('UIClub_Creat_2LvGNmS7'))
 const clubAlias = computed(() => displayClub.value?.tribe_name || 'XXXX')
-const clubId = computed(() => String(displayClub.value?.random_id || '--'))
+const clubId = computed(() => String(displayClub.value?.pretty_id || displayClub.value?.random_id || '--'))
 const shareAgentNickname = computed(() =>
   String(agentShareNickname.value || userInfoStore.userInfo?.user?.nickname || '--'),
 )
@@ -140,7 +140,7 @@ async function requestTelegramInviteDownload(fileName: string): Promise<void> {
 async function downloadInviteShareImage(): Promise<void> {
   if (!inviteShareImage.value) return
 
-  const fileName = `club-invite-${displayClub.value?.random_id || Date.now()}.jpg`
+  const fileName = `club-invite-${displayClub.value?.pretty_id || displayClub.value?.random_id || Date.now()}.jpg`
   if (isTelegramMiniAppEnv()) {
     if (savingInviteShare.value) return
     savingInviteShare.value = true

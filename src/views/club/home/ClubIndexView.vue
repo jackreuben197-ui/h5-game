@@ -243,6 +243,8 @@ const clubDisplayName = computed(() => {
 })
 
 const clubDisplayId = computed(() => {
+  const prettyId = String(currentClub.value?.pretty_id || '').trim()
+  if (prettyId) return prettyId
   const randomId = String(currentClub.value?.random_id || '').trim()
   if (randomId) return randomId
   const clubId = String(currentClub.value?.club_id || '').trim()

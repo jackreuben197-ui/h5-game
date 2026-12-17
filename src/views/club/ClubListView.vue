@@ -87,7 +87,7 @@ const clubList = computed<ClubCardItem[]>(() => {
   const records = roomListStore.records
   return userInfoStore.visibleClubList.map((club, index) => {
     const fallbackBanner = fallbackBanners[index % fallbackBanners.length]
-    const displayId = normalizeClubId(club.random_id ?? club.club_id)
+    const displayId = normalizeClubId(club.pretty_id || club.random_id || club.club_id)
     const clubId = normalizeClubId(club.club_id)
     const key = `${clubId || displayId || index}`
     const stats = computeClubRoomStats(club, records, displayPlatformDiamond.value)
@@ -132,7 +132,7 @@ const displayClubList = computed<ClubCardItem[]>(() => {
 })
 
 const searchedClubDisplayId = computed(
-  () => normalizeClubId(searchedClub.value?.random_id ?? searchedClub.value?.club_id) || '--',
+  () => normalizeClubId(searchedClub.value?.pretty_id || searchedClub.value?.random_id || searchedClub.value?.club_id) || '--',
 )
 
 const searchedClubName = computed(

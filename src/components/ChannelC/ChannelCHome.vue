@@ -28,7 +28,13 @@ import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { useCasinoGameLaunch } from '@/composables/useCasinoGameLaunch'
 import { useRoomListStore } from '@/stores/roomList'
 import { useCasinoStore } from '@/stores/casino'
+import { useGameStore } from '@/stores/game'
 import type { OfficialLobbyGames } from '@/stores/officialLobbyGames'
+import {
+  getCategoryPermissionStatus,
+  resolveFallbackCategory,
+  type CategoryPermissionStatus,
+} from '@/features/casino/categories'
 import { buildChannelCFeed, type ChannelCSection } from '@/features/channelC/model'
 import {
   readChannelCListScroll,
@@ -116,6 +122,7 @@ const { play } = useCasinoGameLaunch()
 const { banners, isBannerLoaded, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages('c')
 const roomStore = useRoomListStore()
 const casinoStore = useCasinoStore()
+const gameStore = useGameStore()
 const root = ref<HTMLElement | null>(null)
 const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
 const filterSentinel = ref<HTMLElement | null>(null)
@@ -134,11 +141,42 @@ const {
   resetFilters,
 } = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
 const casinoCategory = ref('hot')
+const activeCasinoClubId = computed(() =>
+  lobbyMode.value ? lobbyClubId.value : !props.official ? clubId.value : 0,
+)
+const SHORTCUT_CATEGORY_KEYS = ['zhenren', 'dianzi', 'tiyu', 'buyu', 'minigame'] as const
+type ShortcutThirdPartyCategory = (typeof SHORTCUT_CATEGORY_KEYS)[number]
+
+const categoryStatusMap = computed<Record<ShortcutThirdPartyCategory, CategoryPermissionStatus>>(() => {
+  const targetClubId = activeCasinoClubId.value
+  const popularRecords = lobbyMode.value ? (lobbyGames.value?.records ?? []) : casinoStore.gameRecords
+  const popularByType = lobbyMode.value ? (lobbyGames.value?.byType ?? {}) : casinoStore.popularGamesByType
+  const availabilityInput = {
+    popularRecords,
+    popularByType,
+    getCachedCategoryGames: (cat: Parameters<typeof casinoStore.getCachedCategoryGames>[0]) =>
+      targetClubId > 0 ? casinoStore.getCachedCategoryGames(cat, targetClubId, false) : undefined,
+    isCategorySettled: (cat: Parameters<typeof casinoStore.isCategorySettled>[0]) =>
+      targetClubId > 0 ? casinoStore.isCategorySettled(cat, targetClubId, false) : true,
+    mergeBoardIntoMinigame: true,
+  }
+  return {
+    zhenren: getCategoryPermissionStatus('zhenren', availabilityInput),
+    dianzi: getCategoryPermissionStatus('dianzi', availabilityInput),
+    tiyu: getCategoryPermissionStatus('tiyu', availabilityInput),
+    buyu: getCategoryPermissionStatus('buyu', availabilityInput),
+    minigame: getCategoryPermissionStatus('minigame', availabilityInput),
+  }
+})
+const enabledCasinoCategories = computed<ShortcutThirdPartyCategory[]>(() =>
+  SHORTCUT_CATEGORY_KEYS.filter((key) => categoryStatusMap.value[key] === 'enabled'),
+)
 const showCasino = computed(
   () =>
     section.value === 'home' &&
     (!props.official || lobbyMode.value) &&
-    casinoCategory.value !== 'hot',
+    casinoCategory.value !== 'hot' &&
+    enabledCasinoCategories.value.includes(casinoCategory.value as ShortcutThirdPartyCategory),
 )
 function selectShortcut(key: string) {
   if (key === 'mtt') {
@@ -305,9 +343,23 @@ watch(
   { flush: 'post' },
 )
 watch(
-  [clubId, section],
-  ([id, current]) => {
-    if (id > 0 && current === 'home' && !props.official) casinoStore.prefetchCategoryGames(id, false)
+  [activeCasinoClubId, () => gameStore.sessionToken],
+  ([id]) => {
+    if (id > 0) void casinoStore.prefetchCategoryGames(id, false)
+  },
+  { immediate: true },
+)
+watch(
+  [activeCasinoClubId, () => gameStore.sessionToken, categoryStatusMap, enabledCasinoCategories],
+  () => {
+    if (casinoCategory.value === 'hot') return
+    const visibleKeys = ['hot', ...enabledCasinoCategories.value]
+    const currentStatus =
+      categoryStatusMap.value[casinoCategory.value as ShortcutThirdPartyCategory] ?? 'disabled'
+    const fallback = resolveFallbackCategory(casinoCategory.value, currentStatus, visibleKeys)
+    if (fallback) {
+      casinoCategory.value = fallback
+    }
   },
   { immediate: true },
 )
@@ -367,8 +419,9 @@ watch(
       @click-card="playLiveWin"
     />
     <ChannelCCasinoShortcuts
-      v-if="lobbyMode || (section === 'home' && !official && popularGames.length)"
+      v-if="lobbyMode || (section === 'home' && !official && (popularGames.length || enabledCasinoCategories.length))"
       :lobby="lobbyMode"
+      :enabled-categories="enabledCasinoCategories"
       :active="lobbyMode && section === 'mtt' ? 'mtt' : casinoCategory"
       @select="selectShortcut"
     />

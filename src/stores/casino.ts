@@ -23,14 +23,24 @@ function toSafeInt(value: unknown): number {
   return Number.isFinite(num) ? Math.floor(num) : 0
 }
 
+function buildPopularScopeKey(token: string, clubId: number, isGlobalMode: boolean): string {
+  return `${token}|${isGlobalMode || clubId <= 0 ? 'global' : clubId}`
+}
+
 async function resolveCasinoContext(
   clubId?: number,
   isGlobalMode: boolean = true,
 ): Promise<{ effectiveClubId: number; effectiveGlobalMode: boolean }> {
   const isPrivate = isPrivateDomainMode()
+  const explicitClubId = toSafeInt(clubId)
+
+  if (!isPrivate && isGlobalMode && explicitClubId <= 0) {
+    return { effectiveClubId: 0, effectiveGlobalMode: true }
+  }
+
   const userInfoStore = useUserInfoStore()
   let resolvedClubId = toSafeInt(
-    clubId ||
+    explicitClubId ||
     userInfoStore.currentClubId ||
     userInfoStore.currentClub?.club_id ||
     userInfoStore.channelDefaultClub?.club_id,
@@ -64,20 +74,36 @@ function loadBannerFromStorage(): ExtendGameRecord[] {
   return []
 }
 
+interface PopularGamesSnapshot {
+  gameRecords: ExtendGameRecord[]
+  popularGamesByType: Record<string, ExtendGameRecord[]>
+}
+
 interface CasinoState {
   selectedTab: 'wheel' | 'mahjong'
   popularBannerGames: ExtendGameRecord[]
   gameRecords: ExtendGameRecord[]
   popularGamesByType: Record<string, ExtendGameRecord[]>
   hasFetchedInitialData: boolean
+  popularScopeKey: string
+  popularGamesCache: Record<string, PopularGamesSnapshot>
+  popularSettled: Record<string, boolean>
   categoryGamesCache: Record<string, ExtendGameRecord[]>
+  categorySettled: Record<string, boolean>
 }
 
-function categoryCacheKey(cat: CategoryKey, clubId: number | undefined, isGlobalMode: boolean): string {
-  return `${isGlobalMode ? 'global' : clubId ?? ''}|${cat}`
+function categoryCacheKey(
+  cat: CategoryKey,
+  clubId: number | undefined,
+  isGlobalMode: boolean,
+  token: string,
+): string {
+  const safeClubId = toSafeInt(clubId)
+  return `${token}|${isGlobalMode || safeClubId <= 0 ? 'global' : safeClubId}|${cat}`
 }
 
 const categoryRequests = new Map<string, Promise<ExtendGameRecord[] | null>>()
+const popularRequests = new Map<string, Promise<void>>()
 const preloadRequests = new Map<string, Promise<void>>()
 
 export const useCasinoStore = defineStore('casino', {
@@ -87,7 +113,11 @@ export const useCasinoStore = defineStore('casino', {
     gameRecords: [],
     popularGamesByType: {},
     hasFetchedInitialData: false,
+    popularScopeKey: '',
+    popularGamesCache: {},
+    popularSettled: {},
     categoryGamesCache: {},
+    categorySettled: {},
   }),
 
   actions: {
@@ -113,72 +143,124 @@ export const useCasinoStore = defineStore('casino', {
       this.hasFetchedInitialData = val
     },
 
-    async fetchPopularGames(clubId?: number, isGlobalMode: boolean = true) {
-      try {
-        const { effectiveClubId, effectiveGlobalMode } = await resolveCasinoContext(clubId, isGlobalMode)
-        const payload = { device_type: getDeviceType(), search: '' }
-        const res = effectiveGlobalMode || effectiveClubId <= 0
-          ? await getPopularGamesHome(payload)
-          : await getPopularGamesClub(payload, effectiveClubId)
-
-        if (res.code === 0 && res.data) {
-          const listData = res.data.list ?? res.data.records ?? []
-          if (listData && typeof listData === 'object' && !Array.isArray(listData)) {
-            const gamesByType: Record<string, ExtendGameRecord[]> = {}
-            const allGames: ExtendGameRecord[] = []
-            Object.keys(listData).forEach((gameApiType) => {
-              const games = (listData as any)[gameApiType]
-              if (Array.isArray(games)) {
-                gamesByType[gameApiType] = games as ExtendGameRecord[]
-                const popularGames = games.filter(
-                  (game: any) => game.is_popular === 1 || (game.is_popular_p || 0) > 0,
-                )
-                allGames.push(...(popularGames as ExtendGameRecord[]))
-              }
-            })
-            this.setPopularGamesByType(gamesByType)
-            this.setGameRecords(allGames)
-          } else if (Array.isArray(listData)) {
-            this.setGameRecords(listData as ExtendGameRecord[])
-            const gamesByType: Record<string, ExtendGameRecord[]> = {}
-            listData.forEach((game: any) => {
-              if (game.game_api_type) {
-                const apiType = game.game_api_type
-                if (!gamesByType[apiType]) {
-                  gamesByType[apiType] = []
-                }
-                gamesByType[apiType].push(game as ExtendGameRecord)
-              }
-            })
-            this.setPopularGamesByType(gamesByType)
-          } else {
-            const records = res.data.records ?? []
-            const recordsArray = Array.isArray(records) ? records : []
-            this.setGameRecords(recordsArray as ExtendGameRecord[])
-            const gamesByType: Record<string, ExtendGameRecord[]> = {}
-            recordsArray.forEach((game: any) => {
-              if (game.game_api_type) {
-                const apiType = game.game_api_type
-                if (!gamesByType[apiType]) {
-                  gamesByType[apiType] = []
-                }
-                gamesByType[apiType].push(game as ExtendGameRecord)
-              }
-            })
-            this.setPopularGamesByType(gamesByType)
-          }
-        }
-      } catch (error) {
-        console.error('Failed to fetch popular games:', error)
+    /** Synchronize active popular state with the target scope without keeping stale data from another club. */
+    activatePopularScope(scopeKey: string) {
+      if (this.popularScopeKey === scopeKey) return
+      this.popularScopeKey = scopeKey
+      const cached = this.popularGamesCache[scopeKey]
+      if (cached) {
+        this.gameRecords = cached.gameRecords
+        this.popularGamesByType = cached.popularGamesByType
+        this.hasFetchedInitialData = true
+      } else {
+        this.gameRecords = []
+        this.popularGamesByType = {}
+        this.hasFetchedInitialData = false
       }
+    },
+
+    isPopularSettledFor(clubId?: number, isGlobalMode: boolean = true): boolean {
+      const token = useGameStore().sessionToken
+      const key = buildPopularScopeKey(token, toSafeInt(clubId), isGlobalMode)
+      return Boolean(this.popularSettled[key])
+    },
+
+    syncPopularScope(clubId?: number, isGlobalMode: boolean = true): void {
+      const token = useGameStore().sessionToken
+      const key = buildPopularScopeKey(token, toSafeInt(clubId), isGlobalMode)
+      this.activatePopularScope(key)
+    },
+
+    async fetchPopularGames(clubId?: number, isGlobalMode: boolean = true) {
+      const token = useGameStore().sessionToken
+      if (shouldPauseSessionPreview(token)) return
+      const { effectiveClubId, effectiveGlobalMode } = await resolveCasinoContext(clubId, isGlobalMode)
+      const scopeKey = buildPopularScopeKey(token, effectiveClubId, effectiveGlobalMode)
+      this.activatePopularScope(scopeKey)
+
+      const pending = popularRequests.get(scopeKey)
+      if (pending) return pending
+
+      const request = (async () => {
+        try {
+          const payload = { device_type: getDeviceType(), search: '' }
+          const res = effectiveGlobalMode || effectiveClubId <= 0
+            ? await getPopularGamesHome(payload)
+            : await getPopularGamesClub(payload, effectiveClubId)
+
+          if (token !== useGameStore().sessionToken || shouldPauseSessionPreview(token)) return
+
+          if (res.code === 0 && res.data) {
+            const listData = res.data.list ?? res.data.records ?? []
+            const gamesByType: Record<string, ExtendGameRecord[]> = {}
+            let allGames: ExtendGameRecord[] = []
+
+            if (listData && typeof listData === 'object' && !Array.isArray(listData)) {
+              Object.keys(listData).forEach((gameApiType) => {
+                const games = (listData as Record<string, unknown>)[gameApiType]
+                if (Array.isArray(games)) {
+                  gamesByType[gameApiType] = games as ExtendGameRecord[]
+                  const popularGames = games.filter(
+                    (game: ExtendGameRecord) =>
+                      game.is_popular === 1 || (game.is_popular_p || 0) > 0,
+                  )
+                  allGames.push(...(popularGames as ExtendGameRecord[]))
+                }
+              })
+            } else {
+              const recordsArray = Array.isArray(listData)
+                ? listData
+                : Array.isArray(res.data.records)
+                  ? res.data.records
+                  : []
+              allGames = recordsArray as ExtendGameRecord[]
+              recordsArray.forEach((game: ExtendGameRecord) => {
+                if (game.game_api_type) {
+                  const apiType = game.game_api_type
+                  if (!gamesByType[apiType]) {
+                    gamesByType[apiType] = []
+                  }
+                  gamesByType[apiType].push(game)
+                }
+              })
+            }
+
+            this.popularGamesCache[scopeKey] = {
+              gameRecords: allGames,
+              popularGamesByType: gamesByType,
+            }
+            this.popularSettled[scopeKey] = true
+
+            if (this.popularScopeKey === scopeKey) {
+              this.setPopularGamesByType(gamesByType)
+              this.setGameRecords(allGames)
+              this.setHasFetchedInitialData(true)
+            }
+          }
+        } catch (error) {
+          console.error('Failed to fetch popular games:', error)
+        } finally {
+          if (token === useGameStore().sessionToken && !shouldPauseSessionPreview(token)) {
+            this.popularSettled[scopeKey] = true
+            if (this.popularScopeKey === scopeKey) {
+              this.setHasFetchedInitialData(true)
+            }
+          }
+          popularRequests.delete(scopeKey)
+        }
+      })()
+
+      popularRequests.set(scopeKey, request)
+      return request
     },
 
     async fetchPopularBannerGames(clubId?: number, isGlobalMode: boolean = true) {
       const token = useGameStore().sessionToken
       try {
         const { effectiveClubId, effectiveGlobalMode } = await resolveCasinoContext(clubId, isGlobalMode)
-        if (this.gameRecords.length === 0) {
-          await this.fetchPopularGames(effectiveClubId, effectiveGlobalMode)
+        const scopeKey = buildPopularScopeKey(token, effectiveClubId, effectiveGlobalMode)
+        if (this.popularScopeKey !== scopeKey || !this.popularSettled[scopeKey]) {
+          await this.fetchPopularGames(effectiveClubId || undefined, effectiveGlobalMode)
         }
 
         let apiGames: ExtendGameRecord[] = []
@@ -189,7 +271,7 @@ export const useCasinoStore = defineStore('casino', {
           if (res.code === 0 && res.data && res.data.list) {
             apiGames = res.data.list as ExtendGameRecord[]
           }
-        } catch (e) {
+        } catch {
           // ignore
         }
 
@@ -199,38 +281,38 @@ export const useCasinoStore = defineStore('casino', {
         const targets = [
           {
             id: 'cowboy',
-            check: (g: any) => g.game_type === 'cow_boy' || g.game_api_type === 'cow_boy' || g.game_name === '德州牛仔',
+            check: (g: ExtendGameRecord) => g.game_type === 'cow_boy' || g.game_api_type === 'cow_boy' || g.game_name === '德州牛仔',
             fallback: null
           },
           {
             id: 'db_video',
-            check: (g: any) => g.game_name?.includes('DB视讯') || g.game_name === 'DB真人',
+            check: (g: ExtendGameRecord) => g.game_name?.includes('DB视讯') || g.game_name === 'DB真人',
             fallback: null
           },
           {
             id: 'fb_sports',
-            check: (g: any) => g.game_api_type === 'fb_sports' || g.game_name === 'FB体育',
+            check: (g: ExtendGameRecord) => g.game_api_type === 'fb_sports' || g.game_name === 'FB体育',
             fallback: null
           },
           {
             id: 'mj_2',
-            check: (g: any) => g.game_name === '麻将胡了2',
+            check: (g: ExtendGameRecord) => g.game_name === '麻将胡了2',
             fallback: null
           },
           {
             id: 'mj_1',
-            check: (g: any) => g.game_name === '麻将胡了',
+            check: (g: ExtendGameRecord) => g.game_name === '麻将胡了',
             fallback: null
           },
           {
             id: 'leg',
-            check: (g: any) => g.game_api_type === 'leg_poker' || g.game_name?.includes('乐游'),
-            fallback: { id: 'manual_leg' as any, game_name: '乐游棋牌', game_api_type: 'leg_poker' } as ExtendGameRecord
+            check: (g: ExtendGameRecord) => g.game_api_type === 'leg_poker' || g.game_name?.includes('乐游'),
+            fallback: { id: 'manual_leg' as unknown as number, game_name: '乐游棋牌', game_api_type: 'leg_poker' } as ExtendGameRecord
           },
           {
             id: 'ky',
-            check: (g: any) => g.game_api_type === 'ky_poker' || g.game_name?.includes('开元'),
-            fallback: { id: 'manual_ky' as any, game_name: '开元棋牌', game_api_type: 'ky_poker' } as ExtendGameRecord
+            check: (g: ExtendGameRecord) => g.game_api_type === 'ky_poker' || g.game_name?.includes('开元'),
+            fallback: { id: 'manual_ky' as unknown as number, game_name: '开元棋牌', game_api_type: 'ky_poker' } as ExtendGameRecord
           }
         ]
 
@@ -270,16 +352,36 @@ export const useCasinoStore = defineStore('casino', {
     },
 
     getCachedCategoryGames(cat: CategoryKey, clubId: number | undefined, isGlobalMode: boolean) {
-      return this.categoryGamesCache[categoryCacheKey(cat, clubId, isGlobalMode)]
+      const token = useGameStore().sessionToken
+      return this.categoryGamesCache[categoryCacheKey(cat, clubId, isGlobalMode, token)]
     },
 
-    fetchCategoryGames(cat: CategoryKey, clubId: number | undefined, isGlobalMode: boolean) {
-      const key = categoryCacheKey(cat, clubId, isGlobalMode)
+    isCategorySettled(cat: CategoryKey, clubId: number | undefined, isGlobalMode: boolean): boolean {
       const token = useGameStore().sessionToken
-      if (shouldPauseSessionPreview(token)) return Promise.resolve(null)
-      const requestKey = JSON.stringify([token, key])
-      const pending = categoryRequests.get(requestKey)
+      return Boolean(this.categorySettled[categoryCacheKey(cat, clubId, isGlobalMode, token)])
+    },
+
+    async fetchCategoryGames(cat: CategoryKey, clubId: number | undefined, isGlobalMode: boolean) {
+      const token = useGameStore().sessionToken
+      if (shouldPauseSessionPreview(token)) return null
+
+      let targetClubId = toSafeInt(clubId)
+      let targetGlobal = isGlobalMode
+      if (!targetGlobal && targetClubId <= 0) {
+        const resolved = await resolveCasinoContext(clubId, isGlobalMode)
+        targetClubId = resolved.effectiveClubId
+        targetGlobal = resolved.effectiveGlobalMode
+      }
+
+      const key = categoryCacheKey(cat, targetClubId || undefined, targetGlobal, token)
+      if (!targetGlobal && targetClubId <= 0) {
+        this.categorySettled[key] = true
+        return null
+      }
+
+      const pending = categoryRequests.get(key)
       if (pending) return pending
+
       const payload = {
         game_api_type: CATEGORY_API_TYPES[cat],
         device_type: 4,
@@ -290,9 +392,9 @@ export const useCasinoStore = defineStore('casino', {
       }
       const request = (async () => {
         try {
-          const res = isGlobalMode
+          const res = targetGlobal
             ? await getGamesByCategoryHome(payload)
-            : await getGamesByCategoryClub(payload, clubId!)
+            : await getGamesByCategoryClub(payload, targetClubId)
           if (res.code !== 0 || !res.data) return null
           const list = (res.data.list ?? res.data.records ?? []) as ExtendGameRecord[]
           this.categoryGamesCache[key] = list
@@ -300,43 +402,49 @@ export const useCasinoStore = defineStore('casino', {
         } catch {
           return null
         } finally {
-          categoryRequests.delete(requestKey)
+          if (token === useGameStore().sessionToken && !shouldPauseSessionPreview(token)) {
+            this.categorySettled[key] = true
+          }
+          categoryRequests.delete(key)
         }
       })()
-      categoryRequests.set(requestKey, request)
+      categoryRequests.set(key, request)
       return request
     },
 
-    prefetchCategoryGames(clubId: number | undefined, isGlobalMode: boolean) {
+    async prefetchCategoryGames(clubId: number | undefined, isGlobalMode: boolean): Promise<void> {
+      const tasks: Promise<ExtendGameRecord[] | null>[] = []
       for (const cat of Object.keys(CATEGORY_API_TYPES) as CategoryKey[]) {
         if (!this.getCachedCategoryGames(cat, clubId, isGlobalMode)) {
-          void this.fetchCategoryGames(cat, clubId, isGlobalMode)
+          tasks.push(this.fetchCategoryGames(cat, clubId, isGlobalMode))
         }
+      }
+      if (tasks.length > 0) {
+        await Promise.allSettled(tasks)
       }
     },
 
-    preloadCasinoData(clubId?: number, isGlobalMode: boolean = true): Promise<void> {
+    async preloadCasinoData(clubId?: number, isGlobalMode: boolean = true): Promise<void> {
       const token = useGameStore().sessionToken
-      if (shouldPauseSessionPreview(token)) return Promise.resolve()
-      if (this.hasFetchedInitialData && this.gameRecords.length > 0) return Promise.resolve()
-      const key = JSON.stringify([token, clubId ?? 0, isGlobalMode])
-      const pending = preloadRequests.get(key)
+      if (shouldPauseSessionPreview(token)) return
+      const { effectiveClubId, effectiveGlobalMode } = await resolveCasinoContext(clubId, isGlobalMode)
+      const scopeKey = buildPopularScopeKey(token, effectiveClubId, effectiveGlobalMode)
+      this.activatePopularScope(scopeKey)
+      if (this.popularSettled[scopeKey]) return
+
+      const pending = preloadRequests.get(scopeKey)
       if (pending) return pending
+
       const request = (async () => {
-        const { effectiveClubId, effectiveGlobalMode } = await resolveCasinoContext(clubId, isGlobalMode)
         await Promise.allSettled([
-          this.fetchPopularGames(effectiveClubId, effectiveGlobalMode),
-          this.fetchPopularBannerGames(effectiveClubId, effectiveGlobalMode),
+          this.fetchPopularGames(effectiveClubId || undefined, effectiveGlobalMode),
+          this.fetchPopularBannerGames(effectiveClubId || undefined, effectiveGlobalMode),
         ])
-        const gameStore = useGameStore()
-        if (gameStore.sessionToken && this.gameRecords.length > 0) {
-          this.setHasFetchedInitialData(true)
-        }
       })().finally(() => {
-        preloadRequests.delete(key)
+        preloadRequests.delete(scopeKey)
       })
-      preloadRequests.set(key, request)
+      preloadRequests.set(scopeKey, request)
       return request
-    }
+    },
   },
 })

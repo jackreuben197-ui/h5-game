@@ -386,8 +386,18 @@ const renderGroups = computed<MttRenderGroup[]>(() =>
   }),
 )
 
+watch(
+  selectedClubId,
+  (clubId) => {
+    if (clubId > 0) {
+      Promise.resolve(casinoStore.preloadCasinoData(clubId, false)).catch(console.warn)
+      Promise.resolve(casinoStore.prefetchCategoryGames(clubId, false)).catch(console.warn)
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(() => {
-  casinoStore.preloadCasinoData(selectedClubId.value, false).catch(console.warn)
 
   if (isChannelPackage) {
     tabsStore.setActiveTab('club')

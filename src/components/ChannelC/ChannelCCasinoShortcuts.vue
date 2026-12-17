@@ -16,7 +16,11 @@ import minigameDark from '@/assets/channelC/casino/minigame-dark.webp'
 import minigameLight from '@/assets/channelC/casino/minigame-light.webp'
 import matchIcon from '@/assets/channelC/casino/match.webp'
 
-const props = defineProps<{ active: string; lobby?: boolean }>()
+const props = defineProps<{
+  active: string
+  lobby?: boolean
+  enabledCategories?: readonly string[]
+}>()
 defineEmits<{ select: [category: string] }>()
 const { isDark } = useTheme()
 const casino = [
@@ -27,15 +31,21 @@ const casino = [
   { key: 'buyu', label: 'UICasino_TabFishing', dark: fishingDark, light: fishingLight },
   { key: 'minigame', label: 'UICasino_TabMinigames', dark: minigameDark, light: minigameLight },
 ]
-const shortcuts = computed(() =>
-  props.lobby
+const visibleCasino = computed(() => {
+  if (!props.enabledCategories) return casino
+  const allowed = new Set(props.enabledCategories)
+  return casino.filter((item) => item.key === 'hot' || allowed.has(item.key))
+})
+const shortcuts = computed(() => {
+  const list = visibleCasino.value
+  return props.lobby
     ? [
-        casino[0]!,
+        list[0]!,
         { key: 'mtt', label: 'UITabbarMatch', dark: matchIcon, light: matchIcon },
-        ...casino.slice(1),
+        ...list.slice(1),
       ]
-    : casino,
-)
+    : list
+})
 </script>
 
 <template>
@@ -74,11 +84,19 @@ const shortcuts = computed(() =>
 .c-casino-shortcuts {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: px(24.8);
   height: px(46.363);
   margin-bottom: 0.128rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 .c-casino-shortcuts--lobby {
+  gap: px(14.9);
   margin: px(5.773) px(4) px(7.637) px(-4);
 
   .c-casino-shortcut--hot,

@@ -22,15 +22,16 @@ import { useCasinoGameLaunch, type CasinoLaunchTarget } from '@/composables/useC
 import { requireRealUser } from '@/session/realUserGate'
 import type { ReservedGameWindow } from '@/utils/externalGameWindow'
 import {
-  getPopularGamesHome,
-  getPopularGamesClub,
-  getPopularBannerGamesHome,
-  getPopularBannerGamesClub,
-  getGameClubList,
   type ExtendGameRecord,
-  type ExtendGameClubListRecord,
   type CategoryKey,
 } from '@/api/casino'
+import {
+  getCategoryByGameApiType,
+  getCategoryPermissionStatus,
+  resolveFallbackCategory,
+  type CasinoCategoryTabKey,
+  type CategoryPermissionStatus,
+} from '@/features/casino/categories'
 import serviceIcon from '@/assets/icons/icon_server.png'
 import walletIcon from '@/assets/icons/icon_wallet.png'
 import mainBgUrl from '@/assets/images/main_bg.webp'
@@ -59,8 +60,6 @@ import popularTextIcon from '@/assets/images/minigame-newui/populartext.svg'
 
 // @ts-ignore
 import dbLiveSvg from '@/assets/images/minigame-newui/DB真人.png'
-// @ts-ignore
-import fbSportsSvg from '@/assets/images/minigame-newui/FB体育mini.png'
 // @ts-ignore
 import legPokerSvg from '@/assets/images/minigame-newui/乐游棋牌.png'
 // @ts-ignore
@@ -150,12 +149,14 @@ const pageStyle = computed(() => ({
 }))
 
 // ─── Category State ───────────────────────────────────────────────────────────
-type HotCategoryKey = 'hot' | CategoryKey
+type HotCategoryKey = CasinoCategoryTabKey
 const selectedCategory = ref<HotCategoryKey>('hot')
 const expandedBlocks = ref<Set<string>>(new Set())
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
-const isInitLoading = ref(!props.popular && !casinoStore.hasFetchedInitialData)
+const isInitLoading = ref(
+  !props.popular && !casinoStore.isPopularSettledFor(routeClubId.value, isGlobalMode.value),
+)
 const loadingPopularBanner = ref(false)
 const loadingGames = ref(false)
 const hasTriedBanner = ref(casinoStore.hasFetchedInitialData)
@@ -183,97 +184,8 @@ interface GameItem {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getHotCategoryByGameApiType = (gameApiType: string): string | null => {
-  switch (gameApiType) {
-    case 'real_name':
-    case 'real_evo':
-    case 'real_obo':
-    case 'real_pa':
-    case 'yaxing_live':
-    case 'panda_fblive':
-    case 'panda_asg':
-      return 'hot-real'
-    case 'real_elect':
-    case 'panda_pgs':
-    case 'slots_pgsoft':
-    case 'zf_pgsoft':
-    case 'slots_fc':
-    case 'slots_cq9':
-    case 'slots_fg':
-    case 'slots_pa':
-    case 'slotsb_jdb':
-      return 'hot-slot'
-    case 'real_fish':
-    case 'sea_jdb':
-    case 'panda_jdb':
-    case 'slots_jdb':
-      return 'hot-fish'
-    case 'fb_sports':
-    case 'panda_fbs':
-    case 'shaba_sport':
-    case 'shaba_sport_new':
-    case 'panda_sport':
-      return 'hot-sports'
-    // case 'real_sports':
-    //   return 'hot-esports'
-    case 'ky_poker':
-    case 'leg_poker':
-    case 't1_game':
-      return 'hot-minigame'
-    default:
-      return null
-  }
-}
-
-const getCategoryByGameApiType = (gameApiType: string): string | null => {
-  switch (gameApiType) {
-    case 'real_name':
-    case 'real_evo':
-    case 'real_obo':
-    case 'real_pa':
-    case 'yaxing_live':
-    case 'panda_fblive':
-    case 'panda_asg':
-      return 'zhenren'
-    case 'real_elect':
-    case 'panda_pgs':
-    case 'slots_pgsoft':
-    case 'zf_pgsoft':
-    case 'slots_fc':
-    case 'slots_cq9':
-    case 'slots_fg':
-    case 'slots_pa':
-    case 'slotsb_jdb':
-      return 'dianzi'
-    case 'real_fish':
-    case 'sea_jdb':
-    case 'panda_jdb':
-    case 'slots_jdb':
-      return 'buyu'
-    case 'fb_sports':
-    case 'panda_fbs':
-    case 'shaba_sport':
-    case 'shaba_sport_new':
-    case 'panda_sport':
-      return 'tiyu'
-    // case 'real_sports':
-    //   return 'dianjing'
-    case 'leg_poker':
-    case 'ky_poker':
-    case 't1_game':
-      return 'minigame'
-    case 'real_lottery':
-    case 'panda_game':
-    case 'panda_pd':
-    case 'slots_gpd':
-    case 'cow_boy':
-      return null
-    case 'go_poker':
-      return 'board'
-    case 'hn_marbles':
-      return 'lottery'
-    default:
-      return null
-  }
+  const category = getCategoryByGameApiType(gameApiType)
+  return category ? getHotCategoryKey(category) : null
 }
 
 const getHotCategoryKey = (category: string): string | null => {
@@ -695,7 +607,7 @@ const toggleBlockExpand = async (blockKey: string) => {
   } else {
     const category = getCategoryFromBlockKey(blockKey)
     if (category) {
-      selectedCategory.value = category as CategoryKey
+      selectedCategory.value = category as HotCategoryKey
       expandedBlocks.value.add(blockKey)
     }
   }
@@ -772,16 +684,16 @@ const displayBlocks = computed<GameBlock[]>(() => {
       const hotSportsGames = sortSportsGames(
         sportsGames.length > 0 ? sportsGames : getPopularGamesForCategory('hot-sports'),
       )
-      const items =
-        hotSportsGames.length > 0 ? hotSportsGames : [{ title: '', img: fbSportsSvg }]
-      const sportsBlock = {
-        key: 'hot-sports',
-        title: t('UICasino_HotSports'),
-        subtitle: t('UICasino_SubSports'),
-        icon: img4,
-        items,
-      }
-      return [sportsBlock]
+      if (hotSportsGames.length === 0) return []
+      return [
+        {
+          key: 'hot-sports',
+          title: t('UICasino_HotSports'),
+          subtitle: t('UICasino_SubSports'),
+          icon: img4,
+          items: hotSportsGames,
+        },
+      ]
     }
 
     /*
@@ -838,29 +750,61 @@ const displayBlocks = computed<GameBlock[]>(() => {
   )
 })
 
-const hasWheelData = computed(() => {
-  const hasGameRecords = gameRecords.value.some((g) => getCategoryByGameApiType(g.game_api_type || ''))
+// ─── Category icon definitions ────────────────────────────────────────────────
+const ALL_CATEGORY_ICON_TABS = [
+  { key: 'hot' as HotCategoryKey, labelKey: 'UICasino_TabHot', img: img1 },
+  { key: 'zhenren' as HotCategoryKey, labelKey: 'UICasino_TabLive', img: img2 },
+  { key: 'dianzi' as HotCategoryKey, labelKey: 'UICasino_TabSlots', img: img3 },
+  { key: 'tiyu' as HotCategoryKey, labelKey: 'UICasino_TabSports', img: img4 },
+  { key: 'buyu' as HotCategoryKey, labelKey: 'UICasino_TabFishing', img: img5 },
+  { key: 'board' as HotCategoryKey, labelKey: 'UICasino_TabCards', img: img7 },
+  { key: 'minigame' as HotCategoryKey, labelKey: 'UICasino_TabMinigames', img: imgMinigame },
+] as const
 
-  const hasPopularGames =
-    Object.keys(popularGamesByType.value).length > 0 &&
-    Object.values(popularGamesByType.value).some(
-      (games) => games && games.some((g: any) => getCategoryByGameApiType(g.game_api_type || ''))
-    )
+const categoryStatusMap = computed<Record<HotCategoryKey, CategoryPermissionStatus>>(() => {
+  const clubId = routeClubId.value
+  const globalMode = isGlobalMode.value
+  const availabilityInput = {
+    popularRecords: gameRecords.value,
+    popularByType: popularGamesByType.value,
+    getCachedCategoryGames: (cat: CategoryKey) =>
+      casinoStore.getCachedCategoryGames(cat, clubId, globalMode),
+    isCategorySettled: (cat: CategoryKey) =>
+      casinoStore.isCategorySettled(cat, clubId, globalMode),
+    mergeBoardIntoMinigame: isChannelCEmbed.value,
+  }
+  const hasHotBlocks = categoryBlocks.value.some((block) => block.items.length > 0)
+  const hotSettled = Boolean(props.popular) || casinoStore.isPopularSettledFor(clubId, globalMode)
+  const hotStatus: CategoryPermissionStatus = hasHotBlocks
+    ? 'enabled'
+    : hotSettled
+      ? 'disabled'
+      : 'loading'
 
-  const blocks = categoryBlocks.value
-  const blocksWithActualGames = blocks.filter((block) => {
-    if (block.key === 'hot-sports' /* || block.key === 'hot-esports' */) {
-      return block.items.some((item) => (item.gameId || item.originalGame) && getCategoryByGameApiType(item.originalGame?.game_api_type || item.gameApiType || ''))
-    }
-    return block.items && block.items.some((item) => (item.gameId || item.originalGame) && getCategoryByGameApiType(item.originalGame?.game_api_type || item.gameApiType || ''))
-  })
-
-  return hasGameRecords || hasPopularGames || blocksWithActualGames.length > 0
+  return {
+    hot: hotStatus,
+    zhenren: getCategoryPermissionStatus('zhenren', availabilityInput),
+    dianzi: getCategoryPermissionStatus('dianzi', availabilityInput),
+    tiyu: getCategoryPermissionStatus('tiyu', availabilityInput),
+    buyu: getCategoryPermissionStatus('buyu', availabilityInput),
+    board: getCategoryPermissionStatus('board', availabilityInput),
+    minigame: getCategoryPermissionStatus('minigame', availabilityInput),
+  }
 })
 
-const hasGames = computed(() => hasWheelData.value)
+const visibleCategoryTabs = computed(() =>
+  ALL_CATEGORY_ICON_TABS.filter((tab) => categoryStatusMap.value[tab.key] === 'enabled'),
+)
+const isSelectedCategoryLoading = computed(
+  () => categoryStatusMap.value[selectedCategory.value] === 'loading' || loadingGames.value,
+)
+const isAnyCategoryLoading = computed(() =>
+  Object.values(categoryStatusMap.value).some((status) => status === 'loading'),
+)
+const hasGames = computed(() =>
+  props.category ? displayBlocks.value.length > 0 : visibleCategoryTabs.value.length > 0,
+)
 
-// ─── Category icon definitions ────────────────────────────────────────────────
 const categoryTabs = computed(() => [
   { key: 'hot'      as HotCategoryKey, label: t('UICasino_TabHot'),       icon: '🔥' },
   { key: 'zhenren'  as HotCategoryKey, label: t('UICasino_TabLive'),      icon: '🎭' },
@@ -870,7 +814,6 @@ const categoryTabs = computed(() => [
   // { key: 'dianjing' as HotCategoryKey, label: t('UICasino_TabEsports'),   icon: '🎮' },
   { key: 'board'    as HotCategoryKey, label: t('UICasino_TabCards'),     icon: '♟️' },
   { key: 'minigame' as HotCategoryKey, label: t('UICasino_TabMinigames'), icon: '🕹️' },
-  { key: 'lottery'  as HotCategoryKey, label: t('UICasino_TabLottery'),   icon: '🎱' },
 ])
 
 watch(
@@ -878,6 +821,20 @@ watch(
   (category) => {
     if (typeof category === 'string' && categoryTabs.value.some((tab) => tab.key === category)) {
       selectedCategory.value = category as HotCategoryKey
+    }
+  },
+  { immediate: true },
+)
+
+watch(
+  [visibleCategoryTabs, categoryStatusMap, selectedCategory],
+  () => {
+    if (props.category) return
+    const visibleKeys = visibleCategoryTabs.value.map((tab) => tab.key)
+    const currentStatus = categoryStatusMap.value[selectedCategory.value]
+    const fallback = resolveFallbackCategory(selectedCategory.value, currentStatus, visibleKeys)
+    if (fallback) {
+      selectedCategory.value = fallback
     }
   },
   { immediate: true },
@@ -1030,43 +987,79 @@ watch(selectedCategory, () => {
 })
 
 // ─── Lifecycle ────────────────────────────────────────────────────────────────
-onMounted(async () => {
+let scopeLoadId = 0
+let mountedFlag = false
+
+async function loadScopeData(options?: { backgroundIfSettled?: boolean }): Promise<void> {
+  const loadId = ++scopeLoadId
+  const clubId = routeClubId.value
+  const globalMode = isGlobalMode.value
+  if (!props.popular) {
+    casinoStore.syncPopularScope(clubId, globalMode)
+  }
+  const settled = Boolean(props.popular) || casinoStore.isPopularSettledFor(clubId, globalMode)
+  if (!settled) {
+    isInitLoading.value = true
+  } else {
+    isInitLoading.value = false
+  }
+
   try {
-    if (isChannelPackage.value && !routeClubId.value) {
+    if (isChannelPackage.value && !clubId) {
       await userInfoStore.ensureChannelDefaultClub().catch((err) => {
         console.warn('[casino] ensureChannelDefaultClub failed:', err)
       })
     }
-    if (!casinoStore.hasFetchedInitialData || casinoStore.gameRecords.length === 0) {
-      await Promise.allSettled([
-        fetchPopularGames(),
-        fetchPopularBannerGames(),
-      ])
-      if (casinoStore.gameRecords.length > 0) {
-        casinoStore.setHasFetchedInitialData(true)
-      }
+    if (loadId !== scopeLoadId) return
+
+    const tasks: Promise<unknown>[] = [
+      casinoStore.prefetchCategoryGames(routeClubId.value, isGlobalMode.value),
+    ]
+    if (!props.popular) {
+      tasks.push(fetchPopularGames(), fetchPopularBannerGames())
+    }
+    if (selectedCategory.value !== 'hot') {
+      tasks.push(fetchGamesByCategory(selectedCategory.value as CategoryKey))
+    }
+
+    if (settled && options?.backgroundIfSettled) {
+      void Promise.allSettled(tasks)
     } else {
-      // Refresh silently in background
-      Promise.allSettled([
-        fetchPopularGames(),
-        fetchPopularBannerGames(),
-      ])
+      await Promise.allSettled(tasks)
     }
   } finally {
-    isInitLoading.value = false
+    if (loadId === scopeLoadId) {
+      isInitLoading.value = false
+    }
   }
   void nextTick(centerSelectedCategory)
-  casinoStore.prefetchCategoryGames(routeClubId.value, isGlobalMode.value)
+}
+
+onMounted(async () => {
+  mountedFlag = true
+  await loadScopeData({ backgroundIfSettled: true })
 })
 
+watch(
+  [routeClubId, isGlobalMode, () => gameStore.sessionToken],
+  () => {
+    if (!mountedFlag) return
+    expandedBlocks.value.clear()
+    categoryGames.value = []
+    void loadScopeData()
+  },
+)
+
 onActivated(async () => {
+  if (!mountedFlag) return
   if (isChannelPackage.value && !routeClubId.value) {
     await userInfoStore.ensureChannelDefaultClub().catch(console.warn)
   }
-  if (gameRecords.value.length === 0) await fetchPopularGames()
-  if (!hasTriedBanner.value || casinoStore.popularBannerGames.length === 0) {
+  if (!props.popular && gameRecords.value.length === 0) await fetchPopularGames()
+  if (!props.popular && (!hasTriedBanner.value || casinoStore.popularBannerGames.length === 0)) {
     await fetchPopularBannerGames()
   }
+  void casinoStore.prefetchCategoryGames(routeClubId.value, isGlobalMode.value)
 })
 </script>
 
@@ -1139,97 +1132,24 @@ onActivated(async () => {
 
     <!-- ── Category Icon Row ──────────────────────────────────────── -->
     <section
-      v-show="!category && (hasGames || isInitLoading)"
+      v-show="!category && visibleCategoryTabs.length > 0"
       ref="iconRowRef"
       class="icon-row"
     >
       <button
+        v-for="tab in visibleCategoryTabs"
+        :key="tab.key"
         class="icon-item"
-        :class="{ selected: selectedCategory === 'hot' }"
+        :class="{ selected: selectedCategory === tab.key }"
         type="button"
-        @click="selectedCategory = 'hot'"
+        @click="selectedCategory = tab.key"
       >
-        <img :src="img1" :alt="t('UICasino_TabHot')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabHot') }}</span>
-      </button>
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'zhenren' }"
-        type="button"
-        @click="selectedCategory = 'zhenren'"
-      >
-        <div class="icon-img-wrapper icon-img-wrapper-live">
-          <img :src="img2" :alt="t('UICasino_TabLive')" class="icon-img" />
+        <div v-if="tab.key === 'zhenren'" class="icon-img-wrapper icon-img-wrapper-live">
+          <img :src="tab.img" :alt="t(tab.labelKey)" class="icon-img" />
         </div>
-        <span class="icon-label">{{ t('UICasino_TabLive') }}</span>
+        <img v-else :src="tab.img" :alt="t(tab.labelKey)" class="icon-img" />
+        <span class="icon-label">{{ t(tab.labelKey) }}</span>
       </button>
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'dianzi' }"
-        type="button"
-        @click="selectedCategory = 'dianzi'"
-      >
-        <img :src="img3" :alt="t('UICasino_TabSlots')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabSlots') }}</span>
-      </button>
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'tiyu' }"
-        type="button"
-        @click="selectedCategory = 'tiyu'"
-      >
-        <img :src="img4" :alt="t('UICasino_TabSports')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabSports') }}</span>
-      </button>
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'buyu' }"
-        type="button"
-        @click="selectedCategory = 'buyu'"
-      >
-        <img :src="img5" :alt="t('UICasino_TabFishing')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabFishing') }}</span>
-      </button>
-      <!-- 电竞 分类 暂时隐藏，后续可能恢复
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'dianjing' }"
-        type="button"
-        @click="selectedCategory = 'dianjing'"
-      >
-        <img :src="img6" :alt="t('UICasino_TabEsports')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabEsports') }}</span>
-      </button>
-      -->
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'board' }"
-        type="button"
-        @click="selectedCategory = 'board'"
-      >
-        <img :src="img7" :alt="t('UICasino_TabCards')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabCards') }}</span>
-      </button>
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'minigame' }"
-        type="button"
-        @click="selectedCategory = 'minigame'"
-      >
-        <img :src="imgMinigame" :alt="t('UICasino_TabMinigames')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabMinigames') }}</span>
-      </button>
-      <!-- 彩票 分类 暂时隐藏，后续可能恢复
-      <button
-        class="icon-item"
-        :class="{ selected: selectedCategory === 'lottery' }"
-        type="button"
-        @click="selectedCategory = 'lottery'"
-      >
-        <img :src="img8" :alt="t('UICasino_TabLottery')" class="icon-img" />
-        <span class="icon-label">{{ t('UICasino_TabLottery') }}</span>
-      </button>
-      -->
     </section>
 
     <Transition
@@ -1251,7 +1171,7 @@ onActivated(async () => {
 
       <!-- ── Category List ── -->
       <div
-        v-else-if="hasGames && !category"
+        v-else-if="hasGames && !category && displayBlocks.length > 0"
         class="category-list"
       >
         <section
@@ -1336,7 +1256,14 @@ onActivated(async () => {
       </div>
 
       <!-- Loading spinner / skeleton -->
-      <div v-else-if="isInitLoading || (category && loadingGames)" class="loading-grid-wrapper">
+      <div
+        v-else-if="
+          isInitLoading ||
+          (category && loadingGames) ||
+          (!category && (isSelectedCategoryLoading || (visibleCategoryTabs.length === 0 && isAnyCategoryLoading)))
+        "
+        class="loading-grid-wrapper"
+      >
         <div class="loading-grid">
           <div v-for="n in 9" :key="n" class="game-skeleton" aria-hidden="true"></div>
         </div>
@@ -1351,7 +1278,6 @@ onActivated(async () => {
         <p class="empty-text">{{ t('UICasino_NoGames') }}</p>
       </div>
     </Transition>
-
     </div> <!-- End casino-content -->
     </div> <!-- End room-list-stage -->
 

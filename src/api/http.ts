@@ -14,6 +14,7 @@ import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
 import { resolveTraceHash } from '@/utils/channelPackage'
 import { isTelegramMiniAppEnv } from '@/utils/environment'
+import { isPartnerBootstrapInProgress, peekPartnerLaunchParams } from '@/session/partnerParams'
 
 const http = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -147,6 +148,10 @@ function resolveXClub(config: HttpRequestConfigExt): string {
 
 // 统一处理登录失效：清理旧会话并静默恢复游客态。
 async function forceToLogin(expectedToken = ''): Promise<void> {
+  // 第三方免密登录初始化期间不清理会话、不回退游客态，避免弱网并发弹出「未登录」
+  if (isPartnerBootstrapInProgress() || Boolean(peekPartnerLaunchParams())) {
+    return
+  }
   const currentStore = useGameStore(pinia)
   if (expectedToken && currentStore.sessionToken.trim() !== expectedToken) {
     return

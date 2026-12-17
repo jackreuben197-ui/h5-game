@@ -4,6 +4,7 @@ import {
   postUserLogoutApi,
 } from '@/api/user'
 import { isExperienceUserInfo } from '@/session/experienceIdentity'
+import { isPartnerBootstrapInProgress, peekPartnerLaunchParams } from '@/session/partnerParams'
 import LoginSession from '@/session/loginSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
 import StorageKey from '@/constants/storageKey'
@@ -206,6 +207,9 @@ export function suspendExperienceSessionInitialization(): () => void {
  * 启动或体验 token 失效后的统一入口。并发调用只会发起一次体验登录请求。
  */
 export function ensureExperienceSession(): Promise<boolean> {
+  if (isPartnerBootstrapInProgress() || Boolean(peekPartnerLaunchParams())) {
+    return Promise.resolve(false)
+  }
   const gameStore = useGameStore(pinia)
   const currentToken = gameStore.sessionToken.trim()
   // 身份确认结果与 token 绑定；同一会话内切换路由只复用结果，不再重复请求 user/info。

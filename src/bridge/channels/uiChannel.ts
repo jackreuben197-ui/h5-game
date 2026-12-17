@@ -8,7 +8,9 @@ import {
 } from '@bridge-protocol'
 import router from '@/router'
 import type { RouteLocationRaw } from 'vue-router'
+import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
+import { isPartnerBootstrapInProgress, peekPartnerLaunchParams } from '@/session/partnerParams'
 import { pinia } from '@/stores/pinia'
 import { createLogger } from '@/utils/logger'
 
@@ -154,7 +156,16 @@ async function navigateH5(payload: unknown): Promise<void> {
     return
   }
 
+  const suppressPartnerLoginModal =
+    useGameStore(pinia).isPartnerUser ||
+    isPartnerBootstrapInProgress() ||
+    Boolean(peekPartnerLaunchParams())
+
   if (normalized.tableAuthOverlay) {
+    if (suppressPartnerLoginModal) {
+      log.info('[h5-navigate] suppressed cocos table auth overlay in partner mode')
+      return
+    }
     setH5TableAuthOverlay(true)
     useLoginModalStore(pinia).open({ context: H5_LOGIN_CONTEXT.TABLE_SITDOWN })
     log.info('[h5-navigate] opened cocos table auth overlay')
@@ -174,12 +185,12 @@ async function navigateH5(payload: unknown): Promise<void> {
       log.warn('[h5-navigate] navigation failed:', failure)
       // 牌桌内请求登录时，H5 路由通常仍停留在大厅，只是根节点被隐藏。
       // 重复导航会返回 failure，但登录弹窗仍应在当前页面打开。
-      if (normalized.openLoginModal) {
+      if (normalized.openLoginModal && !suppressPartnerLoginModal) {
         useLoginModalStore(pinia).open()
       }
       return
     }
-    if (normalized.openLoginModal) {
+    if (normalized.openLoginModal && !suppressPartnerLoginModal) {
       useLoginModalStore(pinia).open()
     }
 

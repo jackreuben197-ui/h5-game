@@ -1,6 +1,16 @@
 export type PartnerLocaleCode = 'cn' | 'zh' | 'en' | 'pt'
 export type PartnerContainerType = 'browser' | 'webview' | 'pwa'
 
+let partnerBootstrapInProgress = false
+
+export function setPartnerBootstrapInProgress(active: boolean): void {
+  partnerBootstrapInProgress = active
+}
+
+export function isPartnerBootstrapInProgress(): boolean {
+  return partnerBootstrapInProgress
+}
+
 export interface PartnerLaunchParams {
   ticket: string
   mode: 'full' | 'table'

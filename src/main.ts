@@ -28,6 +28,7 @@ import {
 import {
   bootstrapPartnerSession,
   ensurePartnerMode2MaskEarly,
+  peekPartnerLaunchParams,
   setupPartnerExitLifecycle,
 } from './session/partnerSession'
 import './styles/main.scss'
@@ -164,7 +165,10 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
         document.documentElement.toggleAttribute('data-channel-package', isChannel)
         cacheAgentInviteCodeIfPresent()
         stopCurrentClubSync = initCurrentClubSync()
-        if (useGameStore(pinia).isRealUser) checkLocalTokenAtBootstrap()
+        // 第三方免密入口携带新 ticket 时跳过旧 token 校验，避免并发触发 forceToLogin
+        if (useGameStore(pinia).isRealUser && !peekPartnerLaunchParams()) {
+          checkLocalTokenAtBootstrap()
+        }
         startTokenRefreshLoop()
         stopDailyH5DisplayPanel = setupDailyH5DisplayPanel()
         if (isChannel) {

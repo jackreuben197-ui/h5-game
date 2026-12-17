@@ -1700,6 +1700,7 @@ watch(
                   <div
                     v-if="msg.msg_type === 1"
                     class="text-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                   >
                     {{ msg.text }}
@@ -1770,6 +1771,7 @@ watch(
                   <a
                     v-else-if="msg.msg_type === 5 && resolveAttachmentUrl(msg)"
                     class="text-bubble file-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                     :href="resolveAttachmentUrl(msg)"
                     target="_blank"
@@ -1785,6 +1787,7 @@ watch(
                   <div
                     v-else-if="msg.msg_type === 5 && hasFileContent(msg)"
                     class="text-bubble file-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                   >
                     <span class="file-name">{{ resolveFileName(msg) }}</span>
@@ -1796,6 +1799,7 @@ watch(
                   <div
                     v-else-if="isSupportOrderMessage(msg)"
                     class="text-bubble support-order-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                   >
                     {{ formatSupportOrderMessage(msg) }}
@@ -1804,6 +1808,7 @@ watch(
                   <div
                     v-else-if="msg.text"
                     class="text-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                   >
                     {{ msg.text }}
@@ -1812,6 +1817,7 @@ watch(
                   <a
                     v-else-if="resolveAttachmentUrl(msg)"
                     class="text-bubble file-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                     :href="resolveAttachmentUrl(msg)"
                     target="_blank"
@@ -1823,6 +1829,7 @@ watch(
                   <div
                     v-else
                     class="text-bubble"
+                    data-allow-native-menu="true"
                     :class="{ 'text-bubble--self': isSelfMessage(msg) }"
                   >
                     {{ t('UIGlobalCustomerServiceChat_Of') }}
@@ -2317,6 +2324,13 @@ watch(
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
+}
+
+.text-bubble,
+.text-bubble * {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .text-bubble {

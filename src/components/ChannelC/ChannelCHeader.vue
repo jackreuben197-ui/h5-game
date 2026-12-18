@@ -96,6 +96,10 @@ const showShareInvite = computed(() =>
   !gameStore.isPartnerFeatureHidden('invite'),
 )
 
+const showQuickRow = computed(() =>
+  Boolean(props.official || visibleActions.value.length || showShareInvite.value),
+)
+
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
 }
@@ -165,7 +169,7 @@ function openLobbyRecharge() {
     </div>
   </header>
   <div
-    v-if="official || visibleActions.length || showShareInvite"
+    v-if="showQuickRow"
     class="c-quick-row"
     :class="{ 'c-quick-row--channel': !official }"
   >
@@ -190,11 +194,12 @@ function openLobbyRecharge() {
       </button>
       <ChannelClubInviteButton v-if="showShareInvite" class="c-share-invite" />
     </div>
-    <ThemeQuickSwitch v-if="official" class="c-theme-switch" />
+    <ThemeQuickSwitch class="c-theme-switch" />
   </div>
   <HomeBannerSwiper
     v-if="!official"
     variant="c"
+    :show-theme-switch="!showQuickRow"
     :banners="banners"
     :alt="clubName || 'Banner'"
     :fallback="defaultBanner"
@@ -327,7 +332,8 @@ function openLobbyRecharge() {
   width: auto;
   grid-template-columns: none;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 1.2rem);
+  justify-content: start;
   gap: 0.04rem;
 }
 .c-share-invite {
@@ -386,5 +392,9 @@ function openLobbyRecharge() {
   transform: scale(1.85);
   transform-origin: right center;
   margin: 0 0.05rem 0 0.4rem;
+}
+.c-quick-row--channel .c-theme-switch {
+  transform: scale(1.5);
+  margin-left: 0.2rem;
 }
 </style>

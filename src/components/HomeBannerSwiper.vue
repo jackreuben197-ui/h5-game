@@ -12,10 +12,11 @@ const props = withDefaults(
     banners: LobbyBanner[]
     refresh: RefreshLobbyBanner
     variant?: 'ab' | 'c'
+    showThemeSwitch?: boolean
     alt?: string
     fallback?: string
   }>(),
-  { variant: 'ab', alt: 'Banner', fallback: defaultBanner },
+  { variant: 'ab', showThemeSwitch: true, alt: 'Banner', fallback: defaultBanner },
 )
 
 const compact = computed(() => props.variant === 'c')
@@ -123,7 +124,12 @@ function guardBannerClick(event: MouseEvent) {
       :alt="alt"
       :fallback="fallback"
     />
-    <ThemeQuickSwitch class="home-banner__theme-switch" @pointerdown.stop @touchstart.stop />
+    <ThemeQuickSwitch
+      v-if="showThemeSwitch"
+      class="home-banner__theme-switch"
+      @pointerdown.stop
+      @touchstart.stop
+    />
   </div>
 </template>
 

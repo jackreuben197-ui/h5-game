@@ -23,11 +23,7 @@ import { useGameStore } from '@/stores/game'
 import { useRoomListStore } from '@/stores/roomList'
 import type { ClubInfo } from '@/stores/userInfo'
 import { useUserInfoStore } from '@/stores/userInfo'
-import {
-  checkIsShowForClubAndTribe,
-  formatUC,
-  getRoomPlayerCount,
-} from '@/utils/roomVisibility'
+import { checkIsShowForClubAndTribe, formatUC } from '@/utils/roomVisibility'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { readClubListCache } from '@/utils/userClubListCache'
 import { t } from '@/i18n'
@@ -90,7 +86,6 @@ const clubList = computed<ClubCardItem[]>(() => {
     const displayId = normalizeClubId(club.pretty_id || club.random_id || club.club_id)
     const clubId = normalizeClubId(club.club_id)
     const key = `${clubId || displayId || index}`
-    const stats = computeClubRoomStats(club, records, displayPlatformDiamond.value)
 
     return {
       key,
@@ -100,8 +95,8 @@ const clubList = computed<ClubCardItem[]>(() => {
       roleText: getMemberRoleText(club.user_level),
       activeCount: toSafeNumber(club.user_gold),
       chipsCount: toSafeNumber(club.user_credit),
-      tableCount: stats.tables,
-      memberCount: stats.players,
+      tableCount: computeClubTableCount(club, records, displayPlatformDiamond.value),
+      memberCount: toSafeNumber(club.club_members),
       cover: toSafeString(club.logo) || imgClubLogo,
       bannerBg: fallbackBanner,
     }
@@ -167,17 +162,16 @@ function toSafeInt(value: unknown): number {
   return Math.floor(num)
 }
 
-// 与首页 pokerTablesText / pokerPlayersText 一致：按俱乐部/联盟过滤共享牌桌列表，
-// 只统计扑克玩法（game_type <= 4），保证列表与进入俱乐部后看到的数据一致。
-function computeClubRoomStats(
+// 按俱乐部/联盟过滤共享牌桌列表，只统计扑克玩法（game_type <= 4）的桌数。
+// 俱乐部成员人数使用 club_members，不从牌桌玩家人数汇总。
+function computeClubTableCount(
   club: ClubInfo,
   records: RoomRecord[],
   displayPlatformDiamond?: boolean,
-): { tables: number; players: number } {
+): number {
   const clubId = toSafeInt(club.club_id)
   const tribeId = toSafeInt((club as Record<string, unknown>).tribe_id)
   let tables = 0
-  let players = 0
   records.forEach((room) => {
     if (!checkIsShowForClubAndTribe(room, clubId, tribeId, true, displayPlatformDiamond)) {
       return
@@ -187,9 +181,8 @@ function computeClubRoomStats(
       return
     }
     tables += 1
-    players += getRoomPlayerCount(room)
   })
-  return { tables, players }
+  return tables
 }
 
 function getMemberRoleText(value: unknown): string {

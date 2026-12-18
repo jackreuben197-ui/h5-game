@@ -77,6 +77,8 @@
 | dx.release | 牌桌视图销毁，0 开始、1 完成 |
 | sample | canvas 数量、总像素、video、audio、img 数量、入桌秒数、已处理手数、原因（0 前台入桌、1 前台每 30 秒、2 DX 成功清桌后、3 退出前、4 清桌消息处理前） |
 | dx.sample | 布局（1 初代、2 经典、3 均衡、4 竞技）、桌布 ID（0 纯色）、降载、音视频房、已加入音视频、麦克风有效、RoundMotion 动画数、待执行定时器数、播放中的音效和音乐数、音频缓存条目数。DX 首次渲染及收到 h5:table-sample 时采样 |
+| dx.perf | 前台采样时长 ms、平均 FPS × 10、最长帧间隔 ms、长任务数、最长任务 ms、收包数、最长本地收包等待 ms（含解码，和网络往返耗时分开看）、最长状态处理 ms、最长同步渲染 ms、标志位（1 采样结束时已入座，2 支持长任务统计，4 连续两个 5 秒窗口低于 20 FPS）。缺少标志 2 时不能据零值断定没有长任务 |
+| dx.countdown | 跳秒前后显示秒数、两次更新间隔 ms、系统时钟与单调时钟的差值绝对值 ms、操作按钮标志（0 头像）、留座标志、已入座标志。同手同座同截止时间才比较，恢复前台最初 2 秒忽略，同一账号 2 秒内重复跳秒只记一次 |
 | stall | 前台两秒定时器额外延迟至少两秒后记录延迟毫秒、入桌秒数、手数。只反映调度延迟，完全卡死期间无法写日志 |
 | ws.close / ws.retry | 关闭代码或重连次数。ws.open、ws.error、ws.restored、ws.failed 记录连接阶段 |
 | error / rejection | 错误类型编号（0 Error、1 TypeError、2 RangeError、3 ReferenceError、4 SyntaxError、5 DOMException、-1 未知），error 另有行列号 |

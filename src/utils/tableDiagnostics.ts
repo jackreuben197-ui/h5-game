@@ -10,6 +10,7 @@ let session = ''
 let sequence = 0
 
 export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.payout' | 'dx.sample' | 'dx.release'
+  | 'dx.perf' | 'dx.countdown'
   | 'dx.resources' | 'dx.scene' | 'dx.board' | 'dx.bet' | 'dx.fold' | 'dx.collect'
   | 'dx.cancel' | 'dx.asset' | 'dx.load' | 'dx.sound' | 'dx.build'
 type NetworkEvent = 'net.host' | 'api.sample' | 'api.issue' | 'ws.rtt' | 'ws.backlog' | 'ws.connect' | 'ws.high' | 'net.action' | 'net.render' | 'ui.pause'
@@ -92,6 +93,7 @@ export function logNetworkEvent(event: NetworkEvent, values: number[], host?: st
 }
 
 function urgent(event: EventName, values: number[]) {
+  if (event === 'dx.countdown') return true
   if (event === 'dx.deal' || event === 'dx.winner' || event === 'dx.clear')
     return values[0] === 1 || values[0] === 3
   return ['pagehide', 'hidden', 'boot', 'error', 'rejection', 'mount.failed', 'ws.close', 'ws.error',
@@ -105,7 +107,8 @@ function appendEvent(event: EventName, values: number[], host?: string, route?: 
       earlyScene.push({ event, values, time })
     return
   }
-  if (['error', 'rejection', 'resource', 'ws.error', 'stack', 'dx.asset', 'ws.slow'].includes(event)) {
+  // A single stall may skip the same countdown on the avatar and the action button.
+  if (['error', 'rejection', 'resource', 'ws.error', 'stack', 'dx.asset', 'ws.slow', 'dx.countdown'].includes(event)) {
     if (time - (lastFault.get(event) ?? 0) < 2000) return
     lastFault.set(event, time)
   }

@@ -21,6 +21,10 @@ const limits: Record<DxEvent, number[]> = {
   'dx.build': [Number.MAX_SAFE_INTEGER],
   'dx.cards': [4, 3600000], 'dx.payout': [4, 3600000],
   'dx.sample': [4, 65535, 1, 1, 1, 1, 65535, 65535, 65535, 65535],
+  // Duration, FPS × 10, max frame gap, long task count/max, packet count/max wait, apply/render max, flags.
+  'dx.perf': [3600000, 10000, 3600000, 100000, 3600000, 1000000, 3600000, 3600000, 3600000, 7],
+  // Previous/current display, elapsed ms, absolute clock drift ms, button, keep-seat, seated.
+  'dx.countdown': [86400, 86400, 3600000, 86400000, 1, 1, 1],
 }
 
 function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[] } {
@@ -28,8 +32,11 @@ function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[]
   const { event, values } = data as { event?: unknown, values?: unknown }
   if (typeof event !== 'string' || !Object.prototype.hasOwnProperty.call(limits, event)) return false
   const bounds = limits[event as DxEvent]
-  return Array.isArray(values) && values.length === bounds.length &&
-    bounds.every((max, i) => Number.isSafeInteger(values[i]) && values[i] >= 0 && values[i] <= max)
+  if (!Array.isArray(values) || values.length !== bounds.length ||
+    !bounds.every((max, i) => Number.isSafeInteger(values[i]) && values[i] >= 0 && values[i] <= max)) return false
+  if (event === 'dx.perf') return values[0] > 0
+  if (event === 'dx.countdown') return values[0] > values[1]
+  return true
 }
 
 export function setupTableDiagnostics(): () => void {
@@ -205,6 +212,7 @@ export function setupTableDiagnostics(): () => void {
   }, options)
   window.addEventListener('pagehide', e => {
     // Chromium may deliver visibilitychange after pagehide during a normal reload.
+    if (marker && !document.hidden) window.dispatchEvent(new Event('h5:diagnostic-snapshot'))
     pageSuspended = true
     logTableEvent('pagehide', Number(e.persisted))
     checkpoint(true)
@@ -218,6 +226,8 @@ export function setupTableDiagnostics(): () => void {
   window.addEventListener('online', () => logTableEvent('online'), options)
   window.addEventListener('offline', () => logTableEvent('offline'), options)
   document.addEventListener('visibilitychange', () => {
+    // DX's own visibility listener runs later. Include its last sample in the urgent write.
+    if (marker && document.hidden && !pageSuspended) window.dispatchEvent(new Event('h5:diagnostic-snapshot'))
     logTableEvent(document.hidden ? 'hidden' : 'visible')
     checkpoint()
     monitor()

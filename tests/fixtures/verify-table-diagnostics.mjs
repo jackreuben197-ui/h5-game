@@ -103,6 +103,13 @@ try {
     window.emitDX('dx.clear', 0)
     window.emitDX('dx.clear', 1)
     window.emitDX('dx.cancel', 6, 2)
+    window.emitDX('dx.perf', 5000, 170, 675, 3, 155, 32, 120, 44, 29, 7)
+    window.emitDX('dx.perf', 5000, 170, 675, 3, 155, 32, 120, 44, 29, 8)
+    window.emitDX('dx.perf', 0, 170, 675, 3, 155, 32, 120, 44, 29, 0)
+    window.emitDX('dx.countdown', 9, 12, 3000, 0, 1, 0, 1)
+    window.emitDX('dx.countdown', 12, 9, 3000, 'test-secret', 1, 0, 1)
+    window.emitDX('dx.countdown', 12, 9, 3000, 7, 1, 0, 1)
+    window.emitDX('dx.countdown', 12, 9, 3000, 7, 0, 0, 1)
     window.emitDX('dx.resources', 1, 12, 10240, 2, 1300, 3, 500, 1, 350, 1)
     window.emitDX('dx.resources', 1, 12, -1, 2, 1300, 3, 500, 1, 350, 1)
     window.emitDX('dx.deal', 'test-secret')
@@ -124,6 +131,9 @@ try {
     emit({kind:'action', action:3, ms:903, prepare:12, result:0})
   })
   await page.evaluate(() => {
+    window.addEventListener('h5:diagnostic-snapshot', () => {
+      window.emitDX('dx.perf', 1800, 590, 28, 0, 0, 2, 3, 4, 5, 0)
+    }, { once: true })
     Object.defineProperty(document, 'hidden', { configurable: true, value: true })
     document.dispatchEvent(new Event('visibilitychange'))
   })
@@ -194,6 +204,11 @@ try {
   assert.deepEqual(log.filter(r => r.event === 'sample' && [2, 4].includes(r.values[7])).map(r => r.values[7]), [4, 2])
   assert.deepEqual(log.find(r => r.event === 'dx.payout').values, [1, 366])
   assert.deepEqual(log.find(r => r.event === 'dx.cancel').values, [6, 2])
+  assert.deepEqual(log.filter(r => r.event === 'dx.perf').map(r => r.values), [
+    [5000, 170, 675, 3, 155, 32, 120, 44, 29, 7], [1800, 590, 28, 0, 0, 2, 3, 4, 5, 0],
+  ])
+  assert.ok(log.findIndex(r => r.event === 'dx.perf' && r.values[0] === 1800) < log.findIndex(r => r.event === 'hidden'))
+  assert.deepEqual(log.filter(r => r.event === 'dx.countdown').map(r => r.values), [[12, 9, 3000, 7, 1, 0, 1]])
   assert.equal(log.filter(r => r.event === 'dx.resources').length, 1)
   assert.deepEqual(log.filter(r => r.event === 'screen.fault').map(r => r.values[0]), [4])
   assert.deepEqual(log.find(r => r.event === 'screen.recovered').values, [4])

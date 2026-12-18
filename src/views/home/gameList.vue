@@ -37,6 +37,7 @@ import { isPrivateDomainMode } from '@/utils/channelPackage'
 import ClubZoneQuickActions from '@/components/Club/ClubZoneQuickActions.vue'
 import ChannelClubManageFloatingButton from '@/components/Club/ChannelClubManageFloatingButton.vue'
 import ChannelClubInfoPanel from '@/components/Club/ChannelClubInfoPanel.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 import ClubIntroductionBar from '@/components/Club/ClubIntroductionBar.vue'
 import HomeBannerSwiper from '@/components/HomeBannerSwiper.vue'
 import HomeTopBar from '@/components/HomeTopBar.vue'
@@ -94,6 +95,9 @@ const roomListStore = useRoomListStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = computed(() => isPrivateDomainMode())
 const { isVersionB: isChannelMenuVersionB } = useChannelBottomMenu()
+const showTabsInvite = computed(
+  () => isChannelPackage.value && (props.embedded || isChannelMenuVersionB.value),
+)
 const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages()
 
 // 顶部右侧切换风格开关：和旧版保持一致。
@@ -415,7 +419,7 @@ function handleOpenCustomerService(): void {
     <div v-if="!props.embedded" class="bg-overlay"></div>
 
     <div class="room-list-stage">
-      <HomeTopBar v-if="isChannelMenuVersionB && !props.embedded" standalone sticky />
+      <HomeTopBar v-if="isChannelMenuVersionB && !props.embedded" standalone sticky hide-invite />
       <HeaderBack
         v-else-if="!props.embedded"
         :title="t('UIHomePokerArea')"
@@ -449,16 +453,20 @@ function handleOpenCustomerService(): void {
         <ChannelClubInfoPanel class="channel-club-info" />
       </template>
       <ClubZoneQuickActions v-else-if="isChannelPackage && !props.embedded" />
-      <GameTypeTabbar
-        v-model="activeTab"
-        :class="{ 'home-embedded-tabs': props.embedded }"
-        :tabs="[
-          { name: 'all', title: t('UIMatch_GtO8YEdb') },
-          { name: 'texas', title: t('UITexasInfo_Texas') },
-          { name: 'omaha', title: t('UITexasInfo_Omaha') },
-          { name: 'sixPlus', title: t('6+') },
-        ]"
-      />
+      <div class="game-type-row" :class="{ 'game-type-row--invite': showTabsInvite }">
+        <GameTypeTabbar
+          v-model="activeTab"
+          class="game-type-row__tabs"
+          :class="{ 'home-embedded-tabs': props.embedded }"
+          :tabs="[
+            { name: 'all', title: t('UIMatch_GtO8YEdb') },
+            { name: 'texas', title: t('UITexasInfo_Texas') },
+            { name: 'omaha', title: t('UITexasInfo_Omaha') },
+            { name: 'sixPlus', title: t('6+') },
+          ]"
+        />
+        <ChannelClubInviteButton v-if="showTabsInvite" inline class="game-type-row__invite" />
+      </div>
 
       <section ref="groupListRef" class="group-list">
         <PokerTableGroupCard
@@ -547,6 +555,36 @@ function handleOpenCustomerService(): void {
 .channel-club-info {
   flex: 0 0 auto;
   margin: 0.24rem 0.38rem;
+}
+
+.game-type-row {
+  flex: 0 0 auto;
+}
+
+.game-type-row--invite {
+  display: flex;
+  align-items: flex-end;
+
+  .game-type-row__tabs {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  :deep(.game-type-row__invite) {
+    margin: 0 0.4rem 0.06rem 0.12rem;
+  }
+}
+
+html[data-main-layout='content'] .game-type-row--invite {
+  position: relative;
+  display: block;
+
+  :deep(.game-type-row__invite) {
+    position: absolute;
+    right: 0.4rem;
+    bottom: 0.06rem;
+    margin: 0;
+  }
 }
 
 .group-list {

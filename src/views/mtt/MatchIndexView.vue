@@ -2,11 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 import type { FilterTabOption } from '@/components/Tabbar/FilterTabbar.vue'
 import ChannelClubInfoPanel from '@/components/Club/ChannelClubInfoPanel.vue'
+import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.vue'
 import ChannelClubManageFloatingButton from '@/components/Club/ChannelClubManageFloatingButton.vue'
 import ClubIntroductionBar from '@/components/Club/ClubIntroductionBar.vue'
 import HomeBannerSwiper from '@/components/HomeBannerSwiper.vue'
 import HomeTopBar from '@/components/HomeTopBar.vue'
 import MainBottomTab from '@/components/Tabbar/MainBottomTab.vue'
+import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { t } from '@/i18n'
 import { ensureExperienceSession } from '@/session/experienceSession'
@@ -18,6 +20,7 @@ type MttTabName = 'all' | 'poker' | 'mahjong'
 const activeTab = ref<MttTabName>('all')
 useChannelCVersionRouting()
 const mttListStore = useMttListStore()
+const { isChannelPackage } = useChannelClubAccess()
 const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages()
 
 // 目前没有麻将赛事，暂时隐藏「全部 / 扑克赛事」切换 tab。
@@ -49,7 +52,7 @@ onMounted(() => {
     <div class="bg-overlay"></div>
 
     <div class="match-stage">
-      <HomeTopBar standalone sticky />
+      <HomeTopBar standalone sticky hide-invite />
       <div class="match-banner">
         <HomeBannerSwiper :banners="banners" :refresh="refreshLobbyBanner" />
       </div>
@@ -61,7 +64,11 @@ onMounted(() => {
         :active-tab="activeTab"
         scroll-key="match-tab"
         :class="{ 'match-content--no-tabs': !showMttTabs }"
-      />
+      >
+        <template v-if="isChannelPackage" #lead-action>
+          <ChannelClubInviteButton inline />
+        </template>
+      </MttContent>
     </div>
 
     <ChannelClubManageFloatingButton />

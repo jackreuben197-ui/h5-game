@@ -1,20 +1,28 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref } from 'vue'
+import inviteShareDark from '@/assets/channelC/invite-share-dark.webp'
+import inviteShareLight from '@/assets/channelC/invite-share-light.webp'
 import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
 import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
 import { t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { showGameToast } from '@/components/Toast'
+import { theme } from '@/utils/theme'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ icon?: string }>()
+const props = defineProps<{ icon?: string; inline?: boolean }>()
 
 const ClubInviteShareDialog = defineAsyncComponent(() => import('./ClubInviteShareDialog.vue'))
 const user = useUserInfoStore()
 const { isChannelPackage, joinedClub } = useChannelClubAccess()
 const club = computed(() => joinedClub.value || user.channelDefaultClub)
 const showInvite = ref(false)
+const iconSrc = computed(() => {
+  if (props.icon) return props.icon
+  if (!props.inline) return ''
+  return theme.value === 'light' ? inviteShareLight : inviteShareDark
+})
 
 function openInvite(): void {
   if (!requireRealUser(openInvite)) return
@@ -27,9 +35,16 @@ function openInvite(): void {
 </script>
 
 <template>
-  <button v-if="isChannelPackage" v-bind="$attrs" class="club-invite-button" type="button" @click="openInvite">
-    <span v-if="props.icon" class="club-invite-button__image" aria-hidden="true">
-      <img :src="props.icon" alt="" />
+  <button
+    v-if="isChannelPackage"
+    v-bind="$attrs"
+    class="club-invite-button"
+    :class="{ 'club-invite-button--inline': props.inline }"
+    type="button"
+    @click="openInvite"
+  >
+    <span v-if="iconSrc" class="club-invite-button__image" aria-hidden="true">
+      <img :src="iconSrc" alt="" />
     </span>
     <AppSvgIcon v-else name="share" class="club-invite-button__icon" />
     <span>{{ t('UIClub_Invite') }}</span>
@@ -68,6 +83,26 @@ function openInvite(): void {
     overflow: hidden;
     overflow-wrap: anywhere;
     text-align: center;
+  }
+}
+
+.club-invite-button--inline {
+  --club-invite-icon-size: 0.58rem;
+  flex-direction: row;
+  gap: 0.06rem;
+  min-width: 0;
+  max-width: none;
+  color: #f9f9f9;
+  font-size: 0.28rem;
+  line-height: 1;
+  white-space: nowrap;
+
+  @include theme-light-own {
+    color: #000;
+  }
+
+  > span:last-child {
+    display: block;
   }
 }
 

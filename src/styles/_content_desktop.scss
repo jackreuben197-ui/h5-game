@@ -137,7 +137,7 @@
     height: 26px;
   }
 
-  html[data-main-layout='content'] .room-list-page > .room-list-stage > .room-tabs {
+  html[data-main-layout='content'] .room-list-page > .room-list-stage > .game-type-row > .room-tabs {
     --tab-base-height: 41px;
     --tab-top-cut: 9px;
     --tab-bottom-overlap: 0px;
@@ -149,12 +149,12 @@
     margin: 0 auto;
   }
 
-  html[data-main-layout='content'] .room-list-page > .room-list-stage > .room-tabs .van-tabs__wrap {
+  html[data-main-layout='content'] .room-list-page > .room-list-stage > .game-type-row > .room-tabs .van-tabs__wrap {
     height: 41px;
     margin: 0;
   }
 
-  html[data-main-layout='content'] .room-list-page > .room-list-stage > .room-tabs .van-tab {
+  html[data-main-layout='content'] .room-list-page > .room-list-stage > .game-type-row > .room-tabs .van-tab {
     font-size: 17.5px;
   }
 

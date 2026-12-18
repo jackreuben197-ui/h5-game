@@ -572,10 +572,16 @@ function getDefaultGameIcon(category: MttCategory): string {
     :class="{ 'mtt-content--embedded': props.embedded }"
   >
     <template v-if="renderGroups.length">
-      <div v-for="group in renderGroups" :key="group.groupId" class="mtt-group">
-        <div v-if="group.title || group.showViewAll" class="mtt-group__header">
+      <div v-for="(group, groupIndex) in renderGroups" :key="group.groupId" class="mtt-group">
+        <div
+          v-if="group.title || group.showViewAll || (groupIndex === 0 && $slots['lead-action'])"
+          class="mtt-group__header"
+        >
           <span v-if="group.title" class="mtt-group__title">{{ group.title }}</span>
           <span v-else class="mtt-group__title mtt-group__title--empty"></span>
+          <span v-if="groupIndex === 0 && $slots['lead-action']" class="mtt-group__lead">
+            <slot name="lead-action"></slot>
+          </span>
           <button
             v-if="group.showViewAll"
             type="button"
@@ -625,10 +631,18 @@ function getDefaultGameIcon(category: MttCategory): string {
       </div>
     </template>
 
-    <div v-else class="empty-wrap">
-      <VanIcon name="search" />
-      <span>{{ t('UIMatchNoTournaments') }}</span>
-    </div>
+    <template v-else>
+      <div v-if="$slots['lead-action']" class="mtt-group__header">
+        <span class="mtt-group__title mtt-group__title--empty"></span>
+        <span class="mtt-group__lead">
+          <slot name="lead-action"></slot>
+        </span>
+      </div>
+      <div class="empty-wrap">
+        <VanIcon name="search" />
+        <span>{{ t('UIMatchNoTournaments') }}</span>
+      </div>
+    </template>
   </section>
 </template>
 
@@ -678,6 +692,18 @@ function getDefaultGameIcon(category: MttCategory): string {
 
 .mtt-group__title--empty {
   min-height: 0.5866rem;
+}
+
+.mtt-group__lead {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  margin-left: auto;
+  padding-left: 0.24rem;
+
+  & + .mtt-group__toggle {
+    margin-left: 0.24rem;
+  }
 }
 
 .mtt-group__toggle {

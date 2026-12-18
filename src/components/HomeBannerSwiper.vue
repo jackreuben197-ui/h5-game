@@ -19,7 +19,9 @@ const props = withDefaults(
 )
 
 const compact = computed(() => props.variant === 'c')
-const imageClass = computed(() => (compact.value ? 'home-banner__img--compact' : 'home-banner__img'))
+const imageClass = computed(() =>
+  compact.value ? 'home-banner__img--compact' : 'home-banner__img',
+)
 const cachedImages = useCachedImages(() => props.banners.map((banner) => banner.imageUrl))
 const isSwipeEnabled = computed(() => cachedImages.value.length > 1)
 const singleImage = computed(() => cachedImages.value[0] || props.fallback)
@@ -27,9 +29,12 @@ const swipe = ref<SwipeInstance>()
 const mouseDrag = ref<{ id: number; x: number; y: number } | null>(null)
 const suppressClick = ref(false)
 
-watch(() => props.banners, () => {
-  mouseDrag.value = null
-})
+watch(
+  () => props.banners,
+  () => {
+    mouseDrag.value = null
+  },
+)
 
 function startMouseDrag(event: PointerEvent) {
   if (event.pointerType !== 'mouse' || event.button !== 0) return
@@ -138,7 +143,7 @@ function guardBannerClick(event: MouseEvent) {
 
 .home-banner--compact {
   aspect-ratio: 372 / 69;
-  margin: 0.075rem 0 0.128rem;
+  margin: 0.2rem 0 0.25rem;
   border-radius: 0.282rem;
 }
 

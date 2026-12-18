@@ -5,6 +5,8 @@ import { postOrgClubDefaultApi } from '@/api/org'
 import StorageKey from '@/constants/storageKey'
 import { dzpkPersistStorage } from '@/utils/localStore'
 import { useAppConfigStore } from '@/stores/appConfig'
+import { useGameStore } from '@/stores/game'
+import { peekPartnerLaunchParams } from '@/session/partnerParams'
 import { isHiddenOfficialLobbyWalletClub } from '@/features/officialLink/config'
 import {
   copyStorageToMainDomain,
@@ -125,7 +127,9 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
         return null
       }
       return (
-        this.visibleClubList.find((club) => normalizeClubId(club.club_id) === state.currentClubId) || null
+        this.visibleClubList.find(
+          (club) => normalizeClubId(club.club_id) === state.currentClubId,
+        ) || null
       )
     },
   },
@@ -324,7 +328,11 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
                   ? { random_id: clubRandomId }
                   : {}
 
-          const response = await postOrgClubDefaultApi(payload)
+          const isPartnerEntry = Boolean(peekPartnerLaunchParams() || useGameStore().isPartnerUser)
+          const response = await postOrgClubDefaultApi(
+            payload,
+            isPartnerEntry ? { suppressBusinessToast: true, suppressErrorToast: true } : undefined,
+          )
           if (!isCurrentContext()) return null
           if (Number(response.code) !== 0) {
             throw new Error(String(response.msg || '渠道俱乐部加载失败'))
@@ -380,6 +388,13 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
     },
     setCurrentClubById(clubId: number | string): boolean {
       const targetId = normalizeClubId(clubId)
+      const session = useGameStore()
+      if (
+        session.isPartnerUser &&
+        session.isPartnerFeatureHidden('club_switch') &&
+        targetId !== String(session.partnerClubId)
+      )
+        return false
       if (!targetId) {
         return false
       }

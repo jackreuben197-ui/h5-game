@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import type { OrgClubData } from '@/api/models/org'
@@ -51,7 +52,9 @@ const { exporting: generatingInviteShare, generateImage: generateInviteShare } =
 
 const clubName = computed(() => displayClub.value?.club_name || t('UIClub_Creat_2LvGNmS7'))
 const clubAlias = computed(() => displayClub.value?.tribe_name || 'XXXX')
-const clubId = computed(() => String(displayClub.value?.random_id || '--'))
+const clubId = computed(() =>
+  String(displayClub.value?.pretty_id || displayClub.value?.random_id || '--'),
+)
 const shareAgentNickname = computed(() =>
   String(agentShareNickname.value || userInfoStore.userInfo?.user?.nickname || '--'),
 )
@@ -148,7 +151,7 @@ async function requestTelegramInviteDownload(fileName: string): Promise<void> {
 async function downloadInviteShareImage(): Promise<void> {
   if (!inviteShareImage.value) return
 
-  const fileName = `club-invite-${displayClub.value?.random_id || Date.now()}.jpg`
+  const fileName = `club-invite-${displayClub.value?.pretty_id || displayClub.value?.random_id || Date.now()}.jpg`
   if (isTelegramMiniAppEnv()) {
     if (savingInviteShare.value) return
     savingInviteShare.value = true
@@ -212,6 +215,7 @@ watch(
 )
 
 async function generateInviteQrCode(requestId: number): Promise<void> {
+  if (handlePartnerFeatureAction('invite')) return
   const currentClub = displayClub.value
   if (!currentClub?.club_id) return
 
@@ -390,9 +394,7 @@ onBeforeUnmount(() => {
             <span></span>
           </div>
         </div>
-        <p class="invite-modal__qr-tip">
-          {{ t('UIClub_CodeJoin') }}，{{ t('UIClub_Text103') }}
-        </p>
+          <p class="invite-modal__qr-tip">{{ t('UIClub_CodeJoin') }}，{{ t('UIClub_Text103') }}</p>
       </div>
       <img
         v-if="inviteShareImage"
@@ -806,9 +808,16 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 340px) {
-  .invite-modal { padding-left: 0.3rem; padding-right: 0.3rem; }
-  .invite-modal__head h3 { font-size: 0.36rem; }
-  .modal-primary-btn { font-size: 0.35rem; }
+  .invite-modal {
+    padding-left: 0.3rem;
+    padding-right: 0.3rem;
+  }
+  .invite-modal__head h3 {
+    font-size: 0.36rem;
+  }
+  .modal-primary-btn {
+    font-size: 0.35rem;
+  }
 }
 </style>
 

@@ -10,10 +10,11 @@ const props = withDefaults(
   defineProps<{
     banners: LobbyBanner[]
     refresh: RefreshLobbyBanner
+    showThemeSwitch?: boolean
     alt?: string
     fallback?: string
   }>(),
-  { alt: 'Banner', fallback: '' },
+  { showThemeSwitch: true, alt: 'Banner', fallback: '' },
 )
 
 // 首次服务端结果返回前保持空白占位，不展示默认图或持久化旧图；默认图由调用方决定。
@@ -24,9 +25,12 @@ const swipe = ref<SwipeInstance>()
 const mouseDrag = ref<{ id: number; x: number; y: number } | null>(null)
 const suppressClick = ref(false)
 
-watch(() => props.banners, () => {
-  mouseDrag.value = null
-})
+watch(
+  () => props.banners,
+  () => {
+    mouseDrag.value = null
+  },
+)
 
 function startMouseDrag(event: PointerEvent) {
   if (event.pointerType !== 'mouse' || event.button !== 0) return
@@ -119,7 +123,12 @@ function guardBannerClick(event: MouseEvent) {
         :fallback="fallback"
       />
     </Transition>
-    <ThemeQuickSwitch class="home-banner__theme-switch" />
+    <ThemeQuickSwitch
+      v-if="showThemeSwitch"
+      class="home-banner__theme-switch"
+      @pointerdown.stop
+      @touchstart.stop
+    />
   </div>
 </template>
 

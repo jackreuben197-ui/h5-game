@@ -40,6 +40,7 @@ function writeShopSnapshot(snapshot: ShopCacheSnapshot): void {
 </script>
 
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { postOrderUserUsdtOrderListApi, postOrderUserUsdtRechargeApi } from '@/api/order'
@@ -550,6 +551,12 @@ function closeApplyPopup(): void {
 }
 
 async function onConfirmApply(): Promise<void> {
+  if (
+    handlePartnerFeatureAction('shop') ||
+    handlePartnerFeatureAction('diamond') ||
+    handlePartnerFeatureAction('recharge')
+  )
+    return
   if (applySubmitting.value) return
   applySubmitting.value = true
   try {
@@ -651,6 +658,12 @@ function closePaymentPopup(): void {
 }
 
 async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
+  if (
+    handlePartnerFeatureAction('shop') ||
+    handlePartnerFeatureAction('diamond') ||
+    handlePartnerFeatureAction('recharge')
+  )
+    return
   const payType = selectedPayType.value
   if (!payType || payType.id <= 0) {
     showFailToast(t('UIMine_WalletPlatform_plzpayway'))

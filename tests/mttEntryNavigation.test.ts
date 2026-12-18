@@ -63,7 +63,13 @@ async function fixture() {
     '@/stores/mttList': { useMttListStore: () => ({}), useOfficialLobbyMttStore: () => ({}) },
     '@/session/loginSession': { __esModule: true, default: session },
     '@/session/realUserGate': { requireRealUser: () => true },
-    '@/composables/useOfficialWebsite': { useOfficialWebsite: () => ({ lobbyWallet: vue.ref(null) }) },
+    '@/session/partnerParams': {
+      isPartnerBootstrapInProgress: () => false,
+      peekPartnerLaunchParams: () => null,
+    },
+    '@/composables/useOfficialWebsite': {
+      useOfficialWebsite: () => ({ lobbyWallet: vue.ref(null), lobbyContent: vue.ref(null) }),
+    },
     '@/bridge/core': { subscribeCocosMessages() {}, enterMtt: (p: typeof entries[number]) => entries.push(p) },
     '@/api/models/roomcenter': { MttPlayerStatus: { CAN_JOIN: 7 } },
     '@/api/roomcenter': { postRoomcenterMttRanksApi: async () => ({ code: 0 }) },

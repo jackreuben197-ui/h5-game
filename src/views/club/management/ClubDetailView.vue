@@ -904,7 +904,7 @@ onMounted(async () => {
             </button>
             <div class="club-id-row">
               <span class="id-tag">ID</span>
-              <span class="id-text">{{ displayClub?.random_id || '--' }}</span>
+              <span class="id-text">{{ displayClub?.pretty_id || displayClub?.random_id || '--' }}</span>
             </div>
 
             <p class="metric-line">

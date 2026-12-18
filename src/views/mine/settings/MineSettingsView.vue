@@ -63,7 +63,9 @@ const sectionTop = computed<SettingItem[]>(() => [
     icon: icChangeLanguage,
     rightText: languageLabel(),
   },
-  { key: 'account', label: t('UISettingPassword001'), icon: icAccountCenter },
+  ...(gameStore.isPartnerFeatureHidden('account_modify')
+    ? []
+    : [{ key: 'account', label: t('UISettingPassword001'), icon: icAccountCenter }]),
 ])
 
 const sectionMiddle = computed<SettingItem[]>(() => [
@@ -74,7 +76,9 @@ const sectionMiddle = computed<SettingItem[]>(() => [
     icon: icCurrentLine,
     rightText: t('UIClub_Text73'),
   },
-  { key: 'cancel', label: t('UIMine_DeleteUser'), icon: icDeleteAccount },
+  ...(gameStore.isPartnerFeatureHidden('account_modify')
+    ? []
+    : [{ key: 'cancel', label: t('UIMine_DeleteUser'), icon: icDeleteAccount }]),
   // { key: 'about', label: t('tc_YQAGnw3p'), icon: icAboutUs },
   // { key: 'agreement', label: t('tc_5E0V3qlb'), icon: icPolicePrivacy },
 ])

@@ -10,6 +10,7 @@ import { useWalletStore } from '@/stores/wallet'
 import { postRechargeGoldApi } from '@/api/order'
 import { getUserInfoApi } from '@/api/user'
 import { openCsOrderChat } from '@/components/GlobalCsOrderFloat/channel'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 
 // ─── i18n helper: returns fallback when key not translated ────────────────────
 function tx(key: string, fallback: string): string {
@@ -65,6 +66,7 @@ async function refreshBalance(): Promise<void> {
 }
 
 async function onConfirmRecharge(): Promise<void> {
+  if (handlePartnerFeatureAction('recharge')) return
   if (submitting.value) return
   submitting.value = true
   try {

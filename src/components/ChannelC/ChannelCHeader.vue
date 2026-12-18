@@ -46,7 +46,9 @@ const props = defineProps<{
 }>()
 defineEmits<{ action: [action: ChannelCAction | 'news' | 'shop'] }>()
 const { officialLink, isOfficialActivityEnabled, lobbyWallet } = useOfficialWebsite()
-const lobbyWalletClubId = computed(() => props.official ? lobbyWallet.value?.lobby_wallet_club_id ?? 0 : 0)
+const lobbyWalletClubId = computed(() =>
+  props.official ? (lobbyWallet.value?.lobby_wallet_club_id ?? 0) : 0,
+)
 const { balance } = useOfficialLobbyBalance(() => lobbyWalletClubId.value)
 const balanceFormatter = new Intl.NumberFormat('en-US', {
   minimumFractionDigits: 2,
@@ -82,7 +84,24 @@ const officialActions: Array<QuickAction<ChannelCAction | 'news' | 'shop'>> = [
 const visibleActions = computed<Array<QuickAction<ChannelCAction | 'news' | 'shop'>>>(() =>
   props.official
     ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
-    : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
+    : actions.filter(
+        (action) =>
+          isChannelCActionVisible(action.key, user.channelDefaultClub) &&
+          !gameStore.isPartnerFeatureHidden(
+            action.key === 'support'
+              ? 'customer_service'
+              : action.key === 'invite'
+                ? 'invite'
+                : 'activity',
+          ),
+      ),
+)
+
+const showShareInvite = computed(
+  () =>
+    !props.official &&
+    isChannelCActionVisible('share', user.channelDefaultClub) &&
+    !gameStore.isPartnerFeatureHidden('invite'),
 )
 
 function openAccount(path: string) {
@@ -109,6 +128,7 @@ function openLobbyRecharge() {
     <div class="c-header-actions">
       <ChannelClubBalance v-if="!official" />
       <button
+        v-partner-feature="'recharge'"
         v-if="lobbyWalletClubId"
         type="button"
         class="c-lobby-balance"
@@ -144,6 +164,7 @@ function openLobbyRecharge() {
         type="button"
         class="c-user"
         :aria-label="t('UIMine_UserInfoSetting_title')"
+        v-partner-feature="'account_modify'"
         @click="openAccount('/mine/profile/edit')"
       >
         <img
@@ -158,6 +179,15 @@ function openLobbyRecharge() {
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
+        v-partner-feature="
+          action.key === 'support'
+            ? 'customer_service'
+            : action.key === 'invite'
+              ? 'invite'
+              : action.key === 'shop'
+                ? 'shop'
+                : 'activity'
+        "
         :key="action.key"
         type="button"
         @click="$emit('action', action.key)"
@@ -166,7 +196,7 @@ function openLobbyRecharge() {
         <span>{{ t(action.label) }}</span>
       </button>
       <ChannelClubInviteButton
-        v-if="!official"
+        v-if="showShareInvite"
         class="c-share-invite"
         :icon="isDark ? inviteShareDark : inviteShareLight"
       />
@@ -251,8 +281,12 @@ function openLobbyRecharge() {
   gap: 0.256rem;
 }
 .c-header--channel {
-  .c-logo { width: 3rem; }
-  .c-header-actions { gap: 0.14rem; }
+  .c-logo {
+    width: 3rem;
+  }
+  .c-header-actions {
+    gap: 0.14rem;
+  }
 }
 .c-header--lobby-wallet {
   .c-header-actions { min-width: 0; }

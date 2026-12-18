@@ -1,3 +1,6 @@
+import { redactPartnerTicket } from './session/partnerParams'
+import { partnerFeatureDirective } from './directives/partnerFeature'
+import { setupPartnerModeSync } from './bridge/sync/partnerSync'
 import { createApp, watch, type App as VueApp } from 'vue'
 import router from './router'
 import App from './App.vue'
@@ -25,6 +28,12 @@ import {
   releaseExperienceSessionOnPageExit,
   setupExperienceSessionLifecycle,
 } from './session/experienceSession'
+import {
+  bootstrapPartnerSession,
+  ensurePartnerMode2MaskEarly,
+  peekPartnerLaunchParams,
+  setupPartnerExitLifecycle,
+} from './session/partnerSession'
 import './styles/main.scss'
 import { setupRem } from './utils/rem'
 import { initTheme } from './utils/theme'
@@ -67,6 +76,8 @@ let stopNativeDragGuard: (() => void) | null = null
 let stopViewportZoomGuard: (() => void) | null = null
 let stopDailyH5DisplayPanel: (() => void) | null = null
 let stopExperienceSessionLifecycle: (() => void) | null = null
+let stopPartnerModeSync: (() => void) | null = null
+let stopPartnerExitLifecycle: (() => void) | null = null
 let stopStartupScreen: (() => void) | null = null
 let stopDiagnostics: (() => void) | null = null
 // 启动即接管主题：恢复持久化模式 + 监听系统明暗变化（首帧由 index.html 内联脚本防闪烁）。
@@ -77,7 +88,8 @@ cacheAgentInviteCodeIfPresent()
 restoreStorageFromUrl()
 
 const debugConsoleEnabled =
-  import.meta.env.DEV || ['true', '1', 'yes', 'on'].includes(import.meta.env.VITE_DEBUG_CONSOLE || '')
+  import.meta.env.DEV ||
+  ['true', '1', 'yes', 'on'].includes(import.meta.env.VITE_DEBUG_CONSOLE || '')
 
 if (debugConsoleEnabled) {
   void import('./utils/debugConsole')
@@ -118,7 +130,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
 
   recordDebugEvent('[h5]', 'mount start', {
     container: typeof container === 'string' ? container : '<element>',
-    route: window.location.hash || window.location.pathname,
+    route: redactPartnerTicket(window.location.hash || window.location.pathname),
   })
 
   const mountTarget = typeof container === 'string' ? document.querySelector(container) : container
@@ -145,6 +157,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     if (userInfoStore.channelDefaultClub) {
       applySafariWebAppConfig(userInfoStore.channelDefaultClub)
     }
+    app.directive('partner-feature', partnerFeatureDirective)
     app.use(textI18nPlugin)
     app.use(fitTextPlugin)
     app.use(router)
@@ -153,7 +166,8 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
     // 真实 token 先做本地过期检查；体验 token 由 user/info + 90010 流程校验，避免误弹登录。
     if (gameStore.isRealUser) {
       // 本地 token 已过期：先清登录并弹登录窗，避免 wsConnect 用旧 token。
-      if (checkLocalTokenAtBootstrap()) {
+      // 第三方免密入口携带新 ticket 时跳过旧 token 校验，避免并发触发 forceToLogin
+      if (!peekPartnerLaunchParams() && checkLocalTokenAtBootstrap()) {
         void import('@/session/telegramDeepLink').then(({ runTelegramDeepLinkAfterLogin }) => {
           runTelegramDeepLinkAfterLogin()
         })
@@ -184,6 +198,7 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
       (officialLink) => applyOfficialBranding(officialLink),
       { immediate: true },
     )
+    ensurePartnerMode2MaskEarly()
     app.mount(mountTarget)
     // Vue 壳挂载后，渠道入口才请求 /default 并更新 Safari 名称、图标。
     // HomeIndexView 同时调用时会复用 store 内的同一个 in-flight 请求。
@@ -191,13 +206,18 @@ export function mountH5App(container: string | Element = '#app'): VueApp<Element
       .ensureChannelDefaultClub()
       .then((club) => applySafariWebAppConfig(club))
       .catch((error) => console.warn('[safariWebApp] load config failed:', error))
+    // 模式二直入牌桌时将遮罩确保迁入 #app 内，随 h5Hide/h5Show 同步显隐，杜绝闪现首页
+    ensurePartnerMode2MaskEarly()
     // pagehide 时体验账号必须调用服务端登出，真实账号保持正常持久登录。
     // 首次游客登录由首页在首帧后启动，不能与 Vue 壳争抢首次渲染。
     stopExperienceSessionLifecycle = setupExperienceSessionLifecycle()
     // 每天首次进入 H5 自动弹一次大厅展示面板：挂载、可见性变化、Cocos h5Show 均会触发。
     stopDailyH5DisplayPanel = setupDailyH5DisplayPanel()
+    stopPartnerModeSync = setupPartnerModeSync()
+    stopPartnerExitLifecycle = setupPartnerExitLifecycle()
+    void bootstrapPartnerSession()
     recordDebugEvent('[h5]', 'mount success', {
-      route: window.location.hash || window.location.pathname,
+      route: redactPartnerTicket(window.location.hash || window.location.pathname),
       visible: window.__H5_VISIBLE__ !== false,
     })
     return app
@@ -225,6 +245,10 @@ export function unmountH5App(): void {
   releaseExperienceSessionOnPageExit()
   stopExperienceSessionLifecycle?.()
   stopExperienceSessionLifecycle = null
+  stopPartnerModeSync?.()
+  stopPartnerModeSync = null
+  stopPartnerExitLifecycle?.()
+  stopPartnerExitLifecycle = null
   // 卸载时释放桥接订阅，避免重复监听。
   stopBridgeDialogChannel?.()
   stopBridgeDialogChannel = null

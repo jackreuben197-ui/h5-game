@@ -24,7 +24,7 @@ import countRing from '@/assets/officialB/friends/entries/count-ring.svg'
 const router = useRouter()
 const game = useGameStore()
 const user = useUserInfoStore()
-const { lobbyWallet } = useOfficialWebsite()
+const { lobbyContent } = useOfficialWebsite()
 const { visibleRooms, resolveRoomClub, loading } = useFriendsTableFeed({ includeUnionRooms: true })
 useRoomListPageActive()
 const { enterFriendRoom } = useFriendTableEntry()
@@ -32,19 +32,33 @@ const joiningId = ref<string | null>(null)
 const selectedFilter = ref<'all' | number>('all')
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
-const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value, lobbyWallet.value))
-const clubs = computed(() => game.isRealUser ? user.visibleClubList.filter(club => Number(club.club_id) > 0) : [])
-const clubFilters = computed(() => clubs.value.map(club => ({
+const tableRooms = computed(() => activeFriendsTableRooms(visibleRooms.value, lobbyContent.value))
+const clubs = computed(() =>
+  game.isRealUser ? user.visibleClubList.filter((club) => Number(club.club_id) > 0) : [],
+)
+const clubFilters = computed(() =>
+  clubs.value
+    .map((club) => ({
   club,
   id: Number(club.club_id),
   name: club.club_name || t('UIClub_UnnamedClub'),
   rooms: filterClubFriendsTableRooms(tableRooms.value, club),
-})).filter(option => option.rooms.length > 0))
-const selectedClubFilter = computed(() => clubFilters.value.find(option => option.id === selectedFilter.value))
-const filteredRooms = computed(() => selectedFilter.value === 'all' ? tableRooms.value : selectedClubFilter.value?.rooms ?? [])
-const diamonds = computed(() => game.isRealUser ? (user.userInfo?.user.diamonds ?? 0) : 0)
-watch(clubFilters, options => {
-  if (typeof selectedFilter.value === 'number' && !options.some(option => option.id === selectedFilter.value)) selectedFilter.value = 'all'
+    }))
+    .filter((option) => option.rooms.length > 0),
+)
+const selectedClubFilter = computed(() =>
+  clubFilters.value.find((option) => option.id === selectedFilter.value),
+)
+const filteredRooms = computed(() =>
+  selectedFilter.value === 'all' ? tableRooms.value : (selectedClubFilter.value?.rooms ?? []),
+)
+const diamonds = computed(() => (game.isRealUser ? (user.userInfo?.user.diamonds ?? 0) : 0))
+watch(clubFilters, (options) => {
+  if (
+    typeof selectedFilter.value === 'number' &&
+    !options.some((option) => option.id === selectedFilter.value)
+  )
+    selectedFilter.value = 'all'
 })
 
 function goToShop(): void {
@@ -64,7 +78,9 @@ async function joinRoom(room: RoomRecord): Promise<void> {
   const club = requiresClub ? (selectedClubFilter.value?.club ?? resolveRoomClub(room)) : null
   if (requiresClub && !club) return
   if (Number(room.status) === 3 || Number(room.status) === 5) {
-    showGameToast(t(Number(room.status) === 3 ? 'UIFriendsTable_TableDone' : 'UIFriendsTable_TableDone2'))
+    showGameToast(
+      t(Number(room.status) === 3 ? 'UIFriendsTable_TableDone' : 'UIFriendsTable_TableDone2'),
+    )
     return
   }
   if (!club && Number(room.private_room) === 1) {
@@ -92,21 +108,45 @@ watch(useMainTabActive(), (active, _, onCleanup) => {
   <div class="page-shell official-friends-page">
     <div class="title-bar main-primary-header">
       <div class="title">{{ t('UILanding_Table2') }}</div>
-      <button type="button" class="currency-info main-primary-currency" :aria-label="t('UIMine_VIP_diamond')" @click="goToShop">
+      <button
+        v-partner-feature="'shop'"
+        type="button"
+        class="currency-info main-primary-currency"
+        :aria-label="t('UIMine_VIP_diamond')"
+        @click="goToShop"
+      >
         <div class="icon-diamond">
           <img :src="diamondIcon" :alt="t('UIMine_VIP_diamond')" />
         </div>
         <div class="num">{{ diamonds }}</div>
         <div class="icon-recharge">
-          <AppSvgIcon class="icon-recharge-svg" name="plus-circle" :title="t('UIMine_WalletAdd_EjPOTlsz')" />
+          <AppSvgIcon
+            class="icon-recharge-svg"
+            name="plus-circle"
+            :title="t('UIMine_WalletAdd_EjPOTlsz')"
+          />
         </div>
       </button>
     </div>
     <OfficialFriendEntries />
     <section class="friends-tables" :aria-label="t('UIFriendsTable_CurrentTable')">
       <nav class="friends-club-filters" role="tablist" :aria-label="t('UIClub_Info')">
-        <button type="button" role="tab" :aria-selected="selectedFilter === 'all'" @click="selectedFilter = 'all'"><span>{{ t('UIMatch_GtO8YEdb') }}</span></button>
-        <button v-for="option in clubFilters" :key="option.id" type="button" role="tab" :aria-selected="selectedFilter === option.id" @click="selectedFilter = option.id">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="selectedFilter === 'all'"
+          @click="selectedFilter = 'all'"
+        >
+          <span>{{ t('UIMatch_GtO8YEdb') }}</span>
+        </button>
+        <button
+          v-for="option in clubFilters"
+          :key="option.id"
+          type="button"
+          role="tab"
+          :aria-selected="selectedFilter === option.id"
+          @click="selectedFilter = option.id"
+        >
           <span>{{ option.name }}</span>
           <span class="friends-club-count">
             <span>{{ option.rooms.length }}</span>
@@ -125,7 +165,9 @@ watch(useMainTabActive(), (active, _, onCleanup) => {
           :joining="joiningId === String(room.rid)"
           @join="joinRoom"
         />
-        <p v-if="!filteredRooms.length" class="friends-empty" role="status">{{ t(loading ? 'UIChannelC_Loading' : 'UIFriendsTable_NoTable') }}</p>
+        <p v-if="!filteredRooms.length" class="friends-empty" role="status">
+          {{ t(loading ? 'UIChannelC_Loading' : 'UIFriendsTable_NoTable') }}
+        </p>
       </div>
     </section>
   </div>

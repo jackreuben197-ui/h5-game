@@ -1,3 +1,5 @@
+import { partnerFeatureForRoute } from '@/session/partnerPolicy'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import {
   createRouter,
   createWebHashHistory,
@@ -266,6 +268,19 @@ router.beforeEach(async (to, from) => {
   if (isChannelDiamondFreeMode() && to.name === 'mine-shop') {
     return { name: 'mine' }
   }
+
+  let feature = partnerFeatureForRoute(to.path, to.query.tab)
+  if (isChannelPackage && to.path === '/club') feature = null
+    if (
+    to.path === '/wallet' &&
+    !to.query.tab &&
+    gameStore.isPartnerFeatureHidden('recharge') &&
+    !gameStore.isPartnerFeatureHidden('withdraw')
+  )
+    return { path: '/wallet', query: { ...to.query, tab: 'withdraw' } }
+  if (feature && handlePartnerFeatureAction(feature)) return from.name ? false : { name: 'mine' }
+  if (to.name === 'mine-shop' && handlePartnerFeatureAction('diamond'))
+    return from.name ? false : { name: 'mine' }
 
   if (to.meta.requiresAuth && !isRealUser && !to.meta.guestPreview) {
     if (isChannelPackage && to.name === 'club-index') {

@@ -194,6 +194,8 @@ export interface UserRoomWalletItem {
   gold_currency?: string
   // 公会随机 id。
   club_random_id?: number
+  // 公会靓号，未设置时为 0。
+  club_pretty_id?: number
   // 公会名称。
   club_name?: string
   [key: string]: unknown

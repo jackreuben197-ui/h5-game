@@ -167,7 +167,12 @@ watch(
         @back="goBack"
       />
       <div v-else class="title">{{ t('UIMine_MsgSystemContent') }}</div>
-      <div v-if="!hideDiamondElements" class="currency-info main-primary-currency" @click="goToMineShop">
+      <div
+        v-partner-feature="'shop'"
+        v-if="!hideDiamondElements"
+        class="currency-info main-primary-currency"
+        @click="goToMineShop"
+      >
         <div class="icon-diamond">
           <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
         </div>

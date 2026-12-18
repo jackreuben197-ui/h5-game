@@ -47,8 +47,28 @@ const { isOfficialVersionB } = useOfficialWebsite()
 // 官方 H5 B 版本：俱乐部、朋友桌、主页、消息、我的。
 // 渠道包继续沿用版本 A/B 的动态玩法菜单，不读取官方 h5_home_version。
 const candidateTabs = computed<TabItem[]>(() => {
+  if (gameStore.isPartnerTableOnlyMode) {
+    return []
+  }
+  const filterPartnerTabs = (tabs: TabItem[]): TabItem[] =>
+    tabs.flatMap((item) => {
+      if (item.key === 'wallet' && gameStore.isPartnerFeatureHidden('recharge')) {
+        return gameStore.isPartnerFeatureHidden('withdraw')
+          ? []
+          : [{ ...item, label: t('Wallet_Withdraw'), path: '/wallet?tab=withdraw' }]
+      }
+      if (item.key === 'home' && gameStore.isPartnerFeatureHidden('lobby')) return []
+      if (
+        item.key === 'club' &&
+        !isChannelPackage.value &&
+        gameStore.isPartnerFeatureHidden('club_switch')
+      )
+        return []
+      return [item]
+    })
+
   if (isOfficialVersionB.value) {
-    return [
+    return filterPartnerTabs([
       { key: 'home', label: t('UILobby_Menu_menu_btn_lobby'), path: '/home', icon: 'home' },
       {
         key: 'friendsTable',
@@ -58,7 +78,7 @@ const candidateTabs = computed<TabItem[]>(() => {
       },
       { key: 'message', label: t('UIMine_MsgSystemContent'), path: '/message', icon: 'message' },
       { key: 'mine', label: t('UIMine_title'), path: '/mine', icon: 'mine' },
-    ]
+    ])
   }
   const middleTab: TabItem = isChannelPackage.value
     ? {
@@ -88,7 +108,7 @@ const candidateTabs = computed<TabItem[]>(() => {
   }
 
   if (isVersionC.value) {
-    return [
+    return filterPartnerTabs([
       { ...homeTab, label: t('UIChannelC_Home') },
       {
         key: 'poker',
@@ -114,11 +134,11 @@ const candidateTabs = computed<TabItem[]>(() => {
         path: '/mine',
         icon: 'mine',
       },
-    ]
+    ])
   }
   const isOfficialNewHome = !isChannelPackage.value && appConfigStore.h5HomeVersion === 1
   if (isChannelPackage.value && isVersionB.value) {
-    return [
+    return filterPartnerTabs([
       ...(hasMtt.value || !hasPoker.value
         ? [
             {
@@ -157,14 +177,14 @@ const candidateTabs = computed<TabItem[]>(() => {
         path: '/mine',
         icon: 'mine',
       },
-    ]
+    ])
   }
 
   const officialTabs = isOfficialNewHome
     ? [clubTab, middleTab, homeTab]
     : [homeTab, clubTab, middleTab]
 
-  return [
+  return filterPartnerTabs([
     ...(!isChannelPackage.value ? officialTabs : [homeTab, middleTab]),
     {
       key: 'message',
@@ -178,7 +198,7 @@ const candidateTabs = computed<TabItem[]>(() => {
       path: '/mine',
       icon: 'mine',
     },
-  ]
+  ])
 })
 
 const router = useRouter()

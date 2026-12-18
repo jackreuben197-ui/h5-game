@@ -22,7 +22,7 @@ const code = ts.transpileModule(compiled.content, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText
 
-async function fixture(channelOverrides: Record<string, unknown> = {}) {
+async function fixture(channelOverrides: Record<string, unknown> = {}, blocked: string[] = []) {
   const requests: Array<Record<string, unknown>> = []
   const failures: string[] = []
   const labels: Record<string, string> = {
@@ -42,6 +42,8 @@ async function fixture(channelOverrides: Record<string, unknown> = {}) {
       if (name === '@/i18n') {
         return { t: (key: string) => labels[key] ?? key, tJoin: (...parts: unknown[]) => parts.join(' ') }
       }
+      if (name === '@/session/partnerFeatures')
+        return { handlePartnerFeatureAction: (key: string) => blocked.includes(key) }
       if (name === '@/stores/game') return { useGameStore: () => ({ loginUserId: '1' }) }
       if (name === '@/stores/appConfig') return { useAppConfigStore: () => ({}) }
       if (name === '@/stores/userInfo') {
@@ -103,6 +105,14 @@ test('商城使用 usdt_rate 显示汇率并将 100 钻石计价为 3.3333 USDT'
   assert.equal(state.selectedPrice.value, 3.3333)
   assert.equal(state.getDisplayPrice(state.items.value[0]), 3.3333)
   assert.equal(state.payNowText.value, '立即充值 3.3333')
+})
+
+test('shop, diamond and recharge restrictions each prevent a native diamond order', async () => {
+  for (const key of ['shop', 'diamond', 'recharge']) {
+    const { state, requests } = await fixture({}, [key])
+    await state.createOrderAndHandlePayment(state.items.value[0])
+    assert.deepEqual(requests, [], key)
+  }
 })
 
 test('切换商品及支付渠道会更新金额，汇率保留小数并使用当前渠道', async () => {

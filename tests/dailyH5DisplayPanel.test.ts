@@ -3,7 +3,10 @@ import { registerHooks } from 'node:module'
 import test from 'node:test'
 
 const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
-  export const state = {
+  export const useGameStore = () => ({ isPartnerTableOnlyMode: state.partnerTable, isPartnerFeatureHidden: () => state.hideDownload });
+  export const isPartnerBootstrapInProgress = () => false;
+  export const peekPartnerLaunchParams = () => null;
+  export const state = { partnerTable: false, hideDownload: false,
     isClubEntry: false, today: '2026-12-04', storage: new Map(), calls: [], panels: [],
     response: { code: 0, data: {} },
   };
@@ -27,8 +30,15 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
   export const BRIDGE_MSG_TYPE = { H5: 'h5' };
 `)}`
 const mocked = new Set([
-  '@/api/http', '@/utils/localStore', '@/utils/channelPackage', '@/utils/time',
-  '@/bridge/channels/panelChannel', '@/bridge/core/cocosBridgeChannel', '@/utils/logger',
+  '@/stores/game',
+  '@/session/partnerParams',
+  '@/api/http',
+  '@/utils/localStore',
+  '@/utils/channelPackage',
+  '@/utils/time',
+  '@/bridge/channels/panelChannel',
+  '@/bridge/core/cocosBridgeChannel',
+  '@/utils/logger',
   '@bridge-protocol',
 ])
 const hooks = registerHooks({
@@ -45,6 +55,8 @@ const { state } = await import(fixtureUrl)
 hooks.deregister()
 
 test.beforeEach(() => {
+  state.partnerTable = false
+  state.hideDownload = false
   state.isClubEntry = false
   state.today = '2026-12-04'
   state.storage.clear()
@@ -57,13 +69,18 @@ test('both entries keep the original POST request and receive only matching popu
   state.response.data = {
     download_app: { id: 1, display_scope: 1 },
     popup_notices: [
-      { id: 2, display_scope: 0 }, { id: 3, display_scope: 1 },
-      { id: 4, display_scope: 2 }, { id: 5 },
+      { id: 2, display_scope: 0 },
+      { id: 3, display_scope: 1 },
+      { id: 4, display_scope: 2 },
+      { id: 5 },
     ],
     find_us: { id: 6, display_scope: 2 },
   }
   await tryShowDailyH5DisplayPanel()
-  assert.deepEqual(state.panels[0].props.popup_notices.map((item: { id: number }) => item.id), [2, 3, 5])
+  assert.deepEqual(
+    state.panels[0].props.popup_notices.map((item: { id: number }) => item.id),
+    [2, 3, 5],
+  )
   assert.equal(state.panels[0].props.download_app.id, 1)
   assert.equal(state.panels[0].props.find_us, undefined)
   await tryShowDailyH5DisplayPanel()
@@ -71,13 +88,17 @@ test('both entries keep the original POST request and receive only matching popu
 
   state.isClubEntry = true
   await tryShowDailyH5DisplayPanel()
-  assert.deepEqual(state.panels[1].props.popup_notices.map((item: { id: number }) => item.id), [2, 4, 5])
+  assert.deepEqual(
+    state.panels[1].props.popup_notices.map((item: { id: number }) => item.id),
+    [2, 4, 5],
+  )
   assert.equal(state.panels[1].props.download_app, undefined)
   assert.equal(state.panels[1].props.find_us.id, 6)
   await tryShowDailyH5DisplayPanel()
   assert.equal(state.calls.length, 2)
   assert.deepEqual(state.calls, [
-    ['/misc/h5/display', {}], ['/misc/h5/display', {}],
+    ['/misc/h5/display', {}],
+    ['/misc/h5/display', {}],
   ])
 })
 
@@ -107,11 +128,26 @@ test('failed requests do not consume the day and legacy configurations display o
   state.response = new Error('offline')
   await assert.rejects(tryShowDailyH5DisplayPanel(), /offline/)
   assert.equal(state.storage.size, 0)
-  state.response = { code: 0, data: {
-    download_app: { id: 1 }, popup_notices: [{ id: 2 }], find_us: { id: 3 },
-  } }
+  state.response = {
+    code: 0,
+    data: {
+      download_app: { id: 1 },
+      popup_notices: [{ id: 2 }],
+      find_us: { id: 3 },
+    },
+  }
   await tryShowDailyH5DisplayPanel()
   assert.equal(state.panels[0].props.download_app.id, 1)
   assert.equal(state.panels[0].props.popup_notices[0].id, 2)
   assert.equal(state.panels[0].props.find_us.id, 3)
+})
+
+test('partner table mode and download_app hide both suppress popup requests', async () => {
+  state.partnerTable = true
+  await tryShowDailyH5DisplayPanel()
+  state.partnerTable = false
+  state.hideDownload = true
+  await tryShowDailyH5DisplayPanel()
+  assert.deepEqual(state.calls, [])
+  assert.deepEqual(state.panels, [])
 })

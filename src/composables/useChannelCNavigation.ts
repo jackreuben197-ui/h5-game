@@ -28,7 +28,11 @@ export function useChannelCNavigation(beforeNavigate = () => {}) {
         throw new Error(t('UIChannelC_SessionNotReady'))
       }
       const websocketPort = await LoginSession.EnsureWS()
-      const club = isOfficialVersionB.value ? resolveRoomClub(room) : user.channelDefaultClub
+      const wallet = lobbyWallet.value
+      const club = wallet ? {
+        club_id: wallet.lobby_wallet_club_id,
+        random_id: wallet.lobby_wallet_club_random_id,
+      } : isOfficialVersionB.value ? resolveRoomClub(room) : user.channelDefaultClub
       const payload: EnterTablePayload = {
         userName: game.loginNickname || game.loginAccount || 'guest',
         userId: game.loginUserId || game.loginAccount || '',

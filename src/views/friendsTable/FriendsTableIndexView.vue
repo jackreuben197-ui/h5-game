@@ -403,6 +403,7 @@ watch(
       <div v-fit-text="{ maxLines: 1 }" class="title">{{ t('UIMessage_Default') }}</div>
       <div
         v-if="!hideDiamondElements"
+        v-partner-feature="'shop'"
         class="currency-info main-primary-currency"
         @click="goToMineShop"
       >

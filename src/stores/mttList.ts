@@ -7,6 +7,10 @@ import { computed, shallowRef } from 'vue'
 import {
   getAllMttSngIdsApi,
   getGuestAllMttSngIdsApi,
+  getRoomIdsApi,
+  getGuestRoomIdsApi,
+  getGuestRoomsDetailApi,
+  getRoomsDetailApi,
   postRoomCenterGuestMatchListApi,
   postRoomCenterUserMatchListApi,
 } from '@/api/roomcenter'
@@ -27,8 +31,10 @@ import type {
   MttListRecord,
   MttSeriesInfoRecord,
   SngIdInfoRecord,
+  RoomRecord,
 } from '@/api/models/roomcenter'
 import type { OfficialLinkConfig } from '@/api/models/config'
+import { isOfficialLobbyContentVisible } from '@/features/officialLink/lobby'
 import StorageKey from '@/constants/storageKey'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -941,9 +947,9 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
   },
 })
 
-// 官网大厅允许用公开接口预览，并且其赛事范围独立于俱乐部页面的赛事缓存。
+// 官网大厅允许公开预览；牌桌与赛事独立于用户俱乐部列表缓存。
 export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => {
-  const result = shallowRef<{ key: string; records: MttListRecord[]; series: MttSeriesInfoRecord[] }>()
+  const result = shallowRef<{ key: string; records: MttListRecord[]; rooms: RoomRecord[]; series: MttSeriesInfoRecord[] }>()
   const loadingKey = shallowRef('')
   const game = useGameStore()
   const confirmedUserToken = computed(() => {
@@ -954,10 +960,11 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
   let revision = 0
 
   function requestScope(link: OfficialLinkConfig | null) {
-    if (link?.version !== 'B' || !link.lobby_wallet_club_id || !link.lobby_wallet_tribe_id) return null
+    if (link?.version !== 'B' || !link.lobby_wallet_tribe_id) return null
     const tribeId = link.lobby_wallet_tribe_id
     const token = confirmedUserToken.value
-    return { tribeId, token, key: JSON.stringify([tribeId, link.lobby_wallet_club_id, token]) }
+    const clubRid = link.lobby_wallet_club_random_id
+    return { tribeId, clubRid, token, key: JSON.stringify([tribeId, link.lobby_wallet_club_id, clubRid, token]) }
   }
 
   const scopeKey = (link: OfficialLinkConfig | null) => requestScope(link)?.key ?? ''
@@ -965,7 +972,7 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
   async function refresh(link: OfficialLinkConfig | null): Promise<void> {
     const scope = requestScope(link)
     if (!scope) return
-    const { tribeId, token, key } = scope
+    const { tribeId, clubRid, token, key } = scope
     if (pending?.key === key) return pending.task
     const request = ++revision
     const isCurrent = () => request === revision && scopeKey(link) === key
@@ -977,22 +984,52 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
     const requestPage = isAuthenticated ? postRoomCenterUserMatchListApi : postRoomCenterGuestMatchListApi
     const task = (async () => {
       try {
-        const ids = await requestIds(params)
-        if (Number(ids.code) !== 0 || !isCurrent()) return
-        const mttIds = (ids.data?.mtt_id_list ?? []).map((item) => toSafeInt(item.match_id)).filter(Boolean)
-        const sngIds = (ids.data?.sng_id_list ?? []).map((item) => toSafeInt(item.sng_id)).filter(Boolean)
-        const mtts = chunkIds(mttIds, 100)
-        const sngs = chunkIds(sngIds, 100)
+        // 创建联盟查询会漏掉外部共享；通过大厅俱乐部可见范围补齐，不借用约局联盟。
+        const [owned, shared, roomIds] = await Promise.all([
+          requestIds(params),
+          clubRid ? getGuestAllMttSngIdsApi({ club_rid: clubRid })
+            : isAuthenticated ? getAllMttSngIdsApi({}) : undefined,
+          clubRid ? getGuestRoomIdsApi({ club_rid: clubRid })
+            : isAuthenticated ? getRoomIdsApi({}) : undefined,
+        ])
+        if (!isCurrent() || Number(owned.code) !== 0 ||
+          (shared && Number(shared.code) !== 0) || (roomIds && Number(roomIds.code) !== 0)) return
+        const metadata = new Map<number, MttIdInfoRecord>()
+        for (const item of [...(owned.data?.mtt_id_list ?? []), ...(shared?.data?.mtt_id_list ?? [])]) {
+          const id = toSafeInt(item.match_id)
+          if (id > 0) metadata.set(id, item)
+        }
+        const ownedIds = new Set((owned.data?.mtt_id_list ?? []).map(item => toSafeInt(item.match_id)))
+        // ID 元信息已能确认不属于大厅联盟的赛事，无需再拉详情。
+        const mtts = chunkIds([...metadata.values()]
+          .filter(item => item.origin_type == null ||
+            (Number(item.origin_type) === 2 && item.tribe_id == null && item.relate_tribe_club_list == null) ||
+            isOfficialLobbyContentVisible(item, link!, ownedIds.has(toSafeInt(item.match_id))))
+          .map(item => toSafeInt(item.match_id)), 100)
         const previous = result.value?.key === key ? result.value.records : []
         const records: MttListRecord[] = []
-        for (let i = 0; i < Math.max(mtts.length, sngs.length); i += 1) {
-          const page = await requestPage({ ...params, mtt_ids: mtts[i] ?? [], sng_ids: sngs[i] ?? [], room_type: 0 })
+        // 已知 ID 拉详情时不再加创建联盟过滤，否则其他联盟共享的比赛会再次被排除。
+        const detailScope = clubRid ? { club_rid: clubRid } : isAuthenticated ? {} : params
+        for (const batch of mtts) {
+          const page = await requestPage({ ...detailScope, mtt_ids: batch, sng_ids: [], room_type: 0 })
           if (Number(page.code) !== 0 || !isCurrent()) return
-          records.push(...mergeMttListPage(page.data?.mtt_list ?? [], page.data?.mtt_change_list ?? [], previous))
+          records.push(...mergeMttListPage(page.data?.mtt_list ?? [], page.data?.mtt_change_list ?? [], previous)
+            .map(record => ({ ...record, ...metadata.get(toSafeInt(record.match_id)) }))
+            .filter(record => Number(record.game_type) !== 6 &&
+              isOfficialLobbyContentVisible(record, link!, ownedIds.has(toSafeInt(record.match_id)))))
         }
-        result.value = { key, records, series: ids.data?.mtt_series_list ?? [] }
+        const rooms: RoomRecord[] = []
+        const rids = [...new Set((roomIds?.data?.records ?? []).map(item => toSafeInt(item.rid)).filter(id => id > 0))]
+        for (const batch of chunkIds(rids, 80)) {
+          const requestRooms = isAuthenticated ? getRoomsDetailApi : getGuestRoomsDetailApi
+          const page = await requestRooms({ room_ids: batch, room_type: 0, ...(clubRid ? { club_rid: clubRid } : {}) })
+          if (Number(page.code) !== 0 || !isCurrent()) return
+          rooms.push(...(page.data?.records ?? []).filter(room => Number(room.game_type) < 5 &&
+            ![3, 5].includes(Number(room.status)) && isOfficialLobbyContentVisible(room, link!)))
+        }
+        result.value = { key, records, rooms, series: owned.data?.mtt_series_list ?? [] }
       } catch (error) {
-        log.warn('fetch official lobby matches failed:', error)
+        log.warn('fetch official lobby content failed:', error)
       }
     })()
     pending = { key, task }

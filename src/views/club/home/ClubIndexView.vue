@@ -227,7 +227,8 @@ const canCreateTable = computed(() => {
 const { canManageChannelClub } = useChannelClubAccess()
 const canManageClub = computed(() => isChannelPackageHost()
   ? canManageChannelClub.value
-  : Boolean(gameStore.isRealUser && currentJoinedClub.value))
+    : Boolean(gameStore.isRealUser && currentJoinedClub.value),
+)
 
 const showFloatingActionArea = computed(() => {
   return canCreateTable.value || canManageClub.value
@@ -257,6 +258,8 @@ const clubDisplayName = computed(() => {
 })
 
 const clubDisplayId = computed(() => {
+  const prettyId = String(currentClub.value?.pretty_id || '').trim()
+  if (prettyId) return prettyId
   const randomId = String(currentClub.value?.random_id || '').trim()
   if (randomId) return randomId
   const clubId = String(currentClub.value?.club_id || '').trim()
@@ -624,9 +627,7 @@ async function handleTableClick(room: RoomRecord): Promise<void> {
     wsPort = await LoginSession.EnsureWS()
   } catch (error) {
     const message =
-      error instanceof Error
-        ? error.message
-        : t('UIClub_Fetch') + ' websocket ' + t('UIClub_Fail3')
+      error instanceof Error ? error.message : t('UIClub_Fetch') + ' websocket ' + t('UIClub_Fail3')
     showFailToast(message)
     return
   }
@@ -1201,10 +1202,7 @@ const handleBack = () => {
     :style="[backgroundStyle, pageStyle]"
   >
     <div class="club-auth-interaction-layer">
-      <HeaderBack
-        :show-back="!isChannelPackage"
-        @back="handleBack"
-      >
+      <HeaderBack :show-back="!isChannelPackage" @back="handleBack">
         <div class="club-identity">
           <div class="club-avatar">
             <img :src="clubCoverUrl" alt="club avatar" />
@@ -1229,12 +1227,14 @@ const handleBack = () => {
 
         <div class="action-wrap">
           <TopActionButton
+            v-partner-feature="'recharge'"
             :name="t('UIGuildFund_RechargeText')"
             :icon="walletIcon"
             icon-alt="wallet"
             @click="handleRecharge"
           />
           <TopActionButton
+            v-partner-feature="'customer_service'"
             v-if="currentClub?.support_im_rid"
             :name="t('UIMineMain01')"
             :icon="serviceIcon"
@@ -1816,8 +1816,6 @@ const handleBack = () => {
 .announce-arrow--expanded svg {
   transform: rotate(90deg);
 }
-
-
 
 .club-quick-actions {
   margin-top: 0.4177rem;

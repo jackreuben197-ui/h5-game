@@ -134,7 +134,10 @@ function logH5OutgoingNonForwardAction(message: BridgeMessage): void {
     msgtype: message.msgtype,
     requestId: message.requestId,
     timestamp: message.timestamp,
-    payload: payloadForNonForwardLog(message.payload),
+    payload:
+      message.action === 'syncPartnerMode'
+        ? { partnerId: (message.payload as { partnerId?: number })?.partnerId }
+        : payloadForNonForwardLog(message.payload),
   })
 }
 

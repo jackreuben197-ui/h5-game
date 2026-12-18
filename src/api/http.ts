@@ -16,6 +16,7 @@ import { localStore } from '@/utils/localStore'
 import { resolveTraceHash } from '@/utils/channelPackage'
 import { isTelegramMiniAppEnv } from '@/utils/environment'
 import { startH5Request, finishH5Request } from '@/utils/networkDiagnostics'
+import { isPartnerBootstrapInProgress, peekPartnerLaunchParams } from '@/session/partnerParams'
 
 const http = axios.create({
   baseURL:
@@ -53,6 +54,7 @@ const PRE_LOGIN_PATHS = [
   '/user/login',
   '/user/login2',
   '/user/experience/login',
+  '/user/partner/ticket_login',
   '/user/login_third_party',
   '/user/register',
   '/user/quick/register',
@@ -169,6 +171,10 @@ function resolveXClub(config: HttpRequestConfigExt): string {
 
 // 统一处理登录失效：清理旧会话并静默恢复游客态。
 async function forceToLogin(expectedToken = ''): Promise<void> {
+  // 第三方免密登录初始化期间不清理会话、不回退游客态，避免弱网并发弹出「未登录」
+  if (isPartnerBootstrapInProgress() || Boolean(peekPartnerLaunchParams())) {
+    return
+  }
   const currentStore = useGameStore(pinia)
   if (expectedToken && currentStore.sessionToken.trim() !== expectedToken) {
     return
@@ -317,9 +323,14 @@ http.interceptors.response.use(
     // 业务码非 0：仅在存在多语言文案时弹出错误提示。
     if (businessCode !== undefined && businessCode !== 0 && !suppressToast) {
       const key = `ServerErrorCode_${businessCode}`
-      showGameToast(businessCode === 20145
-        ? resolveGameToastMessage(key) || body?.message || body?.msg || '该俱乐部已绑定联盟，请先解除绑定。'
-        : key)
+      showGameToast(
+        businessCode === 20145
+          ? resolveGameToastMessage(key) ||
+              body?.message ||
+              body?.msg ||
+              '该俱乐部已绑定联盟，请先解除绑定。'
+          : key,
+      )
     }
     return response
   },
@@ -469,6 +480,7 @@ async function doTelegramAutoLogin(): Promise<boolean> {
     }
     const gameStore = useGameStore(pinia)
     gameStore.setGuestAccount(false)
+    gameStore.clearPartnerSession()
     gameStore.setSessionToken(token)
     gameStore.setLoginUser({
       account: 'telegram',

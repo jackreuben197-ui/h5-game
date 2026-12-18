@@ -19,9 +19,9 @@ export function useChannelCFeed() {
   const casino = useCasinoStore()
   const diamond = usePlatformDiamondVisibility()
   const officialFeed = useLobbyFeed()
-  const { isOfficialVersionB, lobbyWallet } = useOfficialWebsite()
+  const { isOfficialVersionB, lobbyWallet, lobbyContent } = useOfficialWebsite()
   const lobbyMtts = useOfficialLobbyMttStore()
-  const lobbyScope = computed(() => lobbyMtts.scopeKey(lobbyWallet.value))
+  const lobbyScope = computed(() => lobbyMtts.scopeKey(lobbyContent.value))
   const scopedMatches = computed(() => lobbyMtts.result?.key === lobbyScope.value ? lobbyMtts.result : undefined)
   const lobbyMatchesLoading = computed(() => Boolean(lobbyScope.value) &&
     !scopedMatches.value && lobbyMtts.loadingKey === lobbyScope.value)
@@ -31,7 +31,7 @@ export function useChannelCFeed() {
     lobbyGames.result?.key === lobbyGamesScope.value ? lobbyGames.result : undefined)
   const lobbyGamesLoading = computed(() => Boolean(lobbyGamesScope.value) &&
     !scopedGames.value && lobbyGames.loadingKey === lobbyGamesScope.value)
-  const refreshLobby = () => { void lobbyMtts.refresh(lobbyWallet.value) }
+  const refreshLobby = () => { void lobbyMtts.refresh(lobbyContent.value) }
   const refreshLobbyGames = () => { void lobbyGames.refresh(lobbyWallet.value) }
   watch(lobbyScope, refreshLobby, { immediate: true })
   watch(lobbyGamesScope, refreshLobbyGames, { immediate: true })
@@ -45,7 +45,7 @@ export function useChannelCFeed() {
     () => Number((club.value as Record<string, unknown> | null)?.tribe_id) || 0,
   )
   const visibleRooms = computed(() => {
-    if (lobbyWallet.value) return []
+    if (lobbyContent.value) return scopedMatches.value?.rooms ?? []
     if (isOfficialVersionB.value) {
       return officialFeed.visibleRooms.value.filter((room) => Number(room.game_type) < 5)
     }
@@ -57,7 +57,7 @@ export function useChannelCFeed() {
     )
   })
   const visibleMatches = computed(() => {
-    if (lobbyWallet.value) return scopedMatches.value?.records ?? []
+    if (lobbyContent.value) return scopedMatches.value?.records ?? []
     if (isOfficialVersionB.value) return officialFeed.visibleMatches.value
     if (!clubId.value) return []
     return filterVisibleMttRecords(
@@ -69,7 +69,7 @@ export function useChannelCFeed() {
       diamond.value,
     )
   })
-  const tournamentSeries = computed(() => lobbyWallet.value ? scopedMatches.value?.series ?? [] : mtts.seriesList)
+  const tournamentSeries = computed(() => lobbyContent.value ? scopedMatches.value?.series ?? [] : mtts.seriesList)
   const popularGames = computed(() =>
     (lobbyWallet.value ? scopedGames.value?.records ?? [] : casino.gameRecords)
       .filter(

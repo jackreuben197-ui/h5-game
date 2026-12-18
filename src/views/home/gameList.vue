@@ -47,10 +47,7 @@ import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useChannelCVersionRouting } from '@/composables/useChannelCVersionRouting'
 import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { requireRealUser } from '@/session/realUserGate'
-import {
-  ensureExperienceSession,
-  ensureExperienceSessionReady,
-} from '@/session/experienceSession'
+import { ensureExperienceSession, ensureExperienceSessionReady } from '@/session/experienceSession'
 
 interface Props {
   embedded?: boolean
@@ -159,10 +156,7 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
 
   return Object.values(groupedMap)
     .map((group) => {
-      const playerCount = group.rooms.reduce(
-        (sum, room) => sum + getRoomPlayerCount(room),
-        0,
-      )
+      const playerCount = group.rooms.reduce((sum, room) => sum + getRoomPlayerCount(room), 0)
 
       return {
         ...group,
@@ -320,9 +314,7 @@ async function handleTableClick(room: RoomRecord): Promise<void> {
     wsPort = await LoginSession.EnsureWS()
   } catch (error) {
     const message =
-      error instanceof Error
-        ? error.message
-        : t('UIClub_Fetch') + ' websocket ' + t('UIClub_Fail3')
+      error instanceof Error ? error.message : t('UIClub_Fetch') + ' websocket ' + t('UIClub_Fail3')
     showFailToast(message)
     return
   }
@@ -430,12 +422,14 @@ function handleOpenCustomerService(): void {
         <template #right>
           <div class="action-wrap">
             <TopActionButton
+              v-partner-feature="'recharge'"
               :name="t('UIGuildFund_RechargeText')"
               :icon="walletIcon"
               icon-alt="wallet"
               @click="handleRecharge"
             />
             <TopActionButton
+              v-partner-feature="'customer_service'"
               v-if="selectedClub?.support_im_rid"
               :name="t('UIMineMain01')"
               :icon="serviceIcon"

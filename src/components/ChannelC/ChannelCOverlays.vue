@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { computed, ref, watch } from 'vue'
 import { requireRealUser } from '@/session/realUserGate'
 import { useGameStore } from '@/stores/game'
@@ -46,6 +47,12 @@ const showInvite = computed({
 const { show: showNotice, notices, open: openNotice } = useClubNoticePopup()
 
 function open(action: ChannelCAction) {
+  if (
+    handlePartnerFeatureAction(
+      action === 'support' ? 'customer_service' : action === 'invite' ? 'invite' : 'activity',
+    )
+  )
+    return
   if (!isChannelCActionVisible(action, user.channelDefaultClub)) return
   if (action === 'notice') {
     void openNotice(props.clubId, props.announcement)
@@ -70,7 +77,10 @@ watch(
 function loadRewards(force = false) {
   if (active.value && game.isRealUser) void rewards.load(props.clubId, force)
 }
-useDailyHandRewardRefresh(() => showGame.value, () => loadRewards(true))
+useDailyHandRewardRefresh(
+  () => showGame.value,
+  () => loadRewards(true),
+)
 watch([active, () => props.clubId, () => game.sessionToken, () => game.loginUserId], () =>
   loadRewards(),
 )

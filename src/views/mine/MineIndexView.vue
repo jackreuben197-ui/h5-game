@@ -21,12 +21,15 @@ import meBanner from '@/assets/images/me_banner.png'
 import ProfileCard from '@/components/ProfileCard/ProfileCard.vue'
 import { isChannelDiamondFreeMode, isPrivateDomainMode } from '@/utils/channelPackage'
 import { requireRealUser } from '@/session/realUserGate'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 
 const router = useRouter()
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = isPrivateDomainMode()
-const hideDiamondElements = isChannelDiamondFreeMode()
+const hideDiamondElements = computed(
+  () => isChannelDiamondFreeMode() || gameStore.isPartnerFeatureHidden('diamond'),
+)
 
 interface BoxItem {
   key: string
@@ -92,6 +95,7 @@ function goToNextPage(path: string): void {
 }
 
 function goToProfileEdit(): void {
+  if (handlePartnerFeatureAction('account_modify')) return
   if (!requireRealUser(goToProfileEdit)) return
   void router.push('/mine/profile/edit')
 }
@@ -102,7 +106,7 @@ function goToMineShop(): void {
 }
 
 onMounted(() => {
-  if (!hideDiamondElements) {
+  if (!hideDiamondElements.value) {
     void import('@/views/mine/shop/MineShopView.vue')
   }
 })
@@ -129,7 +133,12 @@ const displayUser = computed(() => {
   <div class="page-shell mine-page" :class="{ 'mine-page--channel': isChannelPackage }">
     <div v-if="!isChannelPackage" class="title-bar main-primary-header">
       <div class="title">{{ t('UIMine_title') }}</div>
-      <div v-if="!hideDiamondElements" class="currency-info main-primary-currency" @click="goToMineShop">
+      <div
+        v-partner-feature="'shop'"
+        v-if="!hideDiamondElements"
+        class="currency-info main-primary-currency"
+        @click="goToMineShop"
+      >
         <div class="icon-diamond">
           <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
         </div>
@@ -155,7 +164,7 @@ const displayUser = computed(() => {
             <div class="num">{{ displayUser.diamond.toLocaleString() }}</div>
           </div>
         </div>
-        <button class="button" type="button" @click="goToMineShop">
+        <button v-partner-feature="'shop'" class="button" type="button" @click="goToMineShop">
           <div v-fit-text="{ maxLines: 1 }" class="text">{{ t('UIHappyShop_ActivityShop') }}</div>
           <div class="round-icon">
             <img :src="iconShop" alt="我的商城" />

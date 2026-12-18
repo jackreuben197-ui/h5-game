@@ -112,6 +112,7 @@ function recharge() {
       </p>
     </div>
     <PrimaryButton
+      v-partner-feature="'recharge'"
       class="c-reward-primary"
       :text="t('UIHappyShop_ToRechange')"
       :shadow="false"

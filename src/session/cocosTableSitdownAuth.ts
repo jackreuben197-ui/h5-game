@@ -82,6 +82,7 @@ export async function completeCocosTableSitdownAuth(
     }
 
     gameStore.setGuestAccount(false)
+    gameStore.clearPartnerSession()
     gameStore.setSessionToken(realToken)
     gameStore.setLoginUser({
       account: options.account,

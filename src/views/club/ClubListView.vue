@@ -39,11 +39,7 @@ import { useGameStore } from '@/stores/game'
 import { useRoomListStore } from '@/stores/roomList'
 import type { ClubInfo } from '@/stores/userInfo'
 import { useUserInfoStore } from '@/stores/userInfo'
-import {
-  checkIsShowForClubAndTribe,
-  formatUC,
-  getRoomPlayerCount,
-} from '@/utils/roomVisibility'
+import { checkIsShowForClubAndTribe, formatUC } from '@/utils/roomVisibility'
 import { isChannelPackageHost, isPrivateDomainMode } from '@/utils/channelPackage'
 import { readClubListCache } from '@/utils/userClubListCache'
 import { getLocale, t, tJoin } from '@/i18n'
@@ -119,21 +115,20 @@ const clubList = computed<ClubCardItem[]>(() => {
   const records = roomListStore.records
   return userInfoStore.visibleClubList.map((club, index) => {
     const fallbackBanner = fallbackBanners[index % fallbackBanners.length]
-    const displayId = normalizeClubId(club.random_id ?? club.club_id)
+    const displayId = normalizeClubId(club.pretty_id || club.random_id || club.club_id)
     const clubId = normalizeClubId(club.club_id)
     const key = `${clubId || displayId || index}`
-    const stats = computeClubRoomStats(club, records, displayPlatformDiamond.value)
 
     return {
       key,
       source: club,
       name: toSafeString(club.club_name) || t('UIClub_UnnamedClub'),
       clubIdText: displayId || '--',
-      roleText: stats.roleText,
-      activeCount: stats.activeCount,
-      chipsCount: stats.chipsCount,
-      tableCount: stats.tables,
-      memberCount: stats.players,
+      roleText: getMemberRoleText(club.user_level),
+      activeCount: toSafeNumber(club.user_gold),
+      chipsCount: toSafeNumber(club.user_credit),
+      tableCount: computeClubTableCount(club, records, displayPlatformDiamond.value),
+      memberCount: toSafeNumber(club.club_members),
       cover: toSafeString(club.logo) || imgClubLogo,
       bannerBg: fallbackBanner,
     }
@@ -164,7 +159,7 @@ const displayClubList = computed<ClubCardItem[]>(() => {
 })
 
 const searchedClubDisplayId = computed(
-  () => normalizeClubId(searchedClub.value?.random_id ?? searchedClub.value?.club_id) || '--',
+  () => normalizeClubId(searchedClub.value?.pretty_id || searchedClub.value?.random_id || searchedClub.value?.club_id) || '--',
 )
 
 const searchedClubName = computed(
@@ -203,21 +198,16 @@ function toSafeInt(value: unknown): number {
   return Math.floor(num)
 }
 
-// 与首页 pokerTablesText / pokerPlayersText 一致：按俱乐部/联盟过滤共享牌桌列表，
-// 只统计扑克玩法（game_type <= 4），保证列表与进入俱乐部后看到的数据一致。
-function computeClubRoomStats(
+// 按俱乐部/联盟过滤共享牌桌列表，只统计扑克玩法（game_type <= 4）的桌数。
+// 俱乐部成员人数使用 club_members，不从牌桌玩家人数汇总。
+function computeClubTableCount(
   club: ClubInfo,
   records: RoomRecord[],
   displayPlatformDiamond?: boolean,
-): { tables: number; players: number; activeCount: number; chipsCount: number; roleText: string } {
+): number {
   const clubId = toSafeInt(club.club_id)
   const tribeId = toSafeInt((club as Record<string, unknown>).tribe_id)
   let tables = 0
-  let players = 0
-  const activeCount = toSafeNumber(club.user_gold)
-  const chipsCount = toSafeNumber(club.user_credit)
-  const roleText = getMemberRoleText(club.user_level)
-
   records.forEach((room) => {
     if (!checkIsShowForClubAndTribe(room, clubId, tribeId, true, displayPlatformDiamond)) {
       return
@@ -227,9 +217,8 @@ function computeClubRoomStats(
       return
     }
     tables += 1
-    players += getRoomPlayerCount(room)
   })
-  return { tables, players, activeCount, chipsCount, roleText }
+  return tables
 }
 
 function getMemberRoleText(value: unknown): string {

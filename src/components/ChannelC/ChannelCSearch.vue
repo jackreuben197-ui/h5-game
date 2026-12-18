@@ -20,7 +20,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const router = useRouter()
 const route = useRoute()
-const { isOfficialVersionB, officialLink, lobbyWallet } = useOfficialWebsite()
+const { isOfficialVersionB, officialLink, lobbyWallet, lobbyContent } = useOfficialWebsite()
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchInput = ref<HTMLInputElement | null>(null)
 const dataReady = useChannelCDataReady()
@@ -37,7 +37,7 @@ const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
 const hasQuery = computed(() => Boolean(query.value.trim()))
-useRoomListPageActive(() => hasQuery.value && !lobbyWallet.value)
+useRoomListPageActive(() => hasQuery.value && !lobbyContent.value)
 const cards = computed(() => {
   void multiLanguageTemplateVersion.value
   const locale = getLocale()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { peekPartnerLaunchParams } from '@/session/partnerParams'
 import { computed, defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { H5_LOGIN_CONTEXT } from '@bridge-protocol'
@@ -27,7 +28,14 @@ const keptAliveRouteViews = computed<string[]>(() => {
 })
 const hasRealUserSession = computed(() => gameStore.isRealUser)
 const shouldMountRechargeRewardPopup = computed(
-  () => import.meta.env.DEV || hasRealUserSession.value,
+  () =>
+    !gameStore.partnerInitializing &&
+    !peekPartnerLaunchParams() &&
+    (!gameStore.isPartnerUser || !gameStore.shouldSyncIdentity(gameStore.sessionToken)) &&
+    !gameStore.isPartnerTableOnlyMode &&
+    !gameStore.shouldHideRecharge &&
+    !gameStore.isPartnerFeatureHidden('activity') &&
+    (import.meta.env.DEV || hasRealUserSession.value),
 )
 const hasChatSession = computed(() => Boolean(gameStore.sessionToken.trim()))
 const isCocosTableAuthOverlay = computed(

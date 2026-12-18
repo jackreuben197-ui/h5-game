@@ -37,6 +37,7 @@ function openInvite(): void {
 <template>
   <button
     v-if="isChannelPackage"
+    v-partner-feature="'invite'"
     v-bind="$attrs"
     class="club-invite-button"
     :class="{ 'club-invite-button--inline': props.inline }"
@@ -73,7 +74,9 @@ function openInvite(): void {
   line-height: 1.4;
   cursor: pointer;
 
-  @include theme-light { color: #000c; }
+  @include theme-light {
+    color: #000c;
+  }
 
   > span:last-child {
     display: -webkit-box;

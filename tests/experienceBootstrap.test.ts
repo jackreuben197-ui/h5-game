@@ -4,6 +4,8 @@ import { registerHooks } from 'node:module'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const mockUrl = moduleUrl(`
+  export const isPartnerBootstrapInProgress = () => false;
+  export const peekPartnerLaunchParams = () => null;
   export const calls = [];
   export const platform = { ready: async () => true };
   export const game = {
@@ -44,18 +46,21 @@ const mockUrl = moduleUrl(`
   export const resetTemplateMock = () => { templatesLoaded = false };
 `)
 const stubs: Record<string, string> = {
-  '@/session/experienceIdentity': new URL('../src/session/experienceIdentity.ts', import.meta.url).href,
+  '@/session/experienceIdentity': new URL('../src/session/experienceIdentity.ts', import.meta.url)
+    .href,
   '@/session/loginSession': moduleUrl('export default { EnsureWS: async () => {} }'),
   '@/constants/storageKey': moduleUrl('export default {}'),
 }
-for (const name of ['api/user', 'session/postAuthSync', 'i18n', 'stores/pinia', 'stores/game', 'stores/appConfig',
+for (const name of ['api/user', 'session/partnerParams', 'session/postAuthSync', 'i18n', 'stores/pinia', 'stores/game', 'stores/appConfig',
   'stores/casino', 'stores/mttList', 'stores/roomList', 'stores/userInfo', 'utils/localStore', 'utils/environment',
   'utils/channelPackage', 'utils/multiLanguageTemplate']) {
   stubs[`@/${name}`] = mockUrl
 }
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    return stubs[specifier] ? { url: stubs[specifier], shortCircuit: true } : nextResolve(specifier, context)
+    return stubs[specifier]
+      ? { url: stubs[specifier], shortCircuit: true }
+      : nextResolve(specifier, context)
   },
 })
 const { ensureExperienceSession } = await import('../src/session/experienceSession.ts')
@@ -65,13 +70,24 @@ hooks.deregister()
 for (const telegram of [false, true]) {
   test(`first visit uses the shared experience/list bootstrap (telegram=${telegram})`, async () => {
     const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
-    Object.defineProperty(globalThis, 'window', { configurable: true, value: { __H5_TG_MINI_APP__: telegram } })
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: { __H5_TG_MINI_APP__: telegram },
+    })
     try {
-      Object.assign(game, { sessionToken: '', loginUserId: '', syncedIdentityToken: '', isGuestAccount: false })
+      Object.assign(game, {
+        sessionToken: '',
+        loginUserId: '',
+        syncedIdentityToken: '',
+        isGuestAccount: false,
+      })
       calls.length = 0
       resetTemplateMock()
       let resolveDomains!: (ready: boolean) => void
-      platform.ready = () => new Promise((resolve) => { resolveDomains = resolve })
+      platform.ready = () =>
+        new Promise((resolve) => {
+          resolveDomains = resolve
+        })
       const session = ensureExperienceSession()
       await new Promise<void>((resolve) => setImmediate(resolve))
       assert.deepEqual(calls, [])

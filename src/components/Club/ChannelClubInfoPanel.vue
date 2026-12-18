@@ -56,7 +56,9 @@ const clubNameText = computed(
 const clubGoldText = computed(() =>
   isChannelPackage.value
     ? clubBalance.value
-    : gameStore.isRealUser ? toSafeNumber(currentClub.value?.user_gold) / 100 : 0,
+    : gameStore.isRealUser
+      ? toSafeNumber(currentClub.value?.user_gold) / 100
+      : 0,
 )
 
 function toSafeString(value: unknown): string {
@@ -162,7 +164,12 @@ function handleOpenCustomerService(): void {
             fill="#ABABAB"
           />
         </svg>
-        <button class="recharge-btn" type="button" @click="goToRecharge">
+        <button
+          v-partner-feature="'recharge'"
+          class="recharge-btn"
+          type="button"
+          @click="goToRecharge"
+        >
           {{ t('OpCodeString_RECHARGE') }}
         </button>
       </div>
@@ -171,11 +178,11 @@ function handleOpenCustomerService(): void {
     <div class="club-divider"></div>
 
     <div class="club-right">
-      <div class="contact-item" @click="handleOpenTelegram">
+      <div v-partner-feature="'customer_service'" class="contact-item" @click="handleOpenTelegram">
         <img class="contact-icon" :src="iconService1" alt="Telegram" />
         <span class="contact-label">@game</span>
       </div>
-      <div class="contact-item" @click="handleOpenEmail">
+      <div v-partner-feature="'customer_service'" class="contact-item" @click="handleOpenEmail">
         <img
           class="contact-icon"
           :src="iconService2"
@@ -183,7 +190,12 @@ function handleOpenCustomerService(): void {
         />
         <span class="contact-label">{{ $txt('UISetting_SecurityBindEmailItem') }}</span>
       </div>
-      <div v-if="currentClub?.support_im_rid" class="contact-item" @click="handleOpenCustomerService">
+      <div
+        v-if="currentClub?.support_im_rid"
+        v-partner-feature="'customer_service'"
+        class="contact-item"
+        @click="handleOpenCustomerService"
+      >
         <img class="contact-icon" :src="iconService3" :alt="'IM' + t('UIMineMain01')" />
         <span class="contact-label">{{ $txt('UIMineMain01') }}</span>
       </div>

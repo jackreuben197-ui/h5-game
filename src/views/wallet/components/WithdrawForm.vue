@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { showToast } from 'vant'
@@ -499,6 +500,7 @@ function applyChannel(ch: ChannelId): void {
 }
 
 function handleWithdraw(): void {
+  if (handlePartnerFeatureAction('withdraw')) return
   if (props.preview) {
     emit('require-auth', handleWithdraw)
     return
@@ -517,6 +519,7 @@ function handleWithdraw(): void {
 
 async function confirmWithdraw(): Promise<void> {
   showWithdrawConfirmModal.value = false
+  if (handlePartnerFeatureAction('withdraw')) return
   const wt = selectedWithdrawType.value
   if (!wt) return
   const club = assertClub()

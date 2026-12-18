@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
+import { ref, computed, watch, watchEffect, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 // Wallet avatar asset binding is intentionally disabled per the current
@@ -60,11 +61,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
 import { useGameStore } from '@/stores/game'
 import { requireRealUser, type PendingRealUserAction } from '@/session/realUserGate'
-import {
-  resolveWalletClub,
-  resolveWalletClubGold,
-  resolveWalletClubId,
-} from '@/utils/walletClub'
+import { resolveWalletClub, resolveWalletClubGold, resolveWalletClubId } from '@/utils/walletClub'
 
 const router = useRouter()
 const route = useRoute()
@@ -94,10 +91,11 @@ const directedClubId = computed(() => {
   return Number.isFinite(clubId) && clubId > 0 ? clubId : undefined
 })
 const { lobbyWallet } = useOfficialWebsite()
-const isLobbyWallet = computed(() => Boolean(lobbyWallet.value &&
-  directedClubId.value === lobbyWallet.value.lobby_wallet_club_id))
-const { balance: lobbyBalance, refresh: refreshLobbyBalance } = useOfficialLobbyBalance(
-  () => isLobbyWallet.value ? directedClubId.value ?? 0 : 0,
+const isLobbyWallet = computed(() =>
+  Boolean(lobbyWallet.value && directedClubId.value === lobbyWallet.value.lobby_wallet_club_id),
+)
+const { balance: lobbyBalance, refresh: refreshLobbyBalance } = useOfficialLobbyBalance(() =>
+  isLobbyWallet.value ? (directedClubId.value ?? 0) : 0,
 )
 const walletClub = computed(() => {
   if (!gameStore.isRealUser) {
@@ -110,9 +108,7 @@ const walletClub = computed(() => {
     directedClubId.value,
   )
 })
-const walletClubId = computed(
-  () => directedClubId.value ?? resolveWalletClubId(walletClub.value),
-)
+const walletClubId = computed(() => directedClubId.value ?? resolveWalletClubId(walletClub.value))
 const walletBalance = computed(() => {
   if (!gameStore.isRealUser) return 0
   if (isLobbyWallet.value) return lobbyBalance.value ?? 0
@@ -149,18 +145,24 @@ const isFromMttRegistration = computed(() => {
   return raw === 'mtt-registration'
 })
 
-const activeTab = ref(route.query.tab === '1' ? 1 : 0)
+const activeTab = ref(route.query.tab === '1' || route.query.tab === 'withdraw' ? 1 : 0)
 
 watch(
   () => route.query.tab,
   (newTab) => {
-    if (newTab === '1') {
+    if (newTab === '1' || newTab === 'withdraw') {
       activeTab.value = 1
     } else if (newTab === '0') {
       activeTab.value = 0
     }
   },
 )
+watchEffect(() => {
+  const current = activeTab.value === 0 ? 'recharge' : 'withdraw'
+  const other = current === 'recharge' ? 'withdraw' : 'recharge'
+  if (gameStore.isPartnerFeatureHidden(current) && !gameStore.isPartnerFeatureHidden(other))
+    activeTab.value = current === 'recharge' ? 1 : 0
+})
 const NO_PRESET = -2
 const CUSTOM_PRESET = -1
 
@@ -261,6 +263,9 @@ function rechargeResultOrderNo(): string {
 }
 
 function onRechargeOrderSucceeded(detail: RechargeOrderSucceededDetail): void {
+  // Discard in-flight pricing too: it may still contain first-recharge-only channels.
+  walletStore.clearPriceList()
+  void walletStore.loadPriceList(walletClubId.value).catch(() => {})
   const activeOrderNo = rechargeResultOrderNo()
   if (usdtDetailsPopupOpen.value && (!activeOrderNo || activeOrderNo === detail.orderNo)) {
     usdtDetailsPopupOpen.value = false
@@ -586,7 +591,7 @@ watch(
   () => route.fullPath,
   () => {
     if (isFromCocosTable.value || isFromMttRegistration.value) {
-      activeTab.value = 0
+      activeTab.value = route.query.tab === 'withdraw' ? 1 : 0
     }
   },
   { immediate: true },
@@ -595,6 +600,13 @@ watch(
 const filteredPayTypes = computed(() =>
   (walletStore.goldPriceData?.pay_types ?? []),
 )
+
+// Channel availability can change after audit. Keep the same channel by ID when possible.
+watch(filteredPayTypes, (channels, previous) => {
+  const selectedId = previous?.[activeMethod.value]?.id
+  const index = channels.findIndex((channel) => channel.id === selectedId)
+  activeMethod.value = index >= 0 ? index : 0
+})
 
 const selectedPayType = computed(() => filteredPayTypes.value[activeMethod.value])
 
@@ -995,6 +1007,7 @@ async function refreshUniqueRechargeAmount(): Promise<void> {
 }
 
 async function onPayClick() {
+  if (handlePartnerFeatureAction('recharge')) return
   if (!hasSelection.value) return
   if (!requireRealUser(resumeWalletPayAfterLogin)) return
   if (
@@ -1101,6 +1114,7 @@ async function onWithdrawCsChat(orderData: Record<string, unknown>) {
 }
 
 async function onCsSubmit() {
+  if (handlePartnerFeatureAction('recharge')) return
   if (!requireRealUser(onCsSubmit)) return
 
   const payTypes = filteredPayTypes.value
@@ -1212,6 +1226,7 @@ async function onCsSubmit() {
 }
 
 async function onUsdtSubmit(type: number) {
+  if (handlePartnerFeatureAction('recharge')) return
   if (!requireRealUser(() => onUsdtSubmit(type))) return
 
   const payTypes = filteredPayTypes.value
@@ -1325,7 +1340,11 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
 
     <div class="wallet-screen__content-top">
       <div class="tabs-row">
-        <SegmentedToggle v-model="activeTab" :tabs="tabLabels" />
+        <SegmentedToggle
+          v-model="activeTab"
+          :tabs="tabLabels"
+          :feature-keys="['recharge', 'withdraw']"
+        />
       </div>
     </div>
 
@@ -1369,7 +1388,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
           </template>
         </UserCard>
 
-        <template v-if="activeTab === 0">
+        <template v-if="activeTab === 0 && !gameStore.isPartnerFeatureHidden('recharge')">
           <div class="recharge-content">
             <div class="recharge-method-card">
               <div
@@ -1460,7 +1479,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
           </div>
         </template>
 
-        <template v-else>
+        <template v-else-if="!gameStore.isPartnerFeatureHidden('withdraw')">
           <WithdrawForm
             :club-id="walletClubId"
             :balance="walletBalance"

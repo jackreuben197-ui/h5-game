@@ -13,6 +13,7 @@ import router from '@/router'
 import type { RouteLocationRaw } from 'vue-router'
 import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
+import { isPartnerBootstrapInProgress, peekPartnerLaunchParams } from '@/session/partnerParams'
 import { pinia } from '@/stores/pinia'
 import { createLogger } from '@/utils/logger'
 
@@ -169,7 +170,16 @@ async function navigateH5(payload: unknown): Promise<void> {
     return
   }
 
+  const suppressPartnerLoginModal =
+    useGameStore(pinia).isPartnerUser ||
+    isPartnerBootstrapInProgress() ||
+    Boolean(peekPartnerLaunchParams())
+
   if (normalized.tableAuthOverlay) {
+    if (suppressPartnerLoginModal) {
+      log.info('[h5-navigate] suppressed cocos table auth overlay in partner mode')
+      return
+    }
     setH5TableAuthOverlay(true)
     useLoginModalStore(pinia).open({ context: H5_LOGIN_CONTEXT.TABLE_SITDOWN })
     log.info('[h5-navigate] opened cocos table auth overlay')
@@ -180,7 +190,8 @@ async function navigateH5(payload: unknown): Promise<void> {
     setH5Visible(true)
   }
 
-  const openLoginModal = normalized.openLoginModal && !useGameStore(pinia).isRealUser
+  const openLoginModal =
+    normalized.openLoginModal && !suppressPartnerLoginModal && !useGameStore(pinia).isRealUser
 
   try {
     await router.isReady()

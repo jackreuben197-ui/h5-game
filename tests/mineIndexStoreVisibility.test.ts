@@ -70,7 +70,14 @@ async function renderMineIndex(options: {
       if (name === 'vue') return { ...vue, onMounted() {} }
       if (name === 'vue-router') return { useRouter: () => ({ push: async () => {} }) }
       if (name === '@/stores/game') {
-        return { useGameStore: () => ({ isRealUser: true, loginNickname: 'u', loginUserId: '1' }) }
+        return {
+          useGameStore: () => ({
+            isRealUser: true,
+            loginNickname: 'u',
+            loginUserId: '1',
+            isPartnerFeatureHidden: () => false,
+          }),
+        }
       }
       if (name === '@/stores/userInfo') {
         return {
@@ -91,6 +98,7 @@ async function renderMineIndex(options: {
         }
       }
       if (name === '@/session/realUserGate') return { requireRealUser: () => true }
+      if (name === '@/session/partnerFeatures') return { handlePartnerFeatureAction: () => false }
       if (name.endsWith('me_banner.png')) return 'me_banner.png'
       if (name.startsWith('@/assets/')) return name
       throw new Error(`Unexpected import: ${name}`)
@@ -99,6 +107,7 @@ async function renderMineIndex(options: {
 
   const app = vue.createSSRApp(module.exports.default)
   app.directive('fit-text', {})
+  app.directive('partner-feature', {})
   const html = await renderToString(app)
   return { html, profileCardProps: capturedProps }
 }

@@ -8,6 +8,8 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const state = reactive({
     channel: false,
     officialB: false,
+    lobbyLink: null,
+    lobby: { result: undefined, loadingKey: '' },
     diamond: undefined,
     app: { globalConfig: {}, clubDisplayPlatformMtt: true },
     rooms: { records: [] },
@@ -18,14 +20,15 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const useAppConfigStore = () => state.app;
   export const useRoomListStore = () => state.rooms;
   export const useMttListStore = () => state.mtts;
-  export const useOfficialLobbyMttStore = () => ({ scopeKey: String, refresh() {} });
+  export const useOfficialLobbyMttStore = () => ({ get result() { return state.lobby.result }, get loadingKey() { return state.lobby.loadingKey }, scopeKey: link => link ? String(link.lobby_wallet_tribe_id) : '', refresh() {} });
   export const useUserInfoStore = () => state.user;
   export const useCasinoStore = () => state.casino;
   export const isChannelPackageHost = () => state.channel;
   export const usePlatformDiamondVisibility = () => computed(() => state.diamond);
-  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB), lobbyWallet: computed(() => null) });
+  export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB), lobbyContent: computed(() => state.lobbyLink) });
 `)}`
 const aliases = new Map([
+  ['@/features/officialLink/lobby', new URL('../src/features/officialLink/lobby.ts', import.meta.url).href],
   ['@/utils/roomVisibility', new URL('../src/utils/roomVisibility.ts', import.meta.url).href],
   ['@/utils/mttVisibility', new URL('../src/utils/mttVisibility.ts', import.meta.url).href],
   ['@/composables/useLobbyFeed', new URL('../src/composables/useLobbyFeed.ts', import.meta.url).href],
@@ -52,6 +55,7 @@ const { useLobbyFeed } = await import('../src/composables/useLobbyFeed.ts')
 const { useChannelCFeed } = await import('../src/composables/useChannelCFeed.ts')
 const { checkIsShowForClubAndTribe } = await import('../src/utils/roomVisibility.ts')
 const { isMttRecordVisible } = await import('../src/utils/mttVisibility.ts')
+const { resolveOfficialLobbySection } = await import('../src/features/officialLink/lobby.ts')
 const { state } = await import(mockUrl)
 hooks.deregister()
 
@@ -94,6 +98,8 @@ function setRoomsAndMatches(records: RoomRecord[]): void {
 test.beforeEach(() => {
   state.channel = false
   state.officialB = false
+  state.lobbyLink = null
+  state.lobby.result = undefined
   state.diamond = undefined
   state.app.clubDisplayPlatformMtt = true
   state.user.clubList = [...clubs]
@@ -302,4 +308,63 @@ test('no joined clubs or an unresolved club context never exposes other club and
   assert.deepEqual(state.mtts.records.filter(record =>
     isMttRecordVisible(record, state.mtts.mttIdMetaMap[record.match_id], 0, 0, true),
   ).map(record => record.match_id), [1])
+})
+
+test('a bound lobby uses scoped self-created and shared tables and matches instead of membership feeds', () => {
+  state.officialB = true
+  state.lobbyLink = { tribe_id: 277, lobby_wallet_tribe_id: 35 }
+  state.user.clubList = []
+  state.lobby.result = { key: '35', rooms: [room(10, 35)], records: [{ match_id: 20 }], series: [] }
+  const feed = useChannelCFeed()
+  assert.deepEqual(feed.visibleRooms.value.map(record => record.rid), [10])
+  assert.deepEqual(feed.visibleMatches.value.map(record => record.match_id), [20])
+  state.lobby.result.key = 'previous-alliance'
+  assert.deepEqual(feed.visibleRooms.value, [])
+  assert.deepEqual(feed.visibleMatches.value, [])
+})
+
+test('single-type official lobbies show the complete category even with a stale category link', () => {
+  for (const query of [undefined, 'home', 'mtt', 'poker']) {
+    assert.equal(resolveOfficialLobbySection(query, 0, 3), 'mtt')
+    assert.equal(resolveOfficialLobbySection(query, 3, 0), 'poker')
+    assert.equal(resolveOfficialLobbySection(query, 0, 0), 'home')
+  }
+  assert.equal(resolveOfficialLobbySection(undefined, 3, 3), 'home')
+  assert.equal(resolveOfficialLobbySection('poker', 3, 3), 'poker')
+  assert.equal(resolveOfficialLobbySection('mtt', 3, 3), 'mtt')
+  assert.equal(resolveOfficialLobbySection(undefined, 0, 0), 'home')
+})
+
+test('official B categories follow incoming and removed content with and without a lobby wallet', () => {
+  state.officialB = true
+  for (const bound of [false, true]) {
+    state.lobbyLink = bound ? { lobby_wallet_tribe_id: 35 } : null
+    state.lobby.result = { key: '35', rooms: [], records: [], series: [] }
+    setRoomsAndMatches([])
+    const feed = useChannelCFeed()
+    const section = () => resolveOfficialLobbySection('mtt', feed.visibleRooms.value.length, feed.visibleMatches.value.length)
+    const addRoom = () => {
+      if (bound) state.lobby.result.rooms.push(room(1, 35))
+      else state.rooms.records.push(room(1, 100))
+    }
+    const addMatch = () => {
+      if (bound) state.lobby.result.records.push({ match_id: 2 })
+      else {
+        state.mtts.records.push({ match_id: 2, game_type: 0 })
+        state.mtts.mttIdMetaMap[2] = room(2, 100)
+      }
+    }
+    assert.equal(section(), 'home')
+    addRoom()
+    assert.equal(section(), 'poker')
+    addMatch()
+    assert.equal(section(), 'mtt')
+    assert.equal(resolveOfficialLobbySection(undefined, feed.visibleRooms.value.length, feed.visibleMatches.value.length), 'home')
+    if (bound) state.lobby.result.rooms = []
+    else state.rooms.records = []
+    assert.equal(section(), 'mtt')
+    if (bound) state.lobby.result.records = []
+    else state.mtts.records = []
+    assert.equal(section(), 'home')
+  }
 })

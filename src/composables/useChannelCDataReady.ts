@@ -10,7 +10,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 /** 首页复用现有启动流程，独立牌桌/比赛和搜索深链补齐同一份真实数据。 */
 export function useChannelCDataReady(externalReady?: Ref<boolean | undefined>) {
   const loaded = ref(false)
-  const { lobbyWallet } = useOfficialWebsite()
+  const { lobbyContent } = useOfficialWebsite()
   const ready = computed(() => externalReady?.value ?? loaded.value)
 
   onMounted(async () => {
@@ -30,7 +30,7 @@ export function useChannelCDataReady(externalReady?: Ref<boolean | undefined>) {
       if (game.isRealUser && game.sessionToken) {
         await ensureSessionConfig(game.sessionToken)
       }
-      if (!lobbyWallet.value) {
+      if (!lobbyContent.value) {
         await Promise.all([
           useRoomListStore().bootstrapRoomList(),
           useMttListStore().bootstrapMttList(),

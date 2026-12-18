@@ -1431,11 +1431,13 @@ export async function postOrgUserTribeAdminListApi(
 
 export async function postOrgClubDefaultApi(
   payload: OrgClubDefaultRequest = {} as OrgClubDefaultRequest,
+  config?: { suppressBusinessToast?: boolean; suppressErrorToast?: boolean },
 ): Promise<ApiResponse<OrgClubDefaultResponseData>> {
   const endpoint = '/org/club/default'
   const response = await http.post<ApiResponse<OrgClubDefaultResponseData>>(
     endpoint,
     payload,
+    config as never,
   )
   return response.data
 }

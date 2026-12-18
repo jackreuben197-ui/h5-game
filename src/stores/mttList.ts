@@ -1,3 +1,4 @@
+import { cancelLobbyJob, deferLobbyJob, storageStats } from '@/utils/lobbyStorage'
 import { shouldPauseSessionPreview } from '../session/previewSession.ts'
 import { mergeMttListPage, reconcileMttListResponse } from '@/utils/mttListMerge'
 import { mttDisplayPatch } from '@/utils/lobbyDisplayFields'
@@ -60,6 +61,7 @@ interface MttListState {
 const MTT_LIST_CACHE_VERSION = 2
 const CHANNEL_GUEST_SESSION_KEY = 'channel_guest'
 // 同一 token 会话内只拉一次：mtt/list + all/mtt/sng/ids。
+let deferredMatchSession = ''
 let mttListLoadedToken = ''
 let mttListLoadingPromise: Promise<void> | null = null
 let stopMttNotifyListeners: (() => void) | null = null
@@ -331,6 +333,8 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
 
     // 退出登录或账号切换时清空。
     clearMttList(): void {
+      cancelLobbyJob('matches')
+      deferredMatchSession = ''
       this.records = []
       this.mttIdList = []
       this.sngIdList = []
@@ -844,6 +848,14 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
         return
       }
 
+      if (deferLobbyJob('matches', () => {
+        if (deferredMatchSession === sessionKey && resolveMttSessionKey() === sessionKey)
+          this.persistMttListCache()
+      })) {
+        deferredMatchSession = sessionKey
+        storageStats.deferred++
+        return
+      }
       const payload: MttListCachePayload = {
         version: MTT_LIST_CACHE_VERSION,
         updatedAt: Date.now(),
@@ -853,7 +865,13 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
         sngIdList: this.sngIdList,
         seriesList: this.seriesList,
       }
-      localStore.setItem(StorageKey.MTT_LIST_CACHE, payload)
+      try {
+        localStore.setItem(StorageKey.MTT_LIST_CACHE, payload)
+        deferredMatchSession = ''
+        storageStats.matches++
+      } catch {
+        storageStats.failures++
+      }
     },
 
     // 当前 token 对应缓存恢复；token 不同则忽略，避免串号。
@@ -868,6 +886,8 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
         return
       }
 
+      // Preloading tabs on return must not replace more recent in-memory updates.
+      if (deferredMatchSession === sessionKey || mttListLoadedToken === sessionKey) return
       const cached = localStore.getItem<MttListCachePayload | null>(StorageKey.MTT_LIST_CACHE, null)
       if (!cached || typeof cached !== 'object') {
         return

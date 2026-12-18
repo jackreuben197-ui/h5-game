@@ -7,7 +7,7 @@ import { resolveApiBaseUrl } from './appConfig'
 import { setupNetworkDiagnostics, networkContext, flushNetwork } from './networkDiagnostics'
 import { recoverTable, saveCheckpoint } from './tableCheckpoint'
 import { TableHealth, traffic, faultFrames } from './tableHealth'
-import { logHealth, logTableEvent, setDiagnosticAccount, type DxEvent } from './tableDiagnostics'
+import { sampleStorage, logHealth, logTableEvent, setDiagnosticAccount, type DxEvent } from './tableDiagnostics'
 
 const errors = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'DOMException']
 
@@ -51,9 +51,18 @@ export function setupTableDiagnostics(): () => void {
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let stopRecovery: (() => void) | undefined
   let checkpointMs = 0
+  let lastCheckpoint = -Infinity
+  let lastPhase = -1
+  const storageTimer = setInterval(() => {
+    if (!document.hidden && !pageSuspended) sampleStorage(!!marker)
+  }, 30000)
+  window.addEventListener('h5:diagnostic-snapshot', () => sampleStorage(!!marker), options)
   function checkpoint(clear = false) {
     if (!marker || (pageSuspended && !clear)) return
     const at = performance.now()
+    if (!clear && at - lastCheckpoint < 500 && health.phase === lastPhase) return
+    lastCheckpoint = clear ? -Infinity : at
+    lastPhase = health.phase
     saveCheckpoint(marker, clear ? undefined : health.counters(elapsed(), hands))
     checkpointMs = Math.max(checkpointMs, Math.round(performance.now() - at))
   }
@@ -125,13 +134,14 @@ export function setupTableDiagnostics(): () => void {
       health.phase = (phase + 1) * 10 + data.values[0]
       if (data.values[0] === 2 && ['dx.deal', 'dx.winner', 'dx.clear'].includes(data.event)) traffic.waiting = 0
       if (data.event === 'dx.deal' && data.values[0] === 1) hands++
-      if (data.event === 'dx.deal' || data.event === 'dx.winner') checkpoint()
+      if ((data.event === 'dx.deal' || data.event === 'dx.winner') && data.values[0] !== 0) checkpoint()
     }
     if (data.event === 'dx.clear' && data.values[0] === 0) sample(4)
     if (data.event === 'dx.clear' && data.values[0] === 1) sample(2)
   }, options)
 
   const stopTable = watch([() => game.isRealUser ? game.loginUserId : '', isTableActive], ([id, active], old) => {
+    sampleStorage(!!marker)
     if (marker) {
       sample(3)
       logTableEvent('table.exit', elapsed(), hands)
@@ -215,6 +225,7 @@ export function setupTableDiagnostics(): () => void {
   document.addEventListener('webglcontextlost', () => logTableEvent('contextlost'), options)
   document.addEventListener('webglcontextrestored', () => logTableEvent('contextrestored'), options)
   return () => {
+    clearInterval(storageTimer)
     stopDelivery()
     stopRecovery?.()
     stopRequest()

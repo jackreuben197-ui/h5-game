@@ -182,6 +182,8 @@ try {
   assert.ok(new Set(log.map(row => row.session)).size >= 2)
   const events = log.map(row => row.event)
   console.log(events.join(' '))
+  assert.ok(log.some(r => r.event === 'storage.sample' && r.values[0] === 1))
+  assert.ok(log.some(r => r.event === 'storage.logs' && r.values[1] > 0 && r.values[3] > 0 && r.values[5] === 0))
   for (const event of ['boot', 'table.enter', 'winner', 'clear', 'deal', 'contextlost']) {
     assert.ok(events.includes(event), event)
   }
@@ -276,6 +278,22 @@ try {
   assert.ok(!full.some(row => row.session === 'stressTest' && row.seq < 50))
   console.log('OK retention cap and newest events')
   await page.addInitScript(() => {
+    if (sessionStorage.getItem('blockWorker'))
+      Object.defineProperty(window, 'Worker', { value: class { constructor() { throw new Error('blocked') } } })
+  })
+  await page.evaluate(() => sessionStorage.setItem('blockWorker', '1'))
+  await page.reload({ waitUntil: 'domcontentloaded' })
+  await input.waitFor()
+  await send('h5Hide')
+  await send('setHeartbeatMode', { mode: 'in-gameplay' })
+  await page.waitForTimeout(300)
+  await send('h5Show')
+  await sendFeedback('worker blocked')
+  assert.equal(uploads.length, 6)
+  assert.ok(readLog(uploads[5]).some(r => r.event === 'storage.logs' && r.values[5] > 0))
+  console.log('OK blocked worker uses the existing database and can still export')
+  await page.evaluate(() => sessionStorage.removeItem('blockWorker'))
+  await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { get() { throw new Error('No storage') } })
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
@@ -287,7 +305,7 @@ try {
   assert.equal(reports.at(-1).description, 'keep on failure')
   rejectFeedback = false
   await sendFeedback('storage unavailable')
-  assert.equal(uploads.length, 5)
+  assert.equal(uploads.length, 6)
   assert.equal(reports.at(-1).log_url, undefined)
   console.log('OK failed feedback preserves draft, storage unavailable still allows feedback')
 } finally {

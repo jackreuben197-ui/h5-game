@@ -5,15 +5,17 @@ import { normalizeOfficialLink } from '../src/features/officialLink/config.ts'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const stubUrl = moduleUrl(`
-  export const state = { mtt: null, matchResponse: null, matchRequests: [], matchResponder: null, lobbyRequests: [], session: { loginUserId: '1', sessionToken: 'token', isRealUser: false, shouldSyncIdentity: () => false } };
+  export const state = { commits: [], matches: [], mtt: null, matchResponse: null, matchRequests: [], matchResponder: null, lobbyRequests: [], session: { loginUserId: '1', sessionToken: 'token', isRealUser: false, shouldSyncIdentity: () => false } };
   export const defineStore = (_id, options) => () => {
     if (typeof options === 'function') return options();
     const store = options.state();
     for (const [key, action] of Object.entries(options.actions)) store[key] = action.bind(store);
     return store;
   };
-  export const getRoomIdsApi = () => {};
-  export const getRoomsDetailApi = () => {};
+  export const useUserInfoStore = () => ({});
+  export const isPrivateDomainMode = () => false;
+  export const getRoomIdsApi = () => ({code:0,data:{records:[{rid:1},{rid:2}]}});
+  export const getRoomsDetailApi = () => ({code:0,data:{records:[{rid:1,status:1},{rid:2,status:1}]}});
   export const postRoomcenterUserContrastRoomsApi = () => {};
   const lobbyIds = (mode, payload) => {
     if (!payload?.tribe_id) return;
@@ -39,10 +41,13 @@ const stubUrl = moduleUrl(`
   export const ROOM_CHANGE_TYPE = { ADD: 1, UPDATE: 2 };
   export const decodeHoldemPacket = () => null;
   export const useGameStore = () => state.session;
-  export const bulkUpsertRooms = () => {};
+  export const commitRoomList = async (scope,meta,entries,ready) => {
+    if(!ready()) return false;
+    state.commits.push([scope,entries.map(([rid,r])=>[rid,r.hand_num])]);
+    return true;
+  };
   export const loadRoomsByRids = () => {};
   export const readScopeMeta = () => {};
-  export const writeScopeMeta = () => {};
   export const scopeForUser = (uid) => 'user_' + uid;
   export const ROOM_LIST_DATA_VERSION = 1;
   export const SCOPE_GUEST = 'guest';
@@ -50,7 +55,7 @@ const stubUrl = moduleUrl(`
   export const sortRoomRecordsForDisplay = (records) => records;
   export const createLogger = () => ({ debug() {}, warn() {} });
   export const ServerMessageSeated = {};
-  export const localStore = { getItem: () => null, setItem() {}, removeItem() {} };
+  export const localStore = { getItem: () => null, setItem(_k,v) { state.matches.push(v) }, removeItem() {} };
   export const decodeMttSeriesNotifyFromRawPacket = () => null;
   export const decodeUserMttChangeNotifyFromRawPacket = () => state.mtt;
   export const decodeUserSngChangeNotifyFromRawPacket = () => null;
@@ -65,6 +70,8 @@ const stubbed = new Set([
   '@/bridge/ws/roomChangeNotify',
   '@/bridge/ws/holdemPacket',
   '@/stores/game',
+  '@/stores/userInfo',
+  '@/utils/channelPackage',
   '@/utils/roomListCache',
   '@/utils/roomListSort',
   '@/utils/logger',
@@ -74,6 +81,7 @@ const stubbed = new Set([
   '@/utils/localStore',
 ])
 const helpers = new Map([
+  ['@/utils/lobbyStorage', new URL('../src/utils/lobbyStorage.ts', import.meta.url).href],
   [
     '@/utils/lobbyDisplayFields',
     new URL('../src/utils/lobbyDisplayFields.ts', import.meta.url).href,
@@ -89,6 +97,7 @@ const hooks = registerHooks({
 const { useRoomListStore } = await import('../src/stores/roomList.ts')
 const { useMttListStore, useOfficialLobbyMttStore } = await import('../src/stores/mttList.ts')
 const { state } = await import(stubUrl)
+const { pauseLobbyStorage } = await import('../src/utils/lobbyStorage.ts')
 hooks.deregister()
 
 const walletLink = normalizeOfficialLink({
@@ -302,6 +311,55 @@ test('a delayed HTTP response cannot overwrite a newer participant notification'
   await refresh
   assert.equal(store.records[0]?.participants, 8)
   state.matchResponder = null
+})
+
+test('table hides room/MTT writes including a pending timer, then commits only the latest changed room', async () => {
+  const rooms = useRoomListStore()
+  const mtt = useMttListStore()
+  const wait = () => new Promise(resolve => setTimeout(resolve, 280))
+  const update = (hand: number) => rooms.applyRoomUpdateChange({
+    sendTimestamp: hand, changeType: 2, roomChange: {rid:1,status:1,hand_num:hand,users:[]},
+  })
+  try {
+    await rooms.bootstrapRoomList()
+    assert.equal(state.commits.at(-1)[1].length, 2)
+    state.commits.length = state.matches.length = 0
+    update(1)
+    pauseLobbyStorage(true)
+    await wait()
+    update(2)
+    update(3)
+    mtt.records = [{match_id:1}]
+    mtt.persistMttListCache()
+    mtt.records = [{match_id:2}]
+    mtt.persistMttListCache()
+    await wait()
+    assert.equal(rooms.records[0].hand_num, 3)
+    assert.equal(state.commits.length + state.matches.length, 0)
+    pauseLobbyStorage(false)
+    await wait()
+    assert.deepEqual(state.commits, [['user_1', [['1',3]]]])
+    assert.equal(state.matches.length, 1)
+    assert.equal(state.matches[0].records[0].match_id, 2)
+    update(3)
+    await wait()
+    assert.equal(state.commits.length, 1)
+    pauseLobbyStorage(true)
+    update(4)
+    mtt.persistMttListCache()
+    rooms.clearRoomList()
+    mtt.clearMttList()
+    state.session.loginUserId = '2'
+    pauseLobbyStorage(false)
+    await wait()
+    assert.equal(state.commits.length, 1)
+    assert.equal(state.matches.length, 1)
+  } finally {
+    state.session.loginUserId = '1'
+    rooms.clearRoomList()
+    mtt.clearMttList()
+    pauseLobbyStorage(false)
+  }
 })
 
 test('a participant response from the previous account is discarded', async () => {

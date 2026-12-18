@@ -1,3 +1,4 @@
+import { pauseLobbyStorage } from '@/utils/lobbyStorage'
 import { readonly, ref } from 'vue'
 import { subscribeCocosMessages } from '../core/cocosBridgeChannel'
 import {
@@ -211,6 +212,7 @@ async function navigateH5(payload: unknown): Promise<void> {
 
 function onCocosMessage(message: BridgeMessage): void {
   if (message.action === BRIDGE_ACTION.H5_HIDE) {
+    pauseLobbyStorage(true)
     tableRequested.value = true
     setH5Visible(false)
     return
@@ -226,6 +228,7 @@ function onCocosMessage(message: BridgeMessage): void {
   if (message.action === BRIDGE_ACTION.H5_SHOW) {
     tableRequested.value = false
     tableActive.value = false
+    pauseLobbyStorage(false)
     setH5Visible(true)
     return
   }
@@ -247,6 +250,7 @@ export function setupH5VisibilityBridgeChannel(): () => void {
     unsubscribe()
     tableRequested.value = false
     tableActive.value = false
+    pauseLobbyStorage(false)
     stopH5VisibilityListener = null
   }
 

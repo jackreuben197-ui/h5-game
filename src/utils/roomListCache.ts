@@ -113,35 +113,24 @@ export function loadRoomsByRids<T>(rids: string[]): Promise<T[]> {
   )
 }
 
-// 写 rooms 表，rid 已存在则覆盖。不影响 scopes。
-export function bulkUpsertRooms<T>(entries: Array<[string, T]>): Promise<void> {
-  if (!entries.length) return Promise.resolve()
-  return withWrite((db) =>
-    new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ROOMS, 'readwrite')
-      const store = tx.objectStore(STORE_ROOMS)
-      entries.forEach(([rid, record]) => store.put(record, rid))
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-      tx.onabort = () => reject(tx.error)
-    }),
-  )
-}
-
-// 全局删除某些 rid 的 rooms 记录。仅在确认房间真的关闭（WS UPDATE 状态非活跃）时调用。
-// scope 的 rids 列表移除应另外用 writeScopeMeta 完成。
-export function removeRoomsGlobal(rids: string[]): Promise<void> {
-  if (!rids.length) return Promise.resolve()
-  return withWrite((db) =>
-    new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_ROOMS, 'readwrite')
-      const store = tx.objectStore(STORE_ROOMS)
-      rids.forEach((rid) => store.delete(rid))
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-      tx.onabort = () => reject(tx.error)
-    }),
-  )
+// Keep the cursor and the changed rows atomic. A failed commit must remain retryable.
+export async function commitRoomList<T>(scope: RoomListScope, meta: ScopeMeta,
+  entries: Array<[string, T]>, canStart: () => boolean): Promise<boolean> {
+  const db = await openDB()
+  if (!canStart()) return false
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_ROOMS, STORE_SCOPES], 'readwrite')
+    tx.oncomplete = () => resolve(true)
+    tx.onabort = () => reject(tx.error ?? new Error('Room cache aborted'))
+    try {
+      const rooms = tx.objectStore(STORE_ROOMS)
+      for (const [rid, record] of entries) rooms.put(record, rid)
+      tx.objectStore(STORE_SCOPES).put(meta, scope)
+    } catch (error) {
+      tx.abort()
+      reject(error)
+    }
+  })
 }
 
 export function readScopeMeta(scope: RoomListScope): Promise<ScopeMeta | null> {
@@ -153,18 +142,6 @@ export function readScopeMeta(scope: RoomListScope): Promise<ScopeMeta | null> {
         req.onerror = () => reject(req.error)
       }),
     null,
-  )
-}
-
-export function writeScopeMeta(scope: RoomListScope, meta: ScopeMeta): Promise<void> {
-  return withWrite((db) =>
-    new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_SCOPES, 'readwrite')
-      tx.objectStore(STORE_SCOPES).put(meta, scope)
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-      tx.onabort = () => reject(tx.error)
-    }),
   )
 }
 

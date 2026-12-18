@@ -1,3 +1,4 @@
+import { cancelLobbyJob, deferLobbyJob, lobbyPaused, storageStats } from '@/utils/lobbyStorage'
 import { shouldPauseSessionPreview } from '../session/previewSession.ts'
 import { roomCreatorPatch, roomDisplayPatch } from '@/utils/lobbyDisplayFields'
 import { defineStore } from 'pinia'
@@ -19,13 +20,13 @@ import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isPrivateDomainMode } from '@/utils/channelPackage'
 import {
-  bulkUpsertRooms,
+  commitRoomList,
   loadRoomsByRids,
   readScopeMeta,
   ROOM_LIST_DATA_VERSION,
   SCOPE_GUEST,
   scopeForUser,
-  writeScopeMeta,
+  type ScopeMeta,
   type RoomListScope,
 } from '@/utils/roomListCache'
 import { isRoomParticipated, sortRoomRecordsForDisplay } from '@/utils/roomListSort'
@@ -66,14 +67,6 @@ const roomDetailLoadingRidSet = new Set<string>()
 let stopRoomChangeNotifyListener: (() => void) | null = null
 let stopClubMemberChangeListeners: (() => void) | null = null
 let stopSelfSeatedListener: (() => void) | null = null
-
-// IndexedDB 写入防抖：WS 高频 patch 时只在静默期落盘。
-// 200ms 兼顾「连续多条 WS 合并写一次」和「DevTools 能尽快观察到变化」。
-const PERSIST_DEBOUNCE_MS = 200
-let pendingPersistTimer: ReturnType<typeof setTimeout> | null = null
-let pendingPersistScope: RoomListScope | null = null
-// 持有「触发时取最新 records」的 getter，避免闭包旧数组引用覆盖 hot sync 写入的结果。
-let pendingPersistGetter: (() => RoomRecord[]) | null = null
 
 // 旧版 ROOM_LIST_CACHE 一次性清理。
 let legacyLocalStorageCleaned = false
@@ -155,55 +148,95 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
   return out
 }
 
-// Pinia state 是 reactive Proxy，IndexedDB structured clone 不接受 Proxy（DataCloneError），
-// 先 toRaw 解包顶层 + JSON 深拷贝清除嵌套 reactive。开销可接受（RoomRecord 通常几 KB）。
-function toPlainRecord(record: RoomRecord): RoomRecord {
-  return JSON.parse(JSON.stringify(toRaw(record))) as RoomRecord
+// Room objects are replaced on changes. Never retain a second copy of the full list.
+let saved = new WeakSet<RoomRecord>()
+let committed: ScopeMeta | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+let saving = Promise.resolve()
+type List = { records: RoomRecord[] }
+
+function resetCacheState() {
+  clearTimeout(timer)
+  timer = undefined
+  cancelLobbyJob('sort')
+  cancelLobbyJob('rooms')
+  cancelLobbyJob('membership')
+  saved = new WeakSet()
+  committed = undefined
 }
 
-function recordsToEntries(records: RoomRecord[]): Array<[string, RoomRecord]> {
-  const entries: Array<[string, RoomRecord]> = []
-  records.forEach((r) => {
-    const rid = safeRid(r)
-    if (rid) entries.push([rid, toPlainRecord(r)])
-  })
-  return entries
-}
-
-// 落盘：rooms 全局共享表（按 rid upsert）+ 当前 scope 的可见性（rids 列表 + 时间戳）。
-async function flushPersist(scope: RoomListScope, records: RoomRecord[]): Promise<void> {
-  const entries = recordsToEntries(records)
-  log.debug('flushPersist scope:', scope, 'entries:', entries.length, 'lastNotifyTs:', lastNotifyTs)
-  if (entries.length) {
-    await bulkUpsertRooms(entries)
+// Apply incoming values immediately but defer re-sorting the hidden list until return.
+function displayRooms(list: List, records: RoomRecord[]) {
+  const generation = saved
+  const sort = () => {
+    if (generation === saved && !deferLobbyJob('sort', sort))
+      list.records = sortRoomRecordsForDisplay(list.records)
   }
-  await writeScopeMeta(scope, {
-    version: ROOM_LIST_DATA_VERSION,
-    rids: entries.map(([rid]) => rid),
-    // 参与状态属于当前登录用户，必须随 scope 单独保存，不能依赖全局 rooms 表。
-    participatedRids: records.filter(isRoomParticipated).map(safeRid).filter(Boolean),
-    lastNotifyTs,
-    lastFullFetchAt: Date.now(),
+  list.records = deferLobbyJob('sort', sort) ? records : sortRoomRecordsForDisplay(records)
+}
+
+function sameRoom(a: RoomRecord, b: RoomRecord) {
+  // A newer server timestamp alone does not change the displayed data.
+  return Object.keys(b).every(k => {
+    if (k === '__wsUpdateTime') return true
+    const key = k as keyof RoomRecord
+    return a[key] === b[key]
+      || (typeof b[key] === 'object' && JSON.stringify(a[key]) === JSON.stringify(b[key]))
   })
 }
 
-function schedulePersist(scope: RoomListScope, getRecords: () => RoomRecord[]): void {
-  pendingPersistScope = scope
-  pendingPersistGetter = getRecords
-  if (pendingPersistTimer) {
-    clearTimeout(pendingPersistTimer)
+function schedulePersist(scope: RoomListScope, list: List) {
+  if (!scope || scope !== activeScope) return
+  clearTimeout(timer)
+  if (deferLobbyJob('rooms', () => schedulePersist(scope, list))) {
+    storageStats.deferred++
+    return
   }
-  pendingPersistTimer = setTimeout(() => {
-    pendingPersistTimer = null
-    const targetScope = pendingPersistScope
-    const getter = pendingPersistGetter
-    pendingPersistScope = null
-    pendingPersistGetter = null
-    if (!targetScope || !getter) return
-    if (targetScope !== activeScope) return
-    // 触发时再取一遍 store.records，避免 setTimeout 期间被覆盖。
-    void flushPersist(targetScope, getter())
-  }, PERSIST_DEBOUNCE_MS)
+  timer = setTimeout(() => { void flushPersist(scope, list) }, 200)
+}
+
+function flushPersist(scope: RoomListScope, list: List) {
+  const generation = saved
+  const current = () => scope === activeScope && generation === saved && scope === resolveScope()
+  saving = saving.then(async () => {
+    if (!current()) return
+    if (lobbyPaused()) return schedulePersist(scope, list)
+    const start = performance.now()
+    const records = list.records.map(r => toRaw(r))
+    const changed = records.filter(r => !saved.has(r) && safeRid(r))
+    const meta = {
+      version: ROOM_LIST_DATA_VERSION,
+      rids: records.map(safeRid).filter(Boolean),
+      participatedRids: records.filter(isRoomParticipated).map(safeRid).filter(Boolean),
+      lastNotifyTs,
+      lastFullFetchAt: Date.now(),
+    }
+    if (!changed.length && committed?.version === meta.version && committed.lastNotifyTs === lastNotifyTs
+      && committed.rids.join(',') === meta.rids.join(',')
+      && committed.participatedRids.join(',') === meta.participatedRids.join(',')) return
+
+    // Only serialize changed rows. Never pass a nested Vue proxy to IndexedDB.
+    const encoder = new TextEncoder()
+    let bytes = encoder.encode(JSON.stringify(meta)).length
+    const entries = changed.map((r): [string, RoomRecord] => {
+      const json = JSON.stringify(r)
+      bytes += encoder.encode(json).length
+      return [safeRid(r), JSON.parse(json)]
+    })
+    const ok = await commitRoomList(scope, meta, entries, () => current() && !lobbyPaused())
+    if (!current()) return
+    if (!ok) return schedulePersist(scope, list)
+    changed.forEach(r => saved.add(r))
+    committed = meta
+    storageStats.batches++
+    storageStats.rooms += entries.length
+    storageStats.bytes += bytes
+    storageStats.maxMs = Math.max(storageStats.maxMs, Math.round(performance.now() - start))
+  }).catch(error => {
+    storageStats.failures++
+    log.warn('room cache write failed', error)
+  })
+  return saving
 }
 
 export const useRoomListStore = defineStore('h5-room-list-store', {
@@ -235,6 +268,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       cleanupLegacyLocalStorageOnce()
       if (isUnauthenticatedMode()) {
         this.records = []
+        resetCacheState()
         activeScope = ''
         bootstrappedScope = ''
         bootstrappingPromise = null
@@ -251,6 +285,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
 
       if (scope !== activeScope) {
         // scope 切换：清掉内存与同步状态，让新 scope 重新从 IndexedDB 恢复。
+        resetCacheState()
         activeScope = scope
         bootstrappedScope = ''
         lastNotifyTs = 0
@@ -298,6 +333,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         meta.rids.length > 0
 
       if (hasLocalCache) {
+        committed = meta!
         lastNotifyTs = Number(meta!.lastNotifyTs || 0)
         const cached = await loadRoomsByRids<RoomRecord>(meta!.rids)
         if (scope !== activeScope) return
@@ -309,6 +345,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
             participation_status: participatedRids.has(safeRid(room)) ? 1 : 0,
           }))
           // 先把缓存灌入内存，让 UI 秒开；重排一次兜底旧缓存的顺序。
+          scopedRecords.forEach(r => saved.add(r))
           this.records = sortRoomRecordsForDisplay(scopedRecords)
         }
         await this.hotSync(scope, meta!.rids)
@@ -330,13 +367,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
 
       if (!roomIds.length) {
         this.records = []
-        await writeScopeMeta(scope, {
-          version: ROOM_LIST_DATA_VERSION,
-          rids: [],
-          participatedRids: [],
-          lastNotifyTs,
-          lastFullFetchAt: Date.now(),
-        })
+        await flushPersist(scope, this)
         return
       }
 
@@ -361,7 +392,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       // flushPersist 会按此顺序写 scope.rids，缓存恢复时顺序天然正确。
       const sorted = sortRoomRecordsForDisplay(collected)
       this.records = sorted
-      await flushPersist(scope, sorted)
+      await flushPersist(scope, this)
     },
 
     // 热启动：并行拉「当前可见 rid 集合」+「本地已知房间的变化」。
@@ -388,6 +419,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       }
       if (scope !== activeScope) return
 
+      if (Number(idRes?.code) !== 0 || !Array.isArray(idRes?.data?.records)) return
       const visibleRids = new Set<string>()
       if (idRes && Number(idRes.code) === 0 && Array.isArray(idRes.data?.records)) {
         idRes.data.records.forEach((item) => {
@@ -455,7 +487,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       }
 
       if (scope !== activeScope) return
-      await flushPersist(scope, this.records)
+      await flushPersist(scope, this)
     },
 
     applyContrastPatch(payload: RoomcenterUserContrastRoomInfo): void {
@@ -496,8 +528,9 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         relate_tribe_club_list:
           payload.relate_tribe_club_list ?? current.relate_tribe_club_list ?? [],
       }
+      if (sameRoom(current, list[index])) return
       // empty_seat 变化会影响满员分层，重排保持展示顺序正确。
-      this.records = sortRoomRecordsForDisplay(list)
+      displayRooms(this, list)
     },
 
     // 退出登录或切号时调用：仅清内存与同步状态。
@@ -511,18 +544,14 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       bootstrappingScope = ''
       lastNotifyTs = 0
       activeScope = ''
-      if (pendingPersistTimer) {
-        clearTimeout(pendingPersistTimer)
-        pendingPersistTimer = null
-        pendingPersistScope = null
-        pendingPersistGetter = null
-      }
+      resetCacheState()
     },
 
     applyRoomChangeNotifyMessage(rawBuffer: ArrayBufferLike): void {
       const payload = decodeRoomChangeNotifyFromRawPacket(rawBuffer)
       if (!payload) return
 
+      storageStats.notifications++
       // 记录最新 WS 时间戳，用于下次冷启动后的增量同步参数 last_time。
       if (payload.sendTimestamp > lastNotifyTs) {
         lastNotifyTs = payload.sendTimestamp
@@ -611,8 +640,11 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         __wsUpdateTime: nextTimestamp,
       }
 
-      // empty_seat 变化会影响满员分层，重排保持展示顺序正确。
-      this.records = sortRoomRecordsForDisplay(currentList)
+      if (sameRoom(currentRoom, currentList[index])) {
+        if (nextTimestamp) currentRoom.__wsUpdateTime = nextTimestamp
+        return
+      }
+      displayRooms(this, currentList)
       this.persistRoomListCache()
     },
 
@@ -623,6 +655,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       const roomRid = String(Math.floor(roomId))
       if (roomDetailLoadingRidSet.has(roomRid)) return
 
+      const generation = saved
       roomDetailLoadingRidSet.add(roomRid)
       try {
         const detailRes = await getRoomsDetailApi({
@@ -633,6 +666,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
           Number(detailRes.code) === 0 && Array.isArray(detailRes.data?.records)
             ? detailRes.data.records
             : []
+        if (generation !== saved) return
         const room = records[0]
         if (!room) return
         this.upsertRoomRecord(room, updateTimestamp)
@@ -672,7 +706,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         ...currentList[index],
         participation_status: 1,
       }
-      this.records = sortRoomRecordsForDisplay(currentList)
+      displayRooms(this, currentList)
       this.persistRoomListCache()
     },
 
@@ -690,6 +724,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       const index = currentList.findIndex((item) => safeRid(item) === roomRid)
       if (index >= 0) {
         const currentRoom = currentList[index] as RoomRecord & { __wsUpdateTime?: number }
+        if (updateTimestamp > 0 && (currentRoom.__wsUpdateTime ?? 0) > updateTimestamp) return
         const mergedRoom: RoomRecord & { __wsUpdateTime?: number } = {
           ...currentRoom,
           ...nextRoom,
@@ -705,18 +740,22 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         if (isRoomParticipated(currentRoom) || isRoomParticipated(nextRoom)) {
           mergedRoom.participation_status = 1
         }
+        if (sameRoom(currentRoom, mergedRoom)) {
+          currentRoom.__wsUpdateTime = mergedRoom.__wsUpdateTime
+          return
+        }
         currentList[index] = mergedRoom
       } else {
         currentList.push(nextRoom)
       }
 
       // 新增/更新都可能改变优先级（参与状态、空位、创建时间），统一重排。
-      this.records = sortRoomRecordsForDisplay(currentList)
+      displayRooms(this, currentList)
     },
 
     persistRoomListCache(): void {
       const scope = resolveScope()
-      schedulePersist(scope, () => this.records)
+      schedulePersist(scope, this)
     },
 
     ensureRoomChangeNotifyListener(): void {
@@ -733,7 +772,13 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         () => {
           const scope = resolveScope()
           if (scope !== activeScope) return
-          this.runInitialSync(scope)
+          const generation = saved
+          const refresh = () => {
+            if (generation !== saved || scope !== activeScope || deferLobbyJob('membership', refresh)) return
+            // Reconcile against live records instead of restoring an older disk snapshot.
+            void this.hotSync(scope, this.records.map(safeRid)).catch(error => log.warn('membership refresh failed', error))
+          }
+          refresh()
         },
       )
     },

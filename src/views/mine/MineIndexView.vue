@@ -26,6 +26,7 @@ import defaultAvatar from '@/assets/images/default_avatar.png'
 import { isChannelDiamondFreeMode, isChannelPackageHost } from '@/utils/channelPackage'
 import { formatUC } from '@/utils/roomVisibility'
 import { requireRealUser } from '@/session/realUserGate'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 
 const router = useRouter()
 const gameStore = useGameStore()
@@ -105,6 +106,7 @@ function goToNextPage(path: string): void {
 }
 
 function goToProfileEdit(): void {
+  if (handlePartnerFeatureAction('account_modify')) return
   if (!requireRealUser(goToProfileEdit)) return
   void router.push('/mine/profile/edit')
 }
@@ -166,18 +168,18 @@ const displayUser = computed(() => {
         <div class="card-bg-innner">
           <div class="card-line1">
             <button
-              v-partner-feature="'account_modify'"
               class="left-avatar"
               type="button"
+              :disabled="gameStore.isPartnerFeatureHidden('account_modify')"
               @click="goToProfileEdit"
             >
               <img :src="String(displayUser.avatar)" :alt="t('UIMine_UserInfoSetting_btn_head')" />
             </button>
             <div class="right-box">
               <button
-                v-partner-feature="'account_modify'"
                 class="name"
                 type="button"
+                :disabled="gameStore.isPartnerFeatureHidden('account_modify')"
                 @click="goToProfileEdit"
               >
                 {{ displayUser.nickname }}

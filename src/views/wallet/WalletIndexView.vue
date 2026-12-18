@@ -189,6 +189,9 @@ function rechargeResultOrderNo(): string {
 }
 
 function onRechargeOrderSucceeded(detail: RechargeOrderSucceededDetail): void {
+  // Discard in-flight pricing too: it may still contain first-recharge-only channels.
+  walletStore.clearPriceList()
+  void walletStore.loadPriceList(walletClubId.value).catch(() => {})
   const activeOrderNo = rechargeResultOrderNo()
   if (usdtDetailsPopupOpen.value && (!activeOrderNo || activeOrderNo === detail.orderNo)) {
     usdtDetailsPopupOpen.value = false
@@ -479,6 +482,13 @@ const filteredPayTypes = computed(() =>
   ),
 )
 
+// Channel availability can change after audit. Keep the same channel by ID when possible.
+watch(filteredPayTypes, (channels, previous) => {
+  const selectedId = previous?.[activeMethod.value]?.id
+  const index = channels.findIndex((channel) => channel.id === selectedId)
+  activeMethod.value = index >= 0 ? index : 0
+})
+
 const selectedPayType = computed(() => filteredPayTypes.value[activeMethod.value])
 
 function rechargeBounds(payType = selectedPayType.value): { minCents: number; maxCents: number } {
@@ -509,9 +519,8 @@ const methods = computed<PaymentMethod[]>(() =>
 
 // Watch for method changes to handle methods without price lists
 watch(
-  activeMethod,
-  (newIdx) => {
-    const selected = filteredPayTypes.value[newIdx] as any
+  selectedPayType,
+  (selected) => {
     const hasPriceIds = (selected?.price_ids?.length ?? 0) > 0
     const hasPriceList = (selected?.price_list?.length ?? 0) > 0
 

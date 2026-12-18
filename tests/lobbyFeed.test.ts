@@ -324,9 +324,44 @@ test('single-type official lobbies show the complete category even with a stale 
   for (const query of [undefined, 'home', 'mtt', 'poker']) {
     assert.equal(resolveOfficialLobbySection(query, 0, 3), 'mtt')
     assert.equal(resolveOfficialLobbySection(query, 3, 0), 'poker')
+    assert.equal(resolveOfficialLobbySection(query, 0, 0), 'home')
   }
   assert.equal(resolveOfficialLobbySection(undefined, 3, 3), 'home')
   assert.equal(resolveOfficialLobbySection('poker', 3, 3), 'poker')
   assert.equal(resolveOfficialLobbySection('mtt', 3, 3), 'mtt')
   assert.equal(resolveOfficialLobbySection(undefined, 0, 0), 'home')
+})
+
+test('official B categories follow incoming and removed content with and without a lobby wallet', () => {
+  state.officialB = true
+  for (const bound of [false, true]) {
+    state.lobbyLink = bound ? { lobby_wallet_tribe_id: 35 } : null
+    state.lobby.result = { key: '35', rooms: [], records: [], series: [] }
+    setRoomsAndMatches([])
+    const feed = useChannelCFeed()
+    const section = () => resolveOfficialLobbySection('mtt', feed.visibleRooms.value.length, feed.visibleMatches.value.length)
+    const addRoom = () => {
+      if (bound) state.lobby.result.rooms.push(room(1, 35))
+      else state.rooms.records.push(room(1, 100))
+    }
+    const addMatch = () => {
+      if (bound) state.lobby.result.records.push({ match_id: 2 })
+      else {
+        state.mtts.records.push({ match_id: 2, game_type: 0 })
+        state.mtts.mttIdMetaMap[2] = room(2, 100)
+      }
+    }
+    assert.equal(section(), 'home')
+    addRoom()
+    assert.equal(section(), 'poker')
+    addMatch()
+    assert.equal(section(), 'mtt')
+    assert.equal(resolveOfficialLobbySection(undefined, feed.visibleRooms.value.length, feed.visibleMatches.value.length), 'home')
+    if (bound) state.lobby.result.rooms = []
+    else state.rooms.records = []
+    assert.equal(section(), 'mtt')
+    if (bound) state.lobby.result.records = []
+    else state.mtts.records = []
+    assert.equal(section(), 'home')
+  }
 })

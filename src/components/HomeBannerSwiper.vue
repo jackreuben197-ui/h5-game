@@ -118,7 +118,7 @@ function guardBannerClick(event: MouseEvent) {
       :alt="alt"
       :fallback="fallback"
     />
-    <ThemeQuickSwitch v-if="!compact" class="home-banner__theme-switch" />
+    <ThemeQuickSwitch class="home-banner__theme-switch" @pointerdown.stop @touchstart.stop />
   </div>
 </template>
 
@@ -173,6 +173,12 @@ function guardBannerClick(event: MouseEvent) {
   z-index: 3;
   transform: scale(2);
   transform-origin: top right;
+}
+
+.home-banner--compact .home-banner__theme-switch {
+  top: 0.16rem;
+  right: 0.16rem;
+  transform: scale(1.5);
 }
 
 .home-banner__dots {

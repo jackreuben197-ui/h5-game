@@ -4,48 +4,39 @@ import { isChannelCActionVisible } from '../src/features/channelC/activityEntrie
 import type { ClubActivityEntries } from '../src/api/models/org.ts'
 import type { ChannelCAction } from '../src/features/channelC/rewards.ts'
 
-const rewardActions: ChannelCAction[] = ['game', 'recharge', 'invite']
-const enabled: ClubActivityEntries = {
-  hand_reward: true,
-  recharge_reward: true,
-  invite_reward: true,
-}
+const actions: Array<ChannelCAction | 'share'> = ['game', 'notice', 'recharge', 'invite', 'support', 'share']
+const keys = ['hand_reward', 'activity_announcement', 'recharge_reward', 'invite_reward', 'online_customer_service', 'invite_share'] as const
+const enabled = Object.fromEntries(keys.map((key) => [key, true])) as unknown as ClubActivityEntries
 
-test('C reward entries default to hidden, including absent or incomplete config', () => {
-  for (const club of [null, { h5_menu: 3 }, { h5_menu: 3, activity_entries: {} }]) {
-    for (const action of rewardActions) {
-      assert.equal(isChannelCActionVisible(action, club as never), false)
-    }
+test('missing C config keeps rewards hidden and defaults announcement, support and share to enabled', () => {
+  for (const club of [{ h5_menu: 3 }, { h5_menu: 3, activity_entries: {} }]) {
+    assert.deepEqual(actions.map((action) => isChannelCActionVisible(action, club as never)),
+      [false, true, false, false, true, true])
   }
 })
 
-test('each C reward entry follows its own boolean without affecting notice or support', () => {
-  const keys = ['hand_reward', 'recharge_reward', 'invite_reward'] as const
-  for (const key of keys) {
-    const club = {
-      h5_menu: 3,
-      activity_entries: { hand_reward: false, recharge_reward: false, invite_reward: false, [key]: true },
-    }
-    assert.deepEqual(
-      rewardActions.map((action) => isChannelCActionVisible(action, club)),
-      keys.map((entry) => entry === key),
-    )
-    assert.equal(isChannelCActionVisible('notice', club), true)
-    assert.equal(isChannelCActionVisible('support', club), true)
+test('every combination respects six independent switches and preserves entry order', () => {
+  for (let mask = 0; mask < 64; mask++) {
+    const flags = keys.map((_, index) => Boolean(mask & (1 << index)))
+    const activity_entries = Object.fromEntries(keys.map((key, index) => [key, flags[index]])) as unknown as ClubActivityEntries
+    const club = { h5_menu: 3, activity_entries }
+    assert.deepEqual(actions.map((action) => isChannelCActionVisible(action, club)), flags)
+    assert.deepEqual(actions.filter((action) => isChannelCActionVisible(action, club)),
+      actions.filter((_, index) => flags[index]))
   }
 })
 
-test('non-C clubs never expose C reward entries even with stale enabled config', () => {
-  for (const h5_menu of [undefined, 1, 2]) {
-    for (const action of rewardActions) {
-      assert.equal(isChannelCActionVisible(action, { h5_menu, activity_entries: enabled }), false)
-    }
+test('non-C clubs never expose C entries even with stale enabled config', () => {
+  for (const club of [null, ...[undefined, 1, 2].map((h5_menu) => ({ h5_menu, activity_entries: enabled }))]) {
+    for (const action of actions) assert.equal(isChannelCActionVisible(action, club), false)
   }
 })
 
-test('string and numeric truthy values cannot enable boolean entries', () => {
-  for (const hand_reward of ['true', 'false', 1, 0, null]) {
-    const club = { h5_menu: 3, activity_entries: { ...enabled, hand_reward } }
-    assert.equal(isChannelCActionVisible('game', club as never), false)
+test('only true booleans enable explicitly configured entries', () => {
+  for (const value of ['true', 'false', 1, 0, null, false]) {
+    for (const [index, key] of keys.entries()) {
+      const club = { h5_menu: 3, activity_entries: { ...enabled, [key]: value } }
+      assert.equal(isChannelCActionVisible(actions[index]!, club as never), false)
+    }
   }
 })

@@ -3,15 +3,21 @@ import type { ChannelCAction } from './rewards'
 
 const activityEntryKeys = {
   game: 'hand_reward',
+  notice: 'activity_announcement',
   recharge: 'recharge_reward',
   invite: 'invite_reward',
-} as const satisfies Record<Exclude<ChannelCAction, 'notice' | 'support'>, keyof ClubActivityEntries>
+  support: 'online_customer_service',
+  share: 'invite_share',
+} as const satisfies Record<ChannelCAction | 'share', keyof ClubActivityEntries>
 
-/** 活动入口仅对 C 版生效；服务端未返回开关时默认隐藏。 */
+/** 活动入口仅对 C 版生效；新增的公告、客服和分享开关默认开启。 */
 export function isChannelCActionVisible(
-  action: ChannelCAction,
+  action: ChannelCAction | 'share',
   club: { h5_menu?: number; activity_entries?: ClubActivityEntries } | null,
 ): boolean {
-  if (action === 'notice' || action === 'support') return true
-  return Number(club?.h5_menu) === 3 && club?.activity_entries?.[activityEntryKeys[action]] === true
+  if (Number(club?.h5_menu) !== 3) return false
+  const value = club?.activity_entries?.[activityEntryKeys[action]]
+  return action === 'notice' || action === 'support' || action === 'share'
+    ? value === undefined || value === true
+    : value === true
 }

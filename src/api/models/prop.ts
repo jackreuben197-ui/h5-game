@@ -152,6 +152,7 @@ export interface PropGoldPriceListWalletAddress {
 }
 
 export interface PropGoldPriceListPayType {
+  first_recharge_only?: boolean // 仅首次充值；可用性由服务端按玩家和当前俱乐部过滤
   id?: number // 唯一ID
   name?: string // 名称
   image?: string // 图标

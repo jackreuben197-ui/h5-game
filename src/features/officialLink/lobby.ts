@@ -17,6 +17,7 @@ export function isOfficialLobbyContentVisible(
 
 /** 单一类型直接展示完整列表；同时具备两类内容才启用热门与分类页。 */
 export function resolveOfficialLobbySection(query: unknown, rooms: number, matches: number): ChannelCSection {
+  if (rooms === 0 && matches === 0) return 'home'
   if (rooms > 0 && matches === 0) return 'poker'
   if (matches > 0 && rooms === 0) return 'mtt'
   return query === 'poker' || query === 'mtt' ? query : 'home'

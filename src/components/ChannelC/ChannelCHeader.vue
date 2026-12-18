@@ -82,7 +82,18 @@ const officialActions: Array<{
 const visibleActions = computed(() =>
   props.official
     ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
-    : actions.filter((action) => isChannelCActionVisible(action.key, user.channelDefaultClub)),
+    : actions.filter((action) =>
+        isChannelCActionVisible(action.key, user.channelDefaultClub) &&
+        !gameStore.isPartnerFeatureHidden(
+          action.key === 'support' ? 'customer_service' : action.key === 'invite' ? 'invite' : 'activity',
+        ),
+      ),
+)
+
+const showShareInvite = computed(() =>
+  !props.official &&
+  isChannelCActionVisible('share', user.channelDefaultClub) &&
+  !gameStore.isPartnerFeatureHidden('invite'),
 )
 
 function openAccount(path: string) {
@@ -153,7 +164,11 @@ function openLobbyRecharge() {
       </button>
     </div>
   </header>
-  <div class="c-quick-row" :class="{ 'c-quick-row--channel': !official }">
+  <div
+    v-if="official || visibleActions.length || showShareInvite"
+    class="c-quick-row"
+    :class="{ 'c-quick-row--channel': !official }"
+  >
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
@@ -173,9 +188,9 @@ function openLobbyRecharge() {
         <span class="c-quick-icon"><img :src="action.icon" alt="" /></span>
         <span>{{ t(action.label) }}</span>
       </button>
+      <ChannelClubInviteButton v-if="showShareInvite" class="c-share-invite" />
     </div>
-    <ChannelClubInviteButton v-if="!official" class="c-share-invite" />
-    <ThemeQuickSwitch class="c-theme-switch" />
+    <ThemeQuickSwitch v-if="official" class="c-theme-switch" />
   </div>
   <HomeBannerSwiper
     v-if="!official"
@@ -310,15 +325,18 @@ function openLobbyRecharge() {
 .c-quick-actions:not(.c-quick-actions--official) {
   flex: 1;
   width: auto;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0.04rem;
 }
 .c-share-invite {
   --club-invite-color: #000c;
   --club-invite-icon-size: 0.872rem;
-  align-self: flex-start;
-  margin-top: 0.15rem;
-  min-width: 1.05rem;
-  max-width: 1.4rem;
+  align-self: start;
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
 }
 .c-quick-actions button {
   display: flex;
@@ -368,9 +386,5 @@ function openLobbyRecharge() {
   transform: scale(1.85);
   transform-origin: right center;
   margin: 0 0.05rem 0 0.4rem;
-}
-.c-quick-row--channel .c-theme-switch {
-  transform: scale(1.5);
-  margin-left: 0.2rem;
 }
 </style>

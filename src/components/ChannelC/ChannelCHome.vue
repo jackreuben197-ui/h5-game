@@ -56,6 +56,8 @@ const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
 const showOfficialTabs = computed(() => visibleRooms.value.length > 0 && visibleMatches.value.length > 0)
+const isOfficialLobbyEmpty = computed(() => props.official &&
+  visibleRooms.value.length === 0 && visibleMatches.value.length === 0)
 const section = computed<ChannelCSection>(() => {
   if (!props.official) return props.section
   return resolveOfficialLobbySection(route.query.section, visibleRooms.value.length, visibleMatches.value.length)
@@ -273,7 +275,7 @@ watch(
     />
     <div v-else class="c-empty">
       <van-icon name="search" size="32" />
-      <p>{{ t(section === 'home' ? 'UIChannelC_NoRecommendations' : 'UIChannelC_NoResults') }}</p>
+      <p>{{ t(isOfficialLobbyEmpty ? 'adaptation10086' : section === 'home' ? 'UIChannelC_NoRecommendations' : 'UIChannelC_NoResults') }}</p>
       <button v-if="section !== 'home'" type="button" @click="resetFilters">
         {{ t('UIChannelC_ResetFilters') }}
       </button>

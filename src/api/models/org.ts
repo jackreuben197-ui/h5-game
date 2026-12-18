@@ -1179,6 +1179,9 @@ export interface ClubActivityEntries {
   hand_reward: boolean
   recharge_reward: boolean
   invite_reward: boolean
+  activity_announcement?: boolean // 默认开启
+  online_customer_service?: boolean // 默认开启
+  invite_share?: boolean // 默认开启
 }
 
 export interface OrgClubSearchInfoData {
@@ -1199,7 +1202,7 @@ export interface OrgClubSearchInfoData {
   club_subscription_id?: number // 会员id
   diamond_room_switch?: number // 渠道平台钻石桌及比赛：1 开，2 关，缺失默认关
   h5_menu?: number // 渠道包 H5 底部导航：1=B，2=A，3=C
-  activity_entries?: ClubActivityEntries // 仅 C 版返回，未配置的入口默认关闭
+  activity_entries?: ClubActivityEntries // 仅 C 版返回；奖励入口默认关闭，公告、客服和分享默认开启
 
   [key: string]: unknown
 }
@@ -2496,7 +2499,7 @@ export interface ClubFundChangeLogRecord {
 }
 
 export interface OrgClubData {
-  activity_entries?: ClubActivityEntries // 仅 C 版返回，未配置的入口默认关闭
+  activity_entries?: ClubActivityEntries // 仅 C 版返回；奖励入口默认关闭，公告、客服和分享默认开启
   club_id?: number
   club_name?: string
   logo?: string

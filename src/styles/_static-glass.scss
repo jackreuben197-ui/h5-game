@@ -1,0 +1,23 @@
+// 利用主布局已有的虚化背景，只绘制静态反光和边缘，不采样背后的页面。
+@mixin panel {
+  background:
+    radial-gradient(ellipse at 5% 0%, rgba(192, 219, 243, 0.15), transparent 42%),
+    linear-gradient(150deg, rgba(31, 32, 39, 0.12), rgba(18, 16, 26, 0.44) 65%, rgba(95, 67, 50, 0.22));
+  box-shadow:
+    inset 1px 1px 1px rgba(255, 255, 255, 0.38),
+    inset -1px -1px 1px rgba(255, 255, 255, 0.24),
+    inset 0 0 0.38rem rgba(224, 228, 255, 0.13);
+
+  html[data-theme='light'] & {
+    background: #fff;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  }
+}
+
+@mixin pill {
+  background: linear-gradient(145deg, rgba(50, 44, 48, 0.47), rgba(28, 23, 29, 0.6));
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.25),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    0 0.08rem 0.22rem rgba(0, 0, 0, 0.16);
+}

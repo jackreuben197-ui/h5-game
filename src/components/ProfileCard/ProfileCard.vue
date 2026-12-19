@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import icInfo from '@/assets/icons/ic_info.svg'
-import cardBg2 from '@/assets/images/card_bg2.png'
 
-const props = defineProps<{
+defineProps<{
   avatar: string
   nickname: string
   userId: string
@@ -16,8 +15,8 @@ defineEmits<{
 </script>
 
 <template>
-  <div class="profile-card">
-    <div class="profile-card__outer" :style="{ backgroundImage: `url(${props.bgImage ?? cardBg2})` }">
+  <div class="profile-card" :class="{ 'profile-card--glass': !bgImage }">
+    <div class="profile-card__outer" :style="bgImage ? { backgroundImage: `url(${bgImage})` } : undefined">
       <div class="profile-card__inner">
         <div class="card-line1">
           <button class="avatar-wrap" type="button" @click="$emit('avatar-click')">
@@ -42,6 +41,8 @@ defineEmits<{
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/static-glass' as glass;
+
 .profile-card {
   border-radius: 1.4rem;
   overflow: hidden;
@@ -61,12 +62,24 @@ defineEmits<{
   width: 100%;
   border-radius: 1.42rem;
   overflow: hidden;
+  padding: 0.2rem;
+}
+
+.profile-card--glass {
+  background: transparent;
+
+  .profile-card__outer {
+    @include glass.panel;
+  }
+}
+
+// 编辑资料页仍使用其指定的图片和边框。
+.profile-card:not(.profile-card--glass) .profile-card__outer {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  padding: 0.2rem;
 
   &::before {
     content: '';

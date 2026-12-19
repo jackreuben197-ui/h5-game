@@ -18,7 +18,6 @@ import iconBoxWallet from '@/assets/icons/icon_box_wallet.png'
 import iconBoxBag from '@/assets/icons/icon_box_bag.png'
 import iconBoxClub from '@/assets/icons/icon_club_shield.png'
 import iconBoxTribe from '@/assets/icons/icon_box_tribe.png'
-import messagesBanner from '@/assets/images/messages_banner.png'
 import { useGameStore } from '@/stores/game'
 import { requireRealUser } from '@/session/realUserGate'
 import { isChannelDiamondFreeMode } from '@/utils/channelPackage'
@@ -184,7 +183,6 @@ watch(
     </div>
     <div class="card-bg-highlight">
       <div class="card-bg-outter">
-        <img class="message-banner-image" :src="messagesBanner" alt="" aria-hidden="true" />
         <div class="card-bg-innner">
           <div class="card-line1">
             <div class="left-text">{{ t('UIMine_MsgSystemContent').toUpperCase() }}</div>
@@ -321,6 +319,7 @@ watch(
 
 <style scoped lang="scss">
 @use '@/styles/messages_mine.scss' as *;
+@use '@/styles/static-glass' as glass;
 @use '@/styles/mixins' as *;
 
 .message-page {
@@ -364,21 +363,10 @@ watch(
           .button {
             border: 0;
             cursor: pointer;
-            border-radius: 0.401rem;
-            padding: 0.265rem 0.04rem 0.273rem 0.409rem;
-            gap: 0.148rem;
-            background: transparent;
-            justify-content: flex-start;
-            overflow: hidden;
-            &::before {
-              content: '';
-              position: absolute;
-              inset: 0;
-              background: rgba(38, 38, 38, 0.2);
-              mix-blend-mode: hard-light;
-              pointer-events: none;
-              border-radius: inherit;
+            @include theme-dark {
+              @include glass.pill;
             }
+
             .text {
               font-family: 'HONOR Sans CN', sans-serif;
               font-weight: 500;
@@ -387,17 +375,6 @@ watch(
               color: #fff;
               white-space: nowrap;
             }
-            .round-icon {
-              width: 0.755rem;
-              height: 0.755rem;
-              background: rgba(20, 20, 20, 0.48);
-              backdrop-filter: blur(0.445rem);
-              -webkit-backdrop-filter: blur(0.445rem);
-              border: none;
-              margin-left: 0;
-              font-size: 0.345rem;
-              color: #f9f9f9;
-            }
           }
           .btn-credit {
             display: inline-flex;
@@ -405,8 +382,6 @@ watch(
             align-items: center;
             gap: 0.2rem;
             border-radius: 0.6rem;
-            background: rgba(38, 38, 38, 0.2);
-            background-blend-mode: hard-light;
             position: relative;
             flex: 0 1 auto;
             min-width: 0;
@@ -414,35 +389,14 @@ watch(
               white-space: normal;
               word-break: break-word;
             }
-            &::before {
-              content: '';
-              position: absolute;
-              inset: 0;
-              border-radius: inherit;
-              padding: 0.304px;
-              background: linear-gradient(
-                180deg,
-                rgba(255, 255, 255, 1) 0%,
-                rgba(255, 255, 255, 0) 37.97%,
-                rgba(255, 255, 255, 0) 72.6%,
-                rgba(255, 255, 255, 1) 100%
-              );
-              -webkit-mask:
-                linear-gradient(#fff 0 0) content-box,
-                linear-gradient(#fff 0 0);
-              -webkit-mask-composite: xor;
-              mask-composite: exclude;
-              pointer-events: none;
-              mix-blend-mode: normal;
-            }
             .round-icon {
               width: 0.75rem;
               height: 0.75rem;
               aspect-ratio: 1/1;
               border-radius: 50%;
               background: transparent;
-              backdrop-filter: blur(16.705px);
-              -webkit-backdrop-filter: blur(16.705px);
+              margin-left: 0;
+              flex-shrink: 0;
               display: flex;
               align-items: center;
               justify-content: center;
@@ -521,59 +475,40 @@ watch(
     }
   }
 
-  /* 浅色主题不展示深色 Unity 整图，沿用原来的浅色卡片结构。 */
-  .message-banner-image {
-    display: none;
-  }
-
-  /* Unity 版消息卡片是整张 PNG，H5 只保留动态点击层和未读数字。 */
+  // 复用浅色和桌面端的标题、邮票与按钮，保留深色手机卡片的点击区域。
   @include theme-dark {
     @media (max-width: 599px) {
       .card-bg-highlight {
-        position: relative;
         aspect-ratio: 1121 / 683;
         padding: 0;
-        border-radius: 1.4rem;
-        background: transparent;
-        overflow: hidden;
 
         .card-bg-outter {
           position: relative;
-          width: 100%;
           height: 100%;
-          aspect-ratio: 1121 / 683;
           padding: 0;
-          border-radius: 1.42rem;
-          background: transparent !important;
-          backdrop-filter: none;
-          -webkit-backdrop-filter: none;
-
-          &::before {
-            display: none;
-          }
-
-          .message-banner-image {
-            position: absolute;
-            inset: 0;
-            z-index: 0;
-            display: block;
-            width: 100%;
-            height: 100%;
-            object-fit: fill;
-            pointer-events: none;
-          }
 
           .card-bg-innner {
-            position: absolute;
-            inset: 0;
-            z-index: 1;
-            width: 100%;
-            height: 100%;
-            padding: 0;
             display: block;
+            padding: 0;
 
             .card-line1 {
-              display: none;
+              position: absolute;
+              inset: 13% 7.1% auto;
+              padding: 0;
+              gap: 0.3rem;
+
+              .left-text {
+                font-size: 1rem;
+                line-height: 1.1;
+                overflow-wrap: anywhere;
+              }
+
+              .right-icon {
+                flex: none;
+                width: 24%;
+                height: auto;
+                aspect-ratio: 69 / 77;
+              }
             }
 
             .card-line2 {
@@ -582,10 +517,6 @@ watch(
               right: 7.1%;
               bottom: 11.8%;
               height: 16%;
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              gap: 0;
               padding: 0;
 
               .button {
@@ -594,57 +525,20 @@ watch(
                 grid-template-columns: minmax(0, 1fr) 33%;
                 gap: 0;
                 height: 100%;
-                min-width: 0;
-                padding: 0;
-                border: 0;
-                border-radius: 0.6rem;
-                background: transparent !important;
-                background-color: transparent !important;
-                background-image: none !important;
-                background-blend-mode: normal;
-                backdrop-filter: none !important;
-                -webkit-backdrop-filter: none !important;
-                box-shadow: none;
-                justify-content: space-between;
-
-                &::before {
-                  display: none;
-                }
+                padding: 0 0.05rem 0 0.1rem;
 
                 .text {
-                  position: relative;
-                  z-index: 2;
                   min-width: 0;
                   text-align: center;
-                  color: #fff;
                   font-size: 0.25rem;
                   line-height: 1.2;
                   white-space: nowrap;
                 }
 
                 .round-icon {
-                  position: relative;
-                  z-index: 2;
                   width: 100%;
-                  height: 100%;
-                  margin-left: 0;
-                  background: transparent !important;
-                  background-color: transparent !important;
-                  backdrop-filter: none !important;
-                  -webkit-backdrop-filter: none !important;
-                  border: 0;
-
-                  svg {
-                    display: none;
-                  }
+                  height: auto;
                 }
-              }
-
-              .btn-credit:last-child .round-icon .uc-num {
-                color: #f9f9f9;
-                font-size: 0.345rem;
-                font-weight: 700;
-                line-height: 1;
               }
             }
           }

@@ -109,6 +109,11 @@ export const clubRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/club/members/ClubMembersView.vue'),
       },
       {
+        path: 'simple-members',
+        name: 'club-simple-members',
+        component: () => import('@/views/club/members/ClubSimpleMembersView.vue'),
+      },
+      {
         path: 'downline-members',
         name: 'club-downline-members',
         component: () => import('@/views/club/members/ClubDownlineMembersView.vue'),

@@ -1000,6 +1000,40 @@ export interface OrgMemberListResponseData extends OrgMemberListData {
   [key: string]: unknown
 }
 
+// /api/org/club/member/simple_list (OrgClubMemberSimpleList)
+export interface OrgClubMemberSimpleListRequest {
+  club_random_id: number // 俱乐部展示 ID
+  search?: string // 昵称或玩家展示 ID，去除首尾空格
+  limit?: number // 每页数量，0 使用默认值
+  offset?: number // 分页偏移
+
+  [key: string]: unknown
+}
+
+export interface OrgClubMemberSimpleRecord {
+  random_id?: number // 玩家展示 ID
+  nick_name?: string // 玩家昵称
+  avatar?: string // 玩家头像
+  short_vpip_rate?: number | null // 德州和短牌入池率，百分比，无样本时为 null
+  long_vpip_rate?: number | null // 奥马哈入池率，百分比，无样本时为 null
+
+  [key: string]: unknown
+}
+
+export interface OrgClubMemberSimpleListData {
+  club_random_id?: number // 俱乐部展示 ID
+  total?: number // 匹配成员数
+  limit?: number
+  offset?: number
+  data?: OrgClubMemberSimpleRecord[]
+
+  [key: string]: unknown
+}
+
+export interface OrgClubMemberSimpleListResponseData extends OrgClubMemberSimpleListData {
+  [key: string]: unknown
+}
+
 // /api/org/club/member/ordinary_list (OrgClubMember)
 export interface OrgClubMemberRequest {
   //     club_random_id: number,  //

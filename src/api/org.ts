@@ -118,6 +118,8 @@ import type {
   OrgClubMemberRakeBackResponseData,
   OrgClubMemberRequest,
   OrgClubMemberResponseData,
+  OrgClubMemberSimpleListRequest,
+  OrgClubMemberSimpleListResponseData,
   OrgClubModifyClubDescRequest,
   OrgClubModifyClubDescResponseData,
   OrgClubMyCreateClubsRequest,
@@ -746,6 +748,18 @@ export async function postOrgMemberListApi(
 ): Promise<ApiResponse<OrgMemberListResponseData>> {
   const endpoint = '/org/club/member/list'
   const response = await http.post<ApiResponse<OrgMemberListResponseData>>(endpoint, payload)
+  return response.data
+}
+
+// 俱乐部成员简表
+export async function postOrgClubMemberSimpleListApi(
+  payload: OrgClubMemberSimpleListRequest,
+): Promise<ApiResponse<OrgClubMemberSimpleListResponseData>> {
+  const endpoint = '/org/club/member/simple_list'
+  const response = await http.post<ApiResponse<OrgClubMemberSimpleListResponseData>>(
+    endpoint,
+    payload,
+  )
   return response.data
 }
 

@@ -4475,4 +4475,134 @@
     padding: 0;
   }
 
+  html[data-main-layout='content'] .club-simple-members-page {
+    --club-simple-members-gutter: clamp(24px, 2.7778vw, 40px);
+    --club-simple-members-stage-top: max(
+      0px,
+      calc((var(--app-full-height, 100dvh) - var(--content-stage-height)) / 2)
+    );
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .club-simple-members-stage {
+    position: absolute;
+    top: var(--club-simple-members-stage-top);
+    left: 50%;
+    width: var(--content-stage-width);
+    height: var(--content-stage-height);
+    transform: translateX(-50%);
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .simple-members-header {
+    padding: 40px var(--club-simple-members-gutter) 12px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .back-trigger {
+    padding: 0 12px 0 0;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .back-icon {
+    width: 10px;
+    height: 18px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .header-title {
+    font-size: 24px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .header-club-id {
+    font-size: 13px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .header-total {
+    font-size: 16px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .simple-members-content {
+    padding: 12px var(--club-simple-members-gutter) 28px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .search-bar {
+    height: 50px;
+    gap: 12px;
+    padding: 6px 8px 6px 18px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .search-bar__icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .search-bar__input {
+    font-size: 15px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .search-bar__btn {
+    min-width: 84px;
+    height: 38px;
+    padding: 0 20px;
+    font-size: 15px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .list-column-header {
+    grid-template-columns: minmax(0, 1fr) 150px 150px;
+    gap: 16px;
+    padding: 18px 22px 10px;
+    font-size: 14px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .members-card {
+    border-radius: 20px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-row {
+    grid-template-columns: minmax(0, 1fr) 150px 150px;
+    gap: 16px;
+    padding: 14px 22px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-row + .member-row::before {
+    left: 22px;
+    right: 22px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-info {
+    gap: 14px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-avatar {
+    width: 46px;
+    height: 46px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-name {
+    font-size: 16px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-id {
+    font-size: 13px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .member-rate {
+    font-size: 16px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .list-footer {
+    padding: 16px;
+    font-size: 13px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .state-box {
+    min-height: 280px;
+    border-radius: 20px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .empty-icon {
+    width: 48px;
+    height: 48px;
+  }
+
+  html[data-main-layout='content'] .club-simple-members-page .state-text {
+    font-size: 15px;
+  }
+
 }

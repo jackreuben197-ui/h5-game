@@ -123,3 +123,18 @@ export function resolveFallbackCategory<T extends string>(
   if (currentStatus === 'loading') return null
   return visibleCategories[0] ?? null
 }
+
+/**
+ * Whether the category tab bar should be displayed. The synthetic `hot` tab is excluded from the
+ * category count, so at least two real game categories must be visible.
+ */
+export function shouldShowCategoryTabs(categoryKeys: readonly string[]): boolean {
+  let count = 0
+  for (const key of categoryKeys) {
+    if (key !== 'hot') {
+      count += 1
+      if (count > 1) return true
+    }
+  }
+  return false
+}

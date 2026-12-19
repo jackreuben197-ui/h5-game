@@ -73,6 +73,7 @@ const {
   getCategoryByGameApiType,
   getCategoryPermissionStatus,
   resolveFallbackCategory,
+  shouldShowCategoryTabs,
 } = await import('../src/features/casino/categories.ts')
 const { useCasinoStore } = await import('../src/stores/casino.ts')
 const { state } = await import(stubUrl)
@@ -187,4 +188,18 @@ test('casinoStore isolates popular and category permissions when switching clubs
   // Switch token: category cache is isolated per session token.
   state.token = 'tok-b'
   assert.equal(store.getCachedCategoryGames('dianzi', 20, false), undefined)
+})
+
+test('hides category tab bar when fewer than two real game categories are visible', () => {
+  // Synthetic `hot` tab does not count as a game category.
+  assert.equal(shouldShowCategoryTabs([]), false)
+  assert.equal(shouldShowCategoryTabs(['hot']), false)
+  assert.equal(shouldShowCategoryTabs(['hot', 'mtt']), false)
+  assert.equal(shouldShowCategoryTabs(['hot', 'dianzi']), false)
+  assert.equal(shouldShowCategoryTabs(['mtt']), false)
+
+  // Show tabs only when two or more real game categories exist.
+  assert.equal(shouldShowCategoryTabs(['hot', 'mtt', 'zhenren']), true)
+  assert.equal(shouldShowCategoryTabs(['hot', 'zhenren', 'dianzi']), true)
+  assert.equal(shouldShowCategoryTabs(['mtt', 'dianzi']), true)
 })

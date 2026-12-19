@@ -104,6 +104,10 @@ const showShareInvite = computed(
     !gameStore.isPartnerFeatureHidden('invite'),
 )
 
+const showQuickRow = computed(() =>
+  Boolean(props.official || visibleActions.value.length || showShareInvite.value),
+)
+
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
 }
@@ -175,7 +179,11 @@ function openLobbyRecharge() {
       </button>
     </div>
   </header>
-  <div class="c-quick-row" :class="{ 'c-quick-row--channel': !official }">
+  <div
+    v-if="showQuickRow"
+    class="c-quick-row"
+    :class="{ 'c-quick-row--channel': !official }"
+  >
     <div class="c-quick-actions" :class="{ 'c-quick-actions--official': official }">
       <button
         v-for="action in visibleActions"
@@ -203,14 +211,21 @@ function openLobbyRecharge() {
     </div>
     <ChannelCThemeSwitch />
   </div>
-  <CasinoPromoBanner
-    v-if="!official"
-    class="c-banner"
-    :banners="banners"
-    :fallback-image="defaultBanner"
-    :loaded="bannerLoaded"
-    :refresh="refreshBanner"
-  />
+  <div v-if="!official" class="c-banner-wrap">
+    <CasinoPromoBanner
+      class="c-banner"
+      :banners="banners"
+      :fallback-image="defaultBanner"
+      :loaded="bannerLoaded"
+      :refresh="refreshBanner"
+    />
+    <ChannelCThemeSwitch
+      v-if="!showQuickRow"
+      class="c-banner-theme-switch"
+      @pointerdown.stop
+      @touchstart.stop
+    />
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -409,10 +424,11 @@ function openLobbyRecharge() {
 .c-quick-actions:not(.c-quick-actions--official) {
   flex: 1;
   width: auto;
-  gap: 0.04rem;
   grid-template-columns: none;
   grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 1.2rem);
+  justify-content: start;
+  gap: 0.04rem;
 }
 .c-quick-actions :deep(.c-share-invite) {
   --club-invite-color: rgba(255, 255, 255, 0.78);
@@ -473,8 +489,18 @@ function openLobbyRecharge() {
     height: 100%;
   }
 }
-.casino-promo-banner-container.c-banner {
+.c-banner-wrap {
+  position: relative;
   margin: 0.051rem -0.025rem 0.128rem;
+}
+.casino-promo-banner-container.c-banner {
+  margin: 0;
+}
+.c-banner-theme-switch {
+  position: absolute;
+  top: 0.16rem;
+  right: 0.16rem;
+  z-index: 5;
 }
 @media (min-width: 600px) {
   .casino-promo-banner-container.c-banner :deep(.banner-viewport) {

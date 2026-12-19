@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { t } from '@/i18n'
 import { useTheme } from '@/composables/useTheme'
+import { shouldShowCategoryTabs } from '@/features/casino/categories'
 import hotDark from '@/assets/channelC/casino/hot-dark.webp'
 import hotLight from '@/assets/channelC/casino/hot-light.webp'
 import liveDark from '@/assets/channelC/casino/live-dark.webp'
@@ -46,10 +47,12 @@ const shortcuts = computed(() => {
       ]
     : list
 })
+const showShortcuts = computed(() => shouldShowCategoryTabs(shortcuts.value.map((item) => item.key)))
 </script>
 
 <template>
   <nav
+    v-if="showShortcuts"
     class="c-casino-shortcuts"
     :class="{ 'c-casino-shortcuts--lobby': lobby }"
     :aria-label="t('UICasino_Title')"

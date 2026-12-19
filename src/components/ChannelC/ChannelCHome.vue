@@ -34,6 +34,7 @@ import type { OfficialLobbyGames } from '@/stores/officialLobbyGames'
 import {
   getCategoryPermissionStatus,
   resolveFallbackCategory,
+  shouldShowCategoryTabs,
   type CategoryPermissionStatus,
 } from '@/features/casino/categories'
 import { buildChannelCFeed, type ChannelCSection } from '@/features/channelC/model'
@@ -85,69 +86,9 @@ const {
   lobbyGames,
   lobbyGamesLoading,
 } = useChannelCFeed()
-const showOfficialTabs = computed(
-  () => visibleRooms.value.length > 0 && visibleMatches.value.length > 0,
-)
-const isOfficialLobbyEmpty = computed(
-  () => props.official && visibleRooms.value.length === 0 && visibleMatches.value.length === 0,
-)
-const section = computed<ChannelCSection>(() => {
-  if (!props.official) return props.section
-  if (lobbyMode.value) return route.query.section === 'mtt' ? 'mtt' : 'home'
-  return resolveOfficialLobbySection(
-    route.query.section,
-    visibleRooms.value.length,
-    visibleMatches.value.length,
-  )
-})
-const officialTabs = computed(() => [
-  { name: 'home', title: t('UIOfficialB_Popular') },
-  { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
-  { name: 'mtt', title: t('UITabbarMatch') },
-])
-function changeSection(value: string) {
-  void router.replace({ query: { ...route.query, section: value === 'home' ? undefined : value } })
-}
-function handleAction(action: ChannelCAction | 'news' | 'shop') {
-  if (props.official) {
-    if (action === 'notice') showActivity.value = true
-    else if (action === 'shop') void router.push({ name: 'mine-shop' })
-    else if (action === 'support') void openOfficialSupport()
-    return
-  }
-  if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
-}
-useRoomListPageActive(() => !lobbyContent.value && section.value !== 'mtt')
-useChannelCVersionRouting()
-const dataReady = useChannelCDataReady(toRef(props, 'ready'))
-const feedReady = computed(
-  () => dataReady.value && !lobbyMatchesLoading.value && !lobbyGamesLoading.value,
-)
-const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)
-useLiveWinsPolling(computed(() => section.value === 'home' && !props.official))
-const { play } = useCasinoGameLaunch()
-const { banners, isBannerLoaded, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages('c')
 const roomStore = useRoomListStore()
 const casinoStore = useCasinoStore()
 const gameStore = useGameStore()
-const root = ref<HTMLElement | null>(null)
-const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
-const filterSentinel = ref<HTMLElement | null>(null)
-const filtersStuck = ref(false)
-let filterObserver: IntersectionObserver | undefined
-const persistFilters = computed(() => section.value !== 'home' && !props.official)
-const {
-  pokerFilter,
-  blindFilter,
-  tournamentFilter,
-  mttFilter,
-  blinds,
-  tournamentTypes,
-  filteredRooms,
-  filteredMatches,
-  resetFilters,
-} = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
-const casinoCategory = ref('hot')
 const activeCasinoClubId = computed(() =>
   lobbyMode.value ? lobbyClubId.value : !props.official ? clubId.value : 0,
 )
@@ -178,6 +119,91 @@ const categoryStatusMap = computed<Record<ShortcutThirdPartyCategory, CategoryPe
 const enabledCasinoCategories = computed<ShortcutThirdPartyCategory[]>(() =>
   SHORTCUT_CATEGORY_KEYS.filter((key) => categoryStatusMap.value[key] === 'enabled'),
 )
+const showOfficialTabs = computed(() => {
+  if (!props.official) return false
+  if (lobbyMode.value && enabledCasinoCategories.value.length > 0) {
+    return visibleRooms.value.length > 0
+  }
+  return visibleRooms.value.length > 0 && visibleMatches.value.length > 0
+})
+const isOfficialLobbyEmpty = computed(
+  () =>
+    props.official &&
+    visibleRooms.value.length === 0 &&
+    visibleMatches.value.length === 0 &&
+    !(lobbyMode.value && enabledCasinoCategories.value.length > 0),
+)
+const section = computed<ChannelCSection>(() => {
+  if (!props.official) return props.section
+  if (lobbyMode.value && enabledCasinoCategories.value.length > 0) {
+    if (route.query.section === 'poker' && visibleRooms.value.length > 0) return 'poker'
+    if (route.query.section === 'mtt' && visibleMatches.value.length > 0) return 'mtt'
+    return 'home'
+  }
+  return resolveOfficialLobbySection(
+    route.query.section,
+    visibleRooms.value.length,
+    visibleMatches.value.length,
+  )
+})
+const officialTabs = computed(() => [
+  { name: 'home', title: t('UIOfficialB_Popular') },
+  ...(visibleRooms.value.length > 0
+    ? [{ name: 'poker', title: t('UITexasReport_Label_AllBarPZ') }]
+    : []),
+  ...(visibleMatches.value.length > 0
+    ? [{ name: 'mtt', title: t('UITabbarMatch') }]
+    : []),
+])
+function changeSection(value: string) {
+  void router.replace({ query: { ...route.query, section: value === 'home' ? undefined : value } })
+}
+function handleAction(action: ChannelCAction | 'news' | 'shop') {
+  if (props.official) {
+    if (action === 'notice') showActivity.value = true
+    else if (action === 'shop') void router.push({ name: 'mine-shop' })
+    else if (action === 'support') void openOfficialSupport()
+    return
+  }
+  if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
+}
+useRoomListPageActive(() => !lobbyContent.value && section.value !== 'mtt')
+useChannelCVersionRouting()
+const dataReady = useChannelCDataReady(toRef(props, 'ready'))
+const feedReady = computed(
+  () => dataReady.value && !lobbyMatchesLoading.value && !lobbyGamesLoading.value,
+)
+const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)
+useLiveWinsPolling(computed(() => section.value === 'home' && !props.official))
+const { play } = useCasinoGameLaunch()
+const { banners, isBannerLoaded, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages('c')
+const root = ref<HTMLElement | null>(null)
+const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
+const filterSentinel = ref<HTMLElement | null>(null)
+const filtersStuck = ref(false)
+let filterObserver: IntersectionObserver | undefined
+const persistFilters = computed(() => section.value !== 'home' && !props.official)
+const {
+  pokerFilter,
+  blindFilter,
+  tournamentFilter,
+  mttFilter,
+  blinds,
+  tournamentTypes,
+  filteredRooms,
+  filteredMatches,
+  resetFilters,
+} = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
+const casinoCategory = ref('hot')
+const showCasinoShortcuts = computed(() => {
+  if (!lobbyMode.value && (section.value !== 'home' || props.official)) return false
+  if (lobbyMode.value && showOfficialTabs.value && section.value !== 'home') return false
+  const includeMtt = lobbyMode.value && !showOfficialTabs.value && visibleMatches.value.length > 0
+  const keys = includeMtt
+    ? ['hot', 'mtt', ...enabledCasinoCategories.value]
+    : ['hot', ...enabledCasinoCategories.value]
+  return shouldShowCategoryTabs(keys)
+})
 const showCasino = computed(
   () =>
     section.value === 'home' &&
@@ -357,9 +383,14 @@ watch(
   { immediate: true },
 )
 watch(
-  [activeCasinoClubId, () => gameStore.sessionToken, categoryStatusMap, enabledCasinoCategories],
+  [activeCasinoClubId, () => gameStore.sessionToken, categoryStatusMap, enabledCasinoCategories, showCasinoShortcuts],
   () => {
     if (casinoCategory.value === 'hot') return
+    const isAnyLoading = Object.values(categoryStatusMap.value).some((status) => status === 'loading')
+    if (!showCasinoShortcuts.value && !isAnyLoading) {
+      casinoCategory.value = 'hot'
+      return
+    }
     const visibleKeys = ['hot', ...enabledCasinoCategories.value]
     const currentStatus =
       categoryStatusMap.value[casinoCategory.value as ShortcutThirdPartyCategory] ?? 'disabled'
@@ -402,7 +433,7 @@ watch(
       @action="handleAction"
     />
     <div
-      v-if="official && !lobbyMode && showOfficialTabs && feedReady"
+      v-if="official && showOfficialTabs && feedReady"
       class="official-sections"
       role="tablist"
       :aria-label="t('UILobby_Menu_menu_btn_lobby')"
@@ -426,8 +457,8 @@ watch(
       @click-card="playLiveWin"
     />
     <ChannelCCasinoShortcuts
-      v-if="lobbyMode || (section === 'home' && !official && (popularGames.length || enabledCasinoCategories.length))"
-      :lobby="lobbyMode"
+      v-if="showCasinoShortcuts"
+      :lobby="lobbyMode && !showOfficialTabs && visibleMatches.length > 0"
       :enabled-categories="enabledCasinoCategories"
       :active="lobbyMode && section === 'mtt' ? 'mtt' : casinoCategory"
       @select="selectShortcut"

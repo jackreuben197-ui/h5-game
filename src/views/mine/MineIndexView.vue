@@ -17,7 +17,6 @@ import iconBoxComment from '@/assets/icons/icon_box_comment.png'
 import iconBoxSetting from '@/assets/icons/icon_box_setting.png'
 import iconShop from '@/assets/icons/icon_shop.png'
 import defaultAvatar from '@/assets/images/default_avatar.png'
-import meBanner from '@/assets/images/me_banner.png'
 import ProfileCard from '@/components/ProfileCard/ProfileCard.vue'
 import { isChannelDiamondFreeMode, isPrivateDomainMode } from '@/utils/channelPackage'
 import { requireRealUser } from '@/session/realUserGate'
@@ -154,7 +153,6 @@ const displayUser = computed(() => {
       :avatar="String(displayUser.avatar)"
       :nickname="displayUser.nickname"
       :user-id="String(displayUser.userID)"
-      :bg-image="hideDiamondElements ? undefined : meBanner"
       @avatar-click="goToProfileEdit"
     >
       <template v-if="!hideDiamondElements" #bottom>
@@ -185,6 +183,7 @@ const displayUser = computed(() => {
 
 <style scoped lang="scss">
 @use '@/styles/messages_mine.scss' as *;
+@use '@/styles/static-glass' as glass;
 @use '@/styles/mixins' as *;
 
 .mine-page {
@@ -225,24 +224,14 @@ const displayUser = computed(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background-color: rgba(255, 255, 255, 0.15);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    @include theme-dark {
+      @include glass.pill;
+    }
     border-radius: 0.6rem;
     border: 0.5px solid rgba(255, 255, 255, 0.25);
     padding: 0.1rem 0.1rem 0.1rem 0.36rem;
     overflow: hidden;
     cursor: pointer;
-
-    &::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: rgba(38, 38, 38, 0.2);
-      mix-blend-mode: hard-light;
-      border-radius: inherit;
-      pointer-events: none;
-    }
 
     .text {
       font-size: 0.33rem;
@@ -265,7 +254,7 @@ const displayUser = computed(() => {
     }
   }
 
-  /* Unity 版我的卡片使用整张 me_banner.png（含右下角商城按钮底图），仅在展示商城入口时启用，H5 只叠加动态用户信息。 */
+  // 商城可见时保持原有卡片比例及用户信息位置。
   @include theme-dark {
     @media (max-width: 599px) {
       :deep(.mine-profile-card.mine-profile-card--with-shop) {
@@ -283,14 +272,6 @@ const displayUser = computed(() => {
         height: 100%;
         padding: 0;
         border-radius: 1.42rem;
-        background-size: 100% 100%;
-        background-position: center;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-
-      :deep(.mine-profile-card.mine-profile-card--with-shop .profile-card__outer::before) {
-        display: none;
       }
 
       :deep(.mine-profile-card.mine-profile-card--with-shop .profile-card__inner) {
@@ -325,38 +306,10 @@ const displayUser = computed(() => {
       }
 
       :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button) {
-        min-width: 30%;
-        min-height: 100%;
-        padding: 0 4%;
-        background: transparent !important;
-        background-color: transparent !important;
-        background-image: none !important;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
+        min-width: 33%;
+        min-height: 0.88rem;
+        padding: 0.04rem 0.05rem 0.04rem 0.36rem;
         border: 0;
-        box-shadow: none;
-        overflow: visible;
-      }
-
-      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button::before) {
-        display: none;
-      }
-
-      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button .round-icon) {
-        background: transparent;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-        border: 0;
-      }
-
-      :deep(.mine-profile-card.mine-profile-card--with-shop .card-line2 .button .round-icon img) {
-        display: none;
-      }
-    }
-
-    @media (min-width: 600px) {
-      :deep(.mine-profile-card .profile-card__outer) {
-        background-image: url('@/assets/images/card_bg2.png') !important;
       }
     }
   }

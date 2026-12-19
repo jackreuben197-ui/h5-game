@@ -54,7 +54,7 @@ async function renderMineIndex(options: {
       return vue.h(
         'div',
         {
-          'data-bg': this.bgImage ?? 'default-card-bg2',
+          'data-bg': this.bgImage ?? 'css-glass',
           class: ['profile-card-stub', this.$attrs.class],
         },
         [this.$slots.bottom ? vue.h('div', { class: 'slot-bottom' }, this.$slots.bottom()) : null],
@@ -99,7 +99,6 @@ async function renderMineIndex(options: {
       }
       if (name === '@/session/realUserGate') return { requireRealUser: () => true }
       if (name === '@/session/partnerFeatures') return { handlePartnerFeatureAction: () => false }
-      if (name.endsWith('me_banner.png')) return 'me_banner.png'
       if (name.startsWith('@/assets/')) return name
       throw new Error(`Unexpected import: ${name}`)
     },
@@ -112,7 +111,7 @@ async function renderMineIndex(options: {
   return { html, profileCardProps: capturedProps }
 }
 
-test('hides My Store button and me_banner.png on club link (diamond-free mode)', async () => {
+test('uses CSS glass and hides My Store on club link (diamond-free mode)', async () => {
   const { html, profileCardProps } = await renderMineIndex({
     privateDomain: true,
     diamondFree: true,
@@ -126,14 +125,14 @@ test('hides My Store button and me_banner.png on club link (diamond-free mode)',
   assert.equal(html.includes('slot-bottom'), false)
 })
 
-test('shows My Store button and me_banner.png in official mode', async () => {
+test('uses CSS glass and shows My Store in official mode', async () => {
   const { html, profileCardProps } = await renderMineIndex({
     privateDomain: false,
     diamondFree: false,
   })
 
   assert.ok(profileCardProps)
-  assert.equal(profileCardProps.bgImage, 'me_banner.png')
+  assert.equal(profileCardProps.bgImage, undefined)
   assert.equal(String(profileCardProps.class).includes('mine-profile-card--with-shop'), true)
   assert.equal(html.includes('UIHappyShop_ActivityShop'), true)
   assert.equal(html.includes('slot-bottom'), true)

@@ -66,6 +66,14 @@ function handleClick(event: MouseEvent): void {
     box-shadow: none;
   }
 
+  @include version-d {
+    background: var(--c-d-btn-bg);
+    color: var(--c-d-btn-text);
+    box-shadow:
+      0 1px 3px rgba(100, 58, 178, 0.28),
+      inset 0 0.8px 1px rgba(255, 255, 255, 0.56);
+  }
+
   &.primary-btn--no-shadow {
     box-shadow: none;
   }

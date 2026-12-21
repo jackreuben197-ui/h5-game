@@ -22,6 +22,7 @@ import { useChannelCFilters } from '@/composables/useChannelCFilters'
 import { useChannelCDataReady } from '@/composables/useChannelCDataReady'
 import { useChannelCNavigation } from '@/composables/useChannelCNavigation'
 import { useChannelCVersionRouting } from '@/composables/useChannelCVersionRouting'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { useRoomListStore } from '@/stores/roomList'
 import { buildChannelCFeed, type ChannelCSection } from '@/features/channelC/model'
@@ -52,6 +53,8 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const { officialLink, lobbyContent } = useOfficialWebsite()
+const { isVersionD } = useChannelBottomMenu()
+const isChannelD = computed(() => !props.official && isVersionD.value)
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
@@ -234,6 +237,7 @@ watch(
     <ChannelCHeader
       v-if="official || section === 'home'"
       :official="official"
+      :version-d="isChannelD"
       :banners="banners"
       :refresh-banner="refreshLobbyBanner"
       :club-name="club?.club_name || ''"
@@ -269,6 +273,7 @@ watch(
       :now="now"
       :desktop-icon-url="official ? officialLink?.desktop_icon : club?.safari_icon_url"
       :official="official"
+      :version-d="isChannelD"
       :joining-id="joiningId"
       @join="joinRoom"
       @open="openMatch"
@@ -348,5 +353,10 @@ watch(
   background: #69beff;
   font: inherit;
   cursor: pointer;
+
+  @include version-d {
+    background: var(--c-d-btn-bg);
+    color: var(--c-d-btn-text);
+  }
 }
 </style>

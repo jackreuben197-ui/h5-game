@@ -12,6 +12,10 @@ import HomeBannerSwiper from '@/components/HomeBannerSwiper.vue'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
 import defaultLogo from '@/assets/channelC/logo.png'
 import search from '@/assets/channelC/search.svg'
+import searchDLight from '@/assets/channelD/search-light.svg'
+import searchDDark from '@/assets/channelD/search-dark.svg'
+import themeMoonD from '@/assets/channelD/theme-moon.svg'
+import themeSunD from '@/assets/channelD/theme-sun.svg'
 import messageLight from '@/assets/channelC/message.svg'
 import messageDark from '@/assets/channelC/message-dark.svg'
 import defaultAvatar from '@/assets/images/default_avatar.png'
@@ -33,6 +37,7 @@ import ChannelClubInviteButton from '@/components/Club/ChannelClubInviteButton.v
 
 const props = defineProps<{
   official?: boolean
+  versionD?: boolean
   banners: LobbyBanner[]
   clubName: string
   refreshBanner: RefreshLobbyBanner
@@ -59,7 +64,13 @@ const logo = computed(() =>
     : user.channelDefaultClub?.home_logo || branding.value.iconUrl,
 )
 const router = useRouter()
-const { isDark } = useTheme()
+const { isDark, setModeAnimated } = useTheme()
+const targetThemeLabel = computed(() =>
+  isDark.value ? t('UIComponent_Text9') : t('UIComponent_Text10'),
+)
+function toggleTheme() {
+  setModeAnimated(isDark.value ? 'light' : 'dark')
+}
 const user = useUserInfoStore()
 const gameStore = useGameStore()
 const avatar = computed(() => user.userInfo?.user?.avatar || defaultAvatar)
@@ -114,7 +125,11 @@ function openLobbyRecharge() {
 <template>
   <header
     class="c-header"
-    :class="{ 'c-header--channel': !official, 'c-header--lobby-wallet': lobbyWalletClubId }"
+    :class="{
+      'c-header--channel': !official,
+      'c-header--version-d': versionD,
+      'c-header--lobby-wallet': lobbyWalletClubId,
+    }"
   >
     <img
       class="c-logo"
@@ -136,15 +151,29 @@ function openLobbyRecharge() {
       </button>
       <GuestAuthActions class="c-auth-actions" />
       <button
+        v-if="versionD"
+        type="button"
+        class="c-theme-btn"
+        :aria-label="
+          t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
+        "
+        :title="
+          t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
+        "
+        @click="toggleTheme"
+      >
+        <img :src="isDark ? themeSunD : themeMoonD" alt="" />
+      </button>
+      <button
         type="button"
         class="c-search"
         :aria-label="t('search')"
         @click="router.push('/channel/search')"
       >
-        <img :src="search" alt="" />
+        <img :src="versionD ? (isDark ? searchDDark : searchDLight) : search" alt="" />
       </button>
       <button
-        v-if="gameStore.isRealUser && !official"
+        v-if="gameStore.isRealUser && !official && !versionD"
         type="button"
         class="c-message"
         :aria-label="t('UIMine_MsgSystemContent')"
@@ -199,7 +228,7 @@ function openLobbyRecharge() {
   <HomeBannerSwiper
     v-if="!official"
     variant="c"
-    :show-theme-switch="!showQuickRow"
+    :show-theme-switch="!showQuickRow && !versionD"
     :banners="banners"
     :alt="clubName || 'Banner'"
     :fallback="defaultBanner"
@@ -285,12 +314,42 @@ function openLobbyRecharge() {
   border-radius: 0.18rem;
   cursor: pointer;
 }
-.c-search {
+.c-search,
+.c-theme-btn {
   width: 0.82rem;
   height: 0.82rem;
   background: #00000029;
   @include theme-light {
     background: #fff;
+  }
+}
+.c-header--version-d {
+  .c-header-actions {
+    gap: 0.154rem;
+  }
+  .c-theme-btn,
+  .c-search {
+    background: linear-gradient(118deg, rgb(96, 83, 117) 0%, rgb(59, 52, 78) 100%);
+    box-shadow:
+      0 2px 2px rgba(56, 32, 80, 0.18),
+      inset 0 0.8px 1px rgba(255, 255, 255, 0.35);
+
+    img {
+      width: 0.462rem;
+      height: 0.462rem;
+      display: block;
+    }
+
+    @include theme-light {
+      background: linear-gradient(118deg, rgb(250, 248, 255) 0%, rgb(234, 228, 252) 100%);
+    }
+  }
+  .c-header-actions .c-user {
+    border-color: #e3ebf6;
+    background: #f3f4f6;
+    @include theme-light {
+      border-color: #394353;
+    }
   }
 }
 .c-message {

@@ -1,0 +1,26 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="19.6617" height="26.0956" viewBox="0 0 19.6617 26.0956" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="ace-of-hearts">
+<g id="Vector" filter="url(#filter0_d_0_657)">
+<path d="M16.7906 1.77174L5.82265 0.812168C4.95731 0.73646 4.19443 1.37659 4.11872 2.24194L2.54229 20.2607C2.46658 21.126 3.10671 21.8889 3.97205 21.9646L14.94 22.9242C15.8053 22.9999 16.5682 22.3598 16.6439 21.4944L18.2204 3.47567C18.2961 2.61032 17.6559 1.84745 16.7906 1.77174Z" fill="url(#paint0_linear_0_657)" stroke-width="0.353888" stroke="white" stroke-opacity="0.4"/>
+</g>
+<path id="Vector_2" d="M5.4232 8.9872L7.80943 3.07795L8.68239 3.15433L10.0062 9.38816L8.91504 9.2927L8.65613 7.85324L7.01933 7.71004L6.5144 9.08267L5.4232 8.9872ZM7.38159 6.71133L8.47279 6.8068L8.11171 4.65L7.38159 6.71133Z" fill-rule="evenodd" clip-rule="evenodd" fill="#A72234"/>
+<path id="Vector_3" d="M10.6448 16.0752C9.89687 15.0267 7.80283 13.3689 7.92476 11.9752C8.08327 10.1634 10.2725 9.93358 11.0472 11.4759C12.0779 10.0915 14.194 10.698 14.0355 12.5098C13.9135 13.9035 11.5634 15.1725 10.6448 16.0752Z" fill="#A72234"/>
+</g>
+<defs>
+<filter id="filter0_d_0_657" x="-4.47035e-08" y="0" width="19.6617" height="26.0956" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dx="-0.550492" dy="1.17963"/>
+<feGaussianBlur stdDeviation="0.90438"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.01 0 0 0 0 0.02 0 0 0 0 0.04 0 0 0 0.54 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_657"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_657" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_657" x1="9.08659" y1="-0.913064" x2="16.3428" y2="21.1586" gradientUnits="userSpaceOnUse">
+<stop stop-color="#FCFCFA"/>
+<stop offset="0.28" stop-color="#F0F0EF"/>
+<stop offset="0.74" stop-color="#D1D2D3"/>
+<stop offset="1" stop-color="#B7B9BC"/>
+</linearGradient>
+</defs>
+</svg>

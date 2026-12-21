@@ -11,7 +11,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 const route = useRoute()
 const tabsStore = useMainTabsStore()
 const gameStore = useGameStore()
-const { isVersionC } = useChannelBottomMenu()
+const { isVersionCOrD } = useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 背景素材由 CSS 根据 data-theme 选择，切换主题时无需重建页面。
@@ -24,13 +24,13 @@ const isHomeRoute = computed(() => route.name === 'lobby')
 const isSearchRoute = computed(() => route.name === 'channel-c-search')
 const hideBottomMenu = computed(
   () => isSearchRoute.value ||
-    (isVersionC.value && route.name === 'message') ||
+    (isVersionCOrD.value && route.name === 'message') ||
     (isOfficialVersionB.value && route.name === 'club'),
 )
 const isChannelCPage = computed(
   () =>
     isSearchRoute.value ||
-    ((isVersionC.value || isOfficialVersionB.value) && (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
+    ((isVersionCOrD.value || isOfficialVersionB.value) && (isHomeRoute.value || String(route.name).startsWith('channel-c-'))),
 )
 const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
 const isGuestPreview = computed(() => !gameStore.isRealUser)

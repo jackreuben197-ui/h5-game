@@ -217,6 +217,39 @@ const actionText = computed(() =>
     background: rgba(255, 255, 255, 0.19);
     color: #f3f4f6;
   }
+
+  @include version-d-dark {
+    background: #292934;
+    color: #f6f6f7;
+    box-shadow:
+      0 1px 2px rgba(52, 40, 75, 0.1),
+      0 3px 6px rgba(9, 6, 16, 0.4),
+      inset 0 0.8px 1px rgba(255, 255, 255, 0.25);
+  }
+
+  @include version-d-light {
+    background: #f5f5fc;
+    color: #181b21;
+    box-shadow:
+      0 1px 2px rgba(52, 40, 75, 0.1),
+      0 3px 6px rgba(91, 69, 140, 0.19),
+      inset 0 0.8px 1px rgba(255, 255, 255, 0.92);
+  }
+}
+.c-mtt-status,
+.c-mtt-format {
+  @include version-d {
+    background: #15181f;
+  }
+}
+.c-mtt-details {
+  @include version-d-dark {
+    background: linear-gradient(148deg, rgb(46, 44, 57) 0%, rgb(39, 39, 49) 100%);
+  }
+
+  @include version-d-light {
+    background: linear-gradient(148deg, rgb(246, 245, 252) 0%, rgb(238, 238, 248) 100%);
+  }
 }
 .c-prize,
 .c-mtt-time {
@@ -224,9 +257,36 @@ const actionText = computed(() =>
     color: #fff;
   }
 }
+.c-prize {
+  @include version-d {
+    color: #86878e;
+  }
+}
+.c-mtt-time {
+  @include version-d-dark {
+    color: #bbc3cd;
+  }
+
+  @include version-d-light {
+    color: #69717b;
+  }
+}
 .c-prize b {
   @include theme-dark {
     color: #ffd1aa;
+  }
+
+  @include version-d {
+    color: #e78632;
+  }
+}
+.c-mtt-action {
+  @include version-d {
+    background: var(--c-d-btn-bg);
+    color: var(--c-d-btn-text);
+    box-shadow:
+      0 1px 3px rgba(100, 58, 178, 0.28),
+      inset 0 0.8px 1px rgba(255, 255, 255, 0.56);
   }
 }
 </style>

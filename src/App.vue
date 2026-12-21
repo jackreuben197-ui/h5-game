@@ -1,14 +1,29 @@
 <script setup lang="ts">
 import { peekPartnerLaunchParams } from '@/session/partnerParams'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { H5_LOGIN_CONTEXT } from '@bridge-protocol'
 import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
 
 const gameStore = useGameStore()
 const loginModalStore = useLoginModalStore()
+const { isVersionD } = useChannelBottomMenu()
+
+watch(
+  isVersionD,
+  (active) => {
+    if (typeof document === 'undefined') return
+    if (active) {
+      document.documentElement.setAttribute('data-channel-version', 'd')
+    } else {
+      document.documentElement.removeAttribute('data-channel-version')
+    }
+  },
+  { immediate: true },
+)
 const hasRealUserSession = computed(() => gameStore.isRealUser)
 const shouldMountRechargeRewardPopup = computed(
   () =>

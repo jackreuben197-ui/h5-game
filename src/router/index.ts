@@ -12,7 +12,7 @@ import { useWalletStore } from '@/stores/wallet'
 import { useLoginModalStore } from '@/stores/loginModal'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { showLocalBridgeDialog } from '@/bridge/channels/dialogChannel'
-import { resolveChannelMenu } from '@/features/channelC/menu'
+import { isChannelCOrDMenu, resolveChannelMenu } from '@/features/channelC/menu'
 import { t } from '@/i18n'
 import { pinia } from '@/stores/pinia'
 import { createLogger } from '@/utils/logger'
@@ -210,12 +210,12 @@ router.beforeEach(async (to, from) => {
   const sectionRoutes = ['game-list', 'match-index', 'channel-c-poker', 'channel-c-mtt']
   if (isChannelPackage && sectionRoutes.includes(String(to.name))) {
     const club = useUserInfoStore(pinia).channelDefaultClub
-    const versionC = resolveChannelMenu(club) === 3
+    const versionCOrD = isChannelCOrDMenu(resolveChannelMenu(club))
     if (club) {
-      if (versionC && to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
-      if (versionC && to.name === 'match-index') return { name: 'channel-c-mtt', query: to.query }
-      if (!versionC && to.name === 'channel-c-poker') return { name: 'game-list', query: to.query }
-      if (!versionC && to.name === 'channel-c-mtt') return { name: 'match-index', query: to.query }
+      if (versionCOrD && to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
+      if (versionCOrD && to.name === 'match-index') return { name: 'channel-c-mtt', query: to.query }
+      if (!versionCOrD && to.name === 'channel-c-poker') return { name: 'game-list', query: to.query }
+      if (!versionCOrD && to.name === 'channel-c-mtt') return { name: 'match-index', query: to.query }
     }
   }
   log.info('beforeEach', {

@@ -80,6 +80,8 @@ const mttOptions = [
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/mixins' as *;
+
 .c-filter-row {
   position: sticky;
   top: var(--app-content-safe-area-top, env(safe-area-inset-top, 0px));
@@ -122,8 +124,22 @@ const mttOptions = [
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+
+  @include version-d-dark {
+    background: #373448;
+    color: #fff;
+  }
+
+  @include version-d-light {
+    background: #fff;
+    color: #181c23;
+  }
 }
 .c-filter.selected {
   box-shadow: inset 0 0 0 2px #69beff;
+
+  @include version-d {
+    box-shadow: inset 0 0 0 2px var(--c-brand);
+  }
 }
 </style>

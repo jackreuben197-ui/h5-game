@@ -134,6 +134,8 @@ function guardBannerClick(event: MouseEvent) {
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/mixins' as *;
+
 .home-banner,
 .home-banner--compact {
   position: relative;
@@ -174,6 +176,9 @@ function guardBannerClick(event: MouseEvent) {
 
   :deep(.lobby-banner-image__art) {
     border: 1px solid #69beff;
+    @include version-d {
+      border-color: transparent;
+    }
   }
 }
 

@@ -54,8 +54,10 @@ export function useChannelBottomMenu() {
       h5Menu.value !== undefined &&
       Number(h5Menu.value) === 1,
   )
-  // 服务端菜单枚举：1=B、2=A、3=C。
+  // 服务端菜单枚举：1=B、2=A、3=C、4=D。
   const isVersionC = computed(() => isChannelPackage.value && h5Menu.value === 3)
+  const isVersionD = computed(() => isChannelPackage.value && h5Menu.value === 4)
+  const isVersionCOrD = computed(() => isVersionC.value || isVersionD.value)
 
   const hasPoker = computed(() =>
     roomListStore.records.some(
@@ -90,6 +92,8 @@ export function useChannelBottomMenu() {
     isChannelPackage,
     isVersionB,
     isVersionC,
+    isVersionD,
+    isVersionCOrD,
     hasPoker,
     hasMtt,
     hasMiniGame,

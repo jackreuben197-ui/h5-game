@@ -67,7 +67,7 @@ const isChannelPackage = computed(() => {
   void appConfigStore.globalConfig
   return isChannelPackageHost()
 })
-const { isVersionB, isVersionC, hasPoker, hasMtt } = useChannelBottomMenu()
+const { isVersionB, isVersionC, isVersionD, isVersionCOrD, hasPoker, hasMtt } = useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 版本 A：首页、充值、消息、我的。
@@ -133,6 +133,29 @@ const candidateTabs = computed<TabItem[]>(() => {
     icon: 'club',
   }
 
+  if (isVersionD.value) {
+    return filterPartnerTabs([
+      { ...homeTab, label: t('UIChannelC_Home') },
+      {
+        key: 'poker',
+        label: t('UITexasReport_Label_AllBarPZ'),
+        path: '/channel/tables',
+        icon: 'pokerC',
+      },
+      {
+        key: 'mtt',
+        label: t('UITabbarMatch'),
+        path: '/channel/matches',
+        icon: 'mtt',
+      },
+      {
+        key: 'mine',
+        label: t('UIMine_title'),
+        path: '/mine',
+        icon: 'mine',
+      },
+    ])
+  }
   if (isVersionC.value) {
     return filterPartnerTabs([
       { ...homeTab, label: t('UIChannelC_Home') },
@@ -227,7 +250,7 @@ const isStabilizingTabs = ref(isChannelPackage.value)
 // 当前激活项索引：用于驱动顶部凸起在当前 tab 数量间平滑移动。
 const activeTabKey = computed<MainTabKey>(() => {
   if (isOfficialVersionB.value && route.meta.tabKey === 'club') return 'friendsTable'
-  if (isVersionC.value && route.name === 'lobby') {
+  if (isVersionCOrD.value && route.name === 'lobby') {
     return 'home'
   }
   if (isVersionB.value && route.name === 'lobby') {
@@ -301,7 +324,7 @@ const stableDynamicItems: Record<'mtt' | 'poker', TabItem> = {
 }
 
 function resolveCommittedTabs(): TabItem[] {
-  if (isVersionC.value) return candidateTabs.value.map((tab) => ({ ...tab }))
+  if (isVersionCOrD.value) return candidateTabs.value.map((tab) => ({ ...tab }))
   if (!isChannelPackage.value) {
     return candidateTabs.value.map((tab) => ({ ...tab }))
   }
@@ -546,6 +569,7 @@ onBeforeUnmount(() => {
     :class="{
       'bottom-tab--compact': compact,
       'bottom-tab--channel-c': isChannelPackage || isOfficialVersionB,
+      'bottom-tab--channel-d': isVersionD,
       'bottom-tab--official-a': !isChannelPackage && !isOfficialVersionB,
       'bottom-tab--soft-poker': softPokerGlass,
     }"
@@ -952,6 +976,58 @@ onBeforeUnmount(() => {
 
     @include theme-light {
       color: #69beff;
+    }
+  }
+}
+
+.bottom-tab--channel-d {
+  --tabbar-tint: rgba(34, 31, 48, 0.72);
+  --tabbar-fallback-tint: rgba(34, 31, 48, 0.94);
+  --tabbar-rim-top: rgba(205, 174, 255, 0.34);
+  --tabbar-rim-middle: rgba(205, 174, 255, 0.14);
+  --tabbar-rim-bottom: rgba(205, 174, 255, 0.16);
+  --tabbar-body-edge: rgba(42, 38, 58, 0.56);
+  --tabbar-body-center: rgba(29, 27, 41, 0.78);
+
+  @include theme-light {
+    --tabbar-tint: rgba(46, 41, 64, 0.8);
+    --tabbar-fallback-tint: rgba(46, 41, 64, 0.94);
+    --tabbar-rim-top: rgba(220, 206, 255, 0.42);
+    --tabbar-rim-middle: rgba(205, 174, 255, 0.16);
+    --tabbar-rim-bottom: rgba(205, 174, 255, 0.18);
+    --tabbar-body-edge: rgba(54, 48, 76, 0.62);
+    --tabbar-body-center: rgba(38, 34, 54, 0.82);
+  }
+
+  .tab-button {
+    color: #c4c0d0;
+
+    @include theme-light {
+      color: #c4c0d0;
+    }
+  }
+
+  .tab-button.is-active {
+    color: #cdaeff;
+
+    @include theme-light {
+      color: #c8a8ff;
+    }
+  }
+
+  .tab-label {
+    color: inherit;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+
+    @include theme-light {
+      color: inherit;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    }
+  }
+
+  .tab-button.is-active .tab-label {
+    @include theme-light {
+      color: #c8a8ff;
     }
   }
 }

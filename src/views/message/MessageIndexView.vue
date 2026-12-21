@@ -36,7 +36,7 @@ interface BoxItem {
 
 const userInfoStore = useUserInfoStore()
 const gameStore = useGameStore()
-const { isVersionC } = useChannelBottomMenu()
+const { isVersionCOrD } = useChannelBottomMenu()
 const hideDiamondElements = isChannelDiamondFreeMode()
 
 const boxList = ref<BoxItem[]>([
@@ -196,7 +196,7 @@ watch(
   <div class="message-page">
     <div class="title-bar main-primary-header">
       <HeaderBack
-        v-if="isVersionC"
+        v-if="isVersionCOrD"
         class="message-back-header"
         :title="t('UIMine_MsgSystemContent')"
         @back="goBack"

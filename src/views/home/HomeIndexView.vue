@@ -45,7 +45,7 @@ const isChannelPackage = computed(() => {
   void appConfigStore.globalConfig
   return isChannelPackageHost()
 })
-const { isVersionB: isChannelMenuVersionB, isVersionC } = useChannelBottomMenu()
+const { isVersionB: isChannelMenuVersionB, isVersionCOrD } = useChannelBottomMenu()
 const { isOfficialVersionB, lobbyContent } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
@@ -207,8 +207,8 @@ const requestedHomeSection = computed<'mtt' | 'poker' | null>(() => {
     : route.query.section
   return rawSection === 'mtt' || rawSection === 'poker' ? rawSection : null
 })
-watch([isVersionC, requestedHomeSection], ([versionC, section]) => {
-  if (versionC && section) {
+watch([isVersionCOrD, requestedHomeSection], ([versionCOrD, section]) => {
+  if (versionCOrD && section) {
     void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
   }
 }, { immediate: true })
@@ -509,8 +509,8 @@ watch(
 )
 
 async function loadHomeBanners(): Promise<void> {
-  // 版本 C 首页由 ChannelCHome 加载自己的 Banner。
-  if (isVersionC.value) return
+  // 版本 C/D 首页由 ChannelCHome 加载自己的 Banner。
+  if (isVersionCOrD.value) return
   try {
     await fetchLobbyBannerImages()
   } catch (error) {
@@ -631,7 +631,7 @@ onBeforeUnmount(() => {
 
 <template>
   <ChannelCHome
-    v-if="isVersionC || isOfficialVersionB"
+    v-if="isVersionCOrD || isOfficialVersionB"
     :official="isOfficialVersionB"
     :ready="homeContentReady"
     :club-management="canManageChannelClub"

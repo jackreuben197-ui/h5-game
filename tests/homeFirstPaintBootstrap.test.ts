@@ -23,9 +23,9 @@ test('Vue mount is not gated by before-login config or channel landing requests'
   assert.match(entrySource, /mountH5App\(container\)/)
 })
 
-test('the A/B banner waits for the channel menu and skips the version C homepage', () => {
+test('the A/B banner waits for the channel menu and skips the version C/D homepage', () => {
   assert.match(homeSource, /channelClubReady\.then\(loadHomeBanners\)/)
-  assert.match(homeSource, /if \(isVersionC\.value\) return\s+try \{\s+await fetchLobbyBannerImages\(\)/)
+  assert.match(homeSource, /if \(isVersionCOrD\.value\) return\s+try \{\s+await fetchLobbyBannerImages\(\)/)
   assert.match(homeSource, /initialBannersReady\.then\(loadHomeBanners\)/)
 })
 

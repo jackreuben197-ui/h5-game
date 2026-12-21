@@ -82,6 +82,15 @@ const loadingMore = ref(false)
 const hasMore = ref(true)
 const offset = ref(0)
 const handCards = ref<HandCard[]>([])
+const handCardTitles = computed(
+  () =>
+    new Map(
+      handCards.value.map((card) => [
+        card.id,
+        card.handRecord ? buildCardTitle(card.handRecord) : card.title,
+      ]),
+    ),
+)
 
 // ── 缓存（IndexedDB h5_replay）──────────────────────────────────────────────
 // key 形如 `${game}_${mode}`，game ∈ texas/sixplus/omaha，mode ∈ recent/collected。
@@ -422,7 +431,7 @@ onMounted(() => {
             </div>
             <!-- 标题包含服务端牌局描述的富文本样式，需要保留 HTML 渲染。 -->
             <!-- eslint-disable-next-line vue/no-v-html -->
-            <div class="title" v-html="card.title"></div>
+            <div class="title" v-html="handCardTitles.get(card.id) ?? card.title"></div>
           </div>
           <div class="line"></div>
           <div class="bottom-row">

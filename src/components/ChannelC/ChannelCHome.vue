@@ -25,6 +25,7 @@ import { useChannelCFilters } from '@/composables/useChannelCFilters'
 import { useChannelCDataReady } from '@/composables/useChannelCDataReady'
 import { useChannelCNavigation } from '@/composables/useChannelCNavigation'
 import { useChannelCVersionRouting } from '@/composables/useChannelCVersionRouting'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { useCasinoGameLaunch } from '@/composables/useCasinoGameLaunch'
 import { useRoomListStore } from '@/stores/roomList'
@@ -72,6 +73,8 @@ const { officialLink, lobbyWallet, lobbyContent } = useOfficialWebsite()
 const lobbyMode = computed(() => props.official && Boolean(lobbyWallet.value))
 const lobbyClubId = computed(() => lobbyWallet.value?.lobby_wallet_club_id ?? 0)
 const emptyLobbyGames: OfficialLobbyGames = { records: [], byType: {} }
+const { isVersionD } = useChannelBottomMenu()
+const isChannelD = computed(() => !props.official && isVersionD.value)
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
 const {
@@ -426,6 +429,7 @@ watch(
     <ChannelCHeader
       v-if="official || section === 'home'"
       :official="official"
+      :version-d="isChannelD"
       :banners="banners"
       :banner-loaded="isBannerLoaded"
       :refresh-banner="refreshLobbyBanner"
@@ -505,6 +509,7 @@ watch(
         :desktop-icon-url="official ? officialLink?.desktop_icon : club?.safari_icon_url"
         :official="official"
         :game-slots="lobbyMode"
+        :version-d="isChannelD"
         :joining-id="joiningId"
         @join="joinRoom"
         @open="openMatch"
@@ -644,6 +649,11 @@ watch(
   background: #02cfbb;
   font: inherit;
   cursor: pointer;
+
+  @include version-d {
+    background: var(--c-d-btn-bg);
+    color: var(--c-d-btn-text);
+  }
 }
 .c-content-enter-active {
   transition:

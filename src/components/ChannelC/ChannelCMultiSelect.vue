@@ -80,6 +80,8 @@ function selectAll() {
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/mixins' as *;
+
 .c-multiselect {
   display: flex;
   align-items: center;
@@ -98,6 +100,16 @@ function selectAll() {
   line-height: 1;
   cursor: pointer;
 
+  @include version-d-dark {
+    background: #bca4ff;
+    color: #14181f;
+  }
+
+  @include version-d-light {
+    background: #7455d8;
+    color: #fff;
+  }
+
   span {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -106,6 +118,10 @@ function selectAll() {
   &.selected {
     background: #02cfbb;
     color: #fff;
+
+    @include version-d {
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+    }
   }
 }
 .c-multiselect-chevron {
@@ -160,6 +176,14 @@ function selectAll() {
   }
   &[aria-pressed='true'] {
     color: #02cfbb;
+
+    @include version-d {
+      box-shadow: inset 0 0 0 2px #7455d8;
+
+      .van-icon {
+        color: #7455d8;
+      }
+    }
   }
 }
 </style>

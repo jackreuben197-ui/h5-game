@@ -4,6 +4,7 @@ import type { ExtendGameRecord } from '@/api/casino'
 import type { MttListRecord, RoomRecord } from '@/api/models/roomcenter'
 import { buildWaterfallColumns, type LobbyCard } from '@/features/channelC/model'
 import ChannelCPokerCard from './ChannelCPokerCard.vue'
+import ChannelDPokerCard from './ChannelDPokerCard.vue'
 import ChannelCMttCard from './ChannelCMttCard.vue'
 import ChannelCGameCard from './ChannelCGameCard.vue'
 
@@ -14,6 +15,7 @@ const props = defineProps<{
   desktopIconUrl?: string
   official?: boolean
   gameSlots?: boolean
+  versionD?: boolean
   joiningId?: string | null
 }>()
 defineEmits<{
@@ -50,7 +52,14 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateColumnCount)
 })
 
-const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.value, props.official, props.gameSlots),
+const columns = computed(() =>
+  buildWaterfallColumns(
+    props.cards,
+    columnCount.value,
+    props.official,
+    props.gameSlots,
+    props.versionD,
+  ),
 )
 </script>
 
@@ -63,8 +72,15 @@ const columns = computed(() => buildWaterfallColumns(props.cards, columnCount.va
   >
     <div v-for="(column, index) in columns" :key="index" class="c-waterfall-column">
       <template v-for="card in column" :key="card.key">
+        <ChannelDPokerCard
+          v-if="card.kind === 'poker' && versionD"
+          :room="card.room"
+          :now="now"
+          :joining="joiningId === String(card.room.rid)"
+          @join="$emit('join', $event)"
+        />
         <ChannelCPokerCard
-          v-if="card.kind === 'poker'"
+          v-else-if="card.kind === 'poker'"
           :room="card.room"
           :now="now"
           :desktop-icon-url="desktopIconUrl"

@@ -17,10 +17,13 @@ import {
 } from '@/utils/multiLanguageTemplate'
 import ChannelCWaterfall from './ChannelCWaterfall.vue'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 
 const router = useRouter()
 const route = useRoute()
 const { isOfficialVersionB, officialLink, lobbyWallet, lobbyContent } = useOfficialWebsite()
+const { isVersionD } = useChannelBottomMenu()
+const isChannelD = computed(() => !isOfficialVersionB.value && isVersionD.value)
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchInput = ref<HTMLInputElement | null>(null)
 const dataReady = useChannelCDataReady()
@@ -114,6 +117,7 @@ onBeforeUnmount(() => clearInterval(clock))
           :label="t('club_join_2')"
           :desktop-icon-url="isOfficialVersionB ? officialLink?.desktop_icon : club?.safari_icon_url"
           :official="isOfficialVersionB"
+          :version-d="isChannelD"
           :joining-id="joiningId"
           @join="joinRoom"
           @open="openMatch"
@@ -227,6 +231,10 @@ onBeforeUnmount(() => clearInterval(clock))
   font-weight: 900;
   line-height: 1.5;
   cursor: pointer;
+
+  @include version-d {
+    color: var(--c-brand);
+  }
 }
 .c-search-body {
   display: flex;

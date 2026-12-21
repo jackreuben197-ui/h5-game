@@ -388,6 +388,38 @@
     height: 86.2px;
   }
 
+  html[data-main-layout='content'] .club-lobby-page .club-quick-card--members {
+    padding: 11px 14px 12px;
+    border-radius: 24px;
+  }
+
+  html[data-main-layout='content'] .club-lobby-page .quick-members-title {
+    font-size: 15px;
+  }
+
+  html[data-main-layout='content'] .club-lobby-page .quick-members-avatar {
+    width: 28px;
+    height: 28px;
+    border-width: 1.5px;
+  }
+
+  html[data-main-layout='content'] .club-lobby-page .quick-members-avatar + .quick-members-avatar {
+    margin-left: -8px;
+  }
+
+  html[data-main-layout='content'] .club-lobby-page .quick-members-meta {
+    gap: 4px;
+  }
+
+  html[data-main-layout='content'] .club-lobby-page .quick-members-count {
+    font-size: 14px;
+  }
+
+  html[data-main-layout='content'] .club-lobby-page .quick-members-arrow {
+    width: 7px;
+    height: 12px;
+  }
+
   html[data-main-layout='content'] .club-lobby-page .quick-card-title {
     font-size: 16.7px;
   }

@@ -12,6 +12,10 @@ import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssocia
 import logo from '@/assets/channelC/logo-party-holdem.png'
 import logoTextDark from '@/assets/channelC/logo-party-holdem-text-dark.png'
 import search from '@/assets/channelC/search.svg'
+import searchDLight from '@/assets/channelD/search-light.svg'
+import searchDDark from '@/assets/channelD/search-dark.svg'
+import themeMoonD from '@/assets/channelD/theme-moon.svg'
+import themeSunD from '@/assets/channelD/theme-sun.svg'
 import messageLight from '@/assets/channelC/message.svg'
 import messageDark from '@/assets/channelC/message-dark.svg'
 import defaultAvatar from '@/assets/images/default_avatar.png'
@@ -39,6 +43,7 @@ import inviteShareLight from '@/assets/channelC/invite-share-light.webp'
 
 const props = defineProps<{
   official?: boolean
+  versionD?: boolean
   banners: LobbyBanner[]
   bannerLoaded: boolean
   clubName: string
@@ -58,7 +63,13 @@ const balanceText = computed(() =>
   balance.value === undefined ? '—' : balanceFormatter.format(balance.value / 100),
 )
 const router = useRouter()
-const { isDark } = useTheme()
+const { isDark, setModeAnimated } = useTheme()
+const targetThemeLabel = computed(() =>
+  isDark.value ? t('UIComponent_Text9') : t('UIComponent_Text10'),
+)
+function toggleTheme() {
+  setModeAnimated(isDark.value ? 'light' : 'dark')
+}
 const user = useUserInfoStore()
 const gameStore = useGameStore()
 const avatar = computed(() => user.userInfo?.user?.avatar || defaultAvatar)
@@ -82,23 +93,28 @@ const officialActions: Array<QuickAction<ChannelCAction | 'news' | 'shop'>> = [
   { key: 'support', label: 'UIChannelC_Support', dark: supportDark, light: supportLight },
 ]
 const visibleActions = computed<Array<QuickAction<ChannelCAction | 'news' | 'shop'>>>(() =>
-  props.official
-    ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
-    : actions.filter(
-        (action) =>
-          isChannelCActionVisible(action.key, user.channelDefaultClub) &&
-          !gameStore.isPartnerFeatureHidden(
-            action.key === 'support'
-              ? 'customer_service'
-              : action.key === 'invite'
-                ? 'invite'
-                : 'activity',
-          ),
-      ),
+  props.versionD
+    ? []
+    : props.official
+      ? officialActions.filter(
+          (action) => action.key !== 'notice' || isOfficialActivityEnabled.value,
+        )
+      : actions.filter(
+          (action) =>
+            isChannelCActionVisible(action.key, user.channelDefaultClub) &&
+            !gameStore.isPartnerFeatureHidden(
+              action.key === 'support'
+                ? 'customer_service'
+                : action.key === 'invite'
+                  ? 'invite'
+                  : 'activity',
+            ),
+        ),
 )
 
 const showShareInvite = computed(
   () =>
+    !props.versionD &&
     !props.official &&
     isChannelCActionVisible('share', user.channelDefaultClub) &&
     !gameStore.isPartnerFeatureHidden('invite'),
@@ -120,7 +136,14 @@ function openLobbyRecharge() {
 </script>
 
 <template>
-  <header class="c-header" :class="{ 'c-header--channel': !official, 'c-header--lobby-wallet': lobbyWalletClubId }">
+  <header
+    class="c-header"
+    :class="{
+      'c-header--channel': !official,
+      'c-header--version-d': versionD,
+      'c-header--lobby-wallet': lobbyWalletClubId,
+    }"
+  >
     <div class="c-logo" role="img" :aria-label="homeLogo ? logoLabel : 'PARTY HOLDEM'">
       <img v-if="homeLogo" class="c-logo-cms" :src="homeLogo" alt="" />
       <template v-else-if="isDark">
@@ -146,16 +169,30 @@ function openLobbyRecharge() {
       </button>
       <GuestAuthActions class="c-auth-actions" />
       <button
+        v-if="versionD"
+        type="button"
+        class="c-theme-btn"
+        :aria-label="
+          t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
+        "
+        :title="
+          t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
+        "
+        @click="toggleTheme"
+      >
+        <img :src="isDark ? themeSunD : themeMoonD" alt="" />
+      </button>
+      <button
         v-if="gameStore.isRealUser"
         type="button"
         class="c-search"
         :aria-label="t('search')"
         @click="router.push('/channel/search')"
       >
-        <img :src="search" alt="" />
+        <img :src="versionD ? (isDark ? searchDDark : searchDLight) : search" alt="" />
       </button>
       <button
-        v-if="gameStore.isRealUser && !official"
+        v-if="gameStore.isRealUser && !official && !versionD"
         type="button"
         class="c-message"
         :aria-label="t('UIMine_MsgSystemContent')"
@@ -220,7 +257,7 @@ function openLobbyRecharge() {
       :refresh="refreshBanner"
     />
     <ChannelCThemeSwitch
-      v-if="!showQuickRow"
+      v-if="!showQuickRow && !versionD"
       class="c-banner-theme-switch"
       @pointerdown.stop
       @touchstart.stop
@@ -371,7 +408,8 @@ function openLobbyRecharge() {
   border-radius: 0.18rem;
   cursor: pointer;
 }
-.c-search {
+.c-search,
+.c-theme-btn {
   width: 0.82rem;
   height: 0.82rem;
   background: rgba(255, 255, 255, 0.12);
@@ -382,6 +420,35 @@ function openLobbyRecharge() {
   img {
     width: 0.4615rem;
     height: 0.4615rem;
+  }
+}
+.c-header--version-d {
+  .c-header-actions {
+    gap: 0.154rem;
+  }
+  .c-theme-btn,
+  .c-search {
+    background: linear-gradient(118deg, rgb(96, 83, 117) 0%, rgb(59, 52, 78) 100%);
+    box-shadow:
+      0 2px 2px rgba(56, 32, 80, 0.18),
+      inset 0 0.8px 1px rgba(255, 255, 255, 0.35);
+
+    img {
+      width: 0.462rem;
+      height: 0.462rem;
+      display: block;
+    }
+
+    @include theme-light-own {
+      background: linear-gradient(118deg, rgb(250, 248, 255) 0%, rgb(234, 228, 252) 100%);
+    }
+  }
+  .c-header-actions .c-user {
+    border-color: #e3ebf6;
+    background: #f3f4f6;
+    @include theme-light-own {
+      border-color: #394353;
+    }
   }
 }
 .c-message {

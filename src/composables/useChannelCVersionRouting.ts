@@ -8,7 +8,7 @@ export function useChannelCVersionRouting() {
   const route = useRoute()
   const router = useRouter()
   const user = useUserInfoStore()
-  const { isVersionC } = useChannelBottomMenu()
+  const { isVersionCOrD, isVersionD } = useChannelBottomMenu()
   const legacyToC: Record<string, string> = {
     'game-list': 'channel-c-poker',
     'match-index': 'channel-c-mtt',
@@ -18,10 +18,10 @@ export function useChannelCVersionRouting() {
     'channel-c-mtt': 'match-index',
   }
   watch(
-    [isVersionC, () => user.channelDefaultClub, () => route.name],
-    ([versionC, club, name]) => {
-      if (!club) return
-      const target = (versionC ? legacyToC : cToLegacy)[String(name)]
+    [isVersionCOrD, isVersionD, () => user.channelDefaultClub, () => route.name],
+    ([versionCOrD, versionD, club, name]) => {
+      if (!versionD && !club) return
+      const target = (versionCOrD ? legacyToC : cToLegacy)[String(name)]
       if (target) void router.replace({ name: target, query: route.query })
     },
     { immediate: true },

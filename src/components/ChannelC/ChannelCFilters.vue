@@ -80,6 +80,8 @@ const mttOptions = [
 </template>
 
 <style scoped lang="scss">
+@use '@/styles/mixins' as *;
+
 .c-filter-row {
   position: sticky;
   top: 0;
@@ -121,6 +123,16 @@ const mttOptions = [
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
+
+  @include version-d-dark {
+    background: #373448;
+    color: #fff;
+  }
+
+  @include version-d-light {
+    background: #fff;
+    color: #181c23;
+  }
 }
 .c-filter-row--poker .c-filter {
   padding-inline: 0.108rem;
@@ -128,6 +140,10 @@ const mttOptions = [
 .c-filter.selected {
   background: #02cfbb;
   color: #fff;
+
+  @include version-d {
+    box-shadow: inset 0 0 0 2px var(--c-brand);
+  }
 }
 @media (min-width: 600px) {
   .c-filter-row {

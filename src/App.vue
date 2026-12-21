@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { peekPartnerLaunchParams } from '@/session/partnerParams'
-import { computed, defineAsyncComponent } from 'vue'
+import { computed, defineAsyncComponent, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { H5_LOGIN_CONTEXT } from '@bridge-protocol'
 import GlobalCsOrderFloat from '@/components/GlobalCsOrderFloat/GlobalCsOrderFloat.vue'
@@ -15,7 +15,7 @@ import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 
 const route = useRoute()
 const gameStore = useGameStore()
-const { isChannelPackage, isVersionB } = useChannelBottomMenu()
+const { isChannelPackage, isVersionB, isVersionD } = useChannelBottomMenu()
 const standaloneTab = computed(() =>
   (route.name === 'wallet' && isChannelPackage.value) || (route.name === 'casino' && isVersionB.value),
 )
@@ -26,6 +26,19 @@ const keptAliveRouteViews = computed<string[]>(() => {
     route.matched.length === 1 && (route.path === '/wallet' || route.path.startsWith('/wallet/'))
   return isMainLayoutRoute || isWalletRoute || standaloneTab.value ? ['MainLayoutView'] : []
 })
+
+watch(
+  isVersionD,
+  (active) => {
+    if (typeof document === 'undefined') return
+    if (active) {
+      document.documentElement.setAttribute('data-channel-version', 'd')
+    } else {
+      document.documentElement.removeAttribute('data-channel-version')
+    }
+  },
+  { immediate: true },
+)
 const hasRealUserSession = computed(() => gameStore.isRealUser)
 const shouldMountRechargeRewardPopup = computed(
   () =>

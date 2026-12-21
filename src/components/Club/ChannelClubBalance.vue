@@ -72,6 +72,26 @@ const balanceText = computed(() => balanceFormatter.format(clubBalance.value))
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  @include version-d {
+    background: transparent;
+    padding: 0 0.06rem;
+    color: #eeeef2;
+    font-size: 0.295rem;
+
+    strong {
+      color: #eff5ff;
+      font-size: 0.333rem;
+    }
+  }
+
+  @include version-d-light {
+    color: #33362d;
+
+    strong {
+      color: #333e51;
+    }
+  }
 }
 
 .club-balance__amount {

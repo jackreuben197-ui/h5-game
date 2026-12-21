@@ -37,11 +37,17 @@ const {
   getPokerKind,
   sortChannelCMtt,
 } = await import('../src/features/channelC/model.ts')
-const { getOccupiedSeats, roomDescription, getRoomTimeText, getRoomBuyIn } = await import(
-  '../src/features/channelC/pokerCard.ts'
-)
+const {
+  getOccupiedSeats,
+  getVerticalTableSeats,
+  roomDescription,
+  getRoomTimeText,
+  getRoomElapsedTimeText,
+  getRoomBuyIn,
+} = await import('../src/features/channelC/pokerCard.ts')
 hooks.deregister()
 const { resolveChannelMenu } = await import('../src/features/channelC/menu.ts')
+const { isPartnerVersionD } = await import('../src/session/partnerParams.ts')
 
 test('channel menu follows the server enum with A as the unconfigured default', () => {
   assert.equal(resolveChannelMenu({ h5_menu: 1 }), 1)
@@ -49,6 +55,53 @@ test('channel menu follows the server enum with A as the unconfigured default', 
   assert.equal(resolveChannelMenu({ h5_menu: 3 }), 3)
   assert.equal(resolveChannelMenu(null), 2)
   assert.equal(resolveChannelMenu({ h5_menu: 0 }), 2)
+})
+
+test('third-party partner sessions always activate version D regardless of h5_menu', () => {
+  assert.equal(isPartnerVersionD({ isPartnerUser: false, partnerInitializing: false }), false)
+  assert.equal(isPartnerVersionD({ isPartnerUser: true, partnerInitializing: false }), true)
+  assert.equal(isPartnerVersionD({ isPartnerUser: false, partnerInitializing: true }), true)
+})
+
+test('version D vertical poker card helpers compute elapsed time, 2-9 seats, and taller waterfall heights', () => {
+  const startedAt = now - 90 * 60 * 1000
+  const runningRoom = room(201, {
+    seat_count: 6,
+    play_duration: 7200,
+    start_time: Math.floor(startedAt / 1000),
+    room_intro: '六人桌无限注德州',
+    room_features: '语音畅聊',
+    users: [
+      { seat: 1, name: 'A', avatar: 'a.png' },
+      { seat: 4, name: 'B', avatar: 'b.png' },
+    ],
+  })
+  assert.equal(getRoomElapsedTimeText(runningRoom, now), '1h30m/2h')
+
+  const seats6 = getVerticalTableSeats(runningRoom)
+  assert.equal(seats6.length, 6)
+  assert.equal(seats6[0]?.user?.name, 'A')
+  assert.equal(seats6[1]?.user, null)
+  assert.equal(seats6[3]?.user?.name, 'B')
+
+  for (const count of [2, 3, 4, 5, 6, 7, 8, 9]) {
+    const slots = getVerticalTableSeats(room(200 + count, { seat_count: count, users: [] }))
+    assert.equal(slots.length, count)
+  }
+
+  const cardWithDesc = { key: 'poker-201', kind: 'poker' as const, room: runningRoom }
+  const cardWithoutDesc = {
+    key: 'poker-202',
+    kind: 'poker' as const,
+    room: room(202, { seat_count: 8 }),
+  }
+  const nineSeatCard = {
+    key: 'poker-203',
+    kind: 'poker' as const,
+    room: room(203, { seat_count: 9 }),
+  }
+  assert.ok(estimateCardHeight(cardWithDesc, false, true) > estimateCardHeight(cardWithoutDesc, false, true))
+  assert.ok(estimateCardHeight(nineSeatCard, false, true) > estimateCardHeight(cardWithoutDesc, false, true))
 })
 
 const now = Date.parse('2026-10-27T08:00:00Z')

@@ -223,14 +223,20 @@ export function matchesMttFilter(match: MttListRecord, filter: MttFilter): boole
   return true
 }
 
-export function estimateCardHeight(card: LobbyCard, official = false): number {
+export function estimateCardHeight(card: LobbyCard, official = false, versionD = false): number {
   if (card.kind === 'game') return (card.size ? GAME_ARTWORK_HEIGHT[card.size] : 146.25) + 26.7
-  return card.kind === 'mtt'
-    ? MTT_ARTWORK_HEIGHT[card.size] + 60
-    : 92.5 +
-        34 +
-        roomDescription(card.room).length * 19 +
-        (official && getRoomBuyIn(card.room) / 100 >= 1000 ? 15 : 0)
+  if (card.kind === 'mtt') return MTT_ARTWORK_HEIGHT[card.size] + 60
+  if (versionD) {
+    const descCount = roomDescription(card.room).length
+    const artHeight = Number(card.room.seat_count) >= 9 ? 255 : 233
+    return artHeight + 55 + (descCount > 0 ? 8 + descCount * 19 : 0)
+  }
+  return (
+    92.5 +
+    34 +
+    roomDescription(card.room).length * 19 +
+    (official && getRoomBuyIn(card.room) / 100 >= 1000 ? 15 : 0)
+  )
 }
 
 function findStaggeredCard(
@@ -238,13 +244,15 @@ function findStaggeredCard(
   neighborHeight: number,
   official: boolean,
   gameSlots: boolean,
+  versionD: boolean,
 ): number {
   const window = queue.slice(0, WATERFALL_LOOKAHEAD)
   const firstGame = gameSlots ? window.findIndex((card) => card.kind === 'game') : -1
   const index = (firstGame >= 0 ? window.slice(0, firstGame) : window)
     .findIndex(
       (card) =>
-        Math.abs(estimateCardHeight(card, official) - neighborHeight) >= WATERFALL_MIN_STAGGER,
+        Math.abs(estimateCardHeight(card, official, versionD) - neighborHeight) >=
+        WATERFALL_MIN_STAGGER,
     )
   return Math.max(index, 0)
 }
@@ -255,6 +263,7 @@ export function buildWaterfallColumns(
   columnCount = 2,
   official = false,
   gameSlots = false,
+  versionD = false,
 ): LobbyCard[][] {
   const count = Math.max(1, Math.floor(columnCount))
   const columns: LobbyCard[][] = Array.from({ length: count }, () => [])
@@ -266,9 +275,11 @@ export function buildWaterfallColumns(
     const column = heights.indexOf(Math.min(...heights))
     const neighbor = column === 0 ? 1 : column - 1
     const aligned = count > 1 && Math.abs(lastTop[neighbor]! - heights[column]!) < 1
-    const index = aligned ? findStaggeredCard(queue, lastHeight[neighbor]!, official, gameSlots) : 0
+    const index = aligned
+      ? findStaggeredCard(queue, lastHeight[neighbor]!, official, gameSlots, versionD)
+      : 0
     const card = queue.splice(index, 1)[0]!
-    const height = estimateCardHeight(card, official)
+    const height = estimateCardHeight(card, official, versionD)
     columns[column]!.push(card)
     lastTop[column] = heights[column]!
     lastHeight[column] = height

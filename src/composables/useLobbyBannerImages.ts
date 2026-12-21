@@ -3,6 +3,7 @@ import { postBeforeLoginConfigApi } from '@/api/config'
 import { postMiscBannerListApi } from '@/api/misc'
 import type { MiscBannerListBannerInfo } from '@/api/models/misc'
 import { resolveChannelMenu } from '../features/channelC/menu.ts'
+import { isPartnerVersionD } from '../session/partnerParams.ts'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { FALLBACK_SERVER_LANG, getLocale, toServerLang } from '@/i18n'
@@ -252,7 +253,8 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
     ? (userInfoStore.channelDefaultClub ?? userInfoStore.currentClub)
     : null
   const resolveVariant = (club: typeof initialClub): LobbyBannerVariant =>
-    forcedVariant ?? (resolveChannelMenu(club) === 3 ? 'c' : 'ab')
+    forcedVariant ??
+    (isPartnerVersionD(gameStore) || resolveChannelMenu(club) === 3 ? 'c' : 'ab')
   const initialRuntimeKey = createRuntimeBannerKey(
     getLobbyBannerLang(),
     getDisplayScene(),

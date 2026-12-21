@@ -125,7 +125,8 @@ const appConfigStore = useAppConfigStore()
 const gameStore = useGameStore()
 const gameLaunchStore = useGameLaunchStore()
 const { visibleRooms, visibleMatches } = useLobbyFeed()
-const { isChannelPackage, isVersionB, isVersionC } = useChannelBottomMenu()
+const { isChannelPackage, isVersionB, isVersionC, isVersionD, isVersionCOrD } =
+  useChannelBottomMenu()
 const isOfficialNewHome = computed(
   () => !isChannelPackage.value && appConfigStore.h5HomeVersion === 1,
 )
@@ -489,9 +490,9 @@ const requestedHomeSection = computed<'mtt' | 'poker' | null>(() => {
   return rawSection === 'mtt' || rawSection === 'poker' ? rawSection : null
 })
 watch(
-  [isVersionC, requestedHomeSection],
-  ([versionC, section]) => {
-    if (versionC && section) {
+  [isVersionCOrD, requestedHomeSection],
+  ([versionCOrD, section]) => {
+    if (versionCOrD && section) {
       void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
     }
   },
@@ -912,8 +913,8 @@ watch(
 )
 
 async function loadHomeBanners(): Promise<void> {
-  // 版本 C 首页由 ChannelCHome 加载自己的 Banner。
-  if (isVersionC.value) return
+  // 版本 C/D 首页由 ChannelCHome 加载自己的 Banner。
+  if (isVersionCOrD.value) return
   try {
     await fetchLobbyBannerImages()
   } catch (error) {
@@ -1012,7 +1013,7 @@ async function bootstrapHomeContent(): Promise<void> {
       console.warn('[home] preload casino data failed:', e)
     })
 
-  if (isVersionC.value) {
+  if (isVersionCOrD.value) {
     try {
       await useLobbyBannerImages('c').fetchLobbyBannerImages()
     } catch (error) {
@@ -1082,8 +1083,8 @@ onBeforeUnmount(() => {
 
 <template>
   <ChannelCHome
-    v-if="isHomeLayoutReady && (isVersionC || isOfficialVersionB)"
-    :official="isOfficialVersionB"
+    v-if="isHomeLayoutReady && (isVersionCOrD || isOfficialVersionB)"
+    :official="isOfficialVersionB && !isVersionD"
     :ready="homeContentReady"
     :club-management="canManageChannelClub"
   />

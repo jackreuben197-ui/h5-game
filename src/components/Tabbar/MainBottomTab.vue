@@ -38,8 +38,16 @@ function toSafeInt(value: unknown): number {
   return Number.isFinite(num) ? Math.floor(num) : 0
 }
 
-const { isChannelPackage, channelClub, isVersionB, isVersionC, hasPoker, hasMtt } =
-  useChannelBottomMenu()
+const {
+  isChannelPackage,
+  channelClub,
+  isVersionB,
+  isVersionC,
+  isVersionD,
+  isVersionCOrD,
+  hasPoker,
+  hasMtt,
+} = useChannelBottomMenu()
 const appConfigStore = useAppConfigStore()
 const { isOfficialVersionB } = useOfficialWebsite()
 
@@ -67,6 +75,34 @@ const candidateTabs = computed<TabItem[]>(() => {
       return [item]
     })
 
+  if (isVersionD.value) {
+    return filterPartnerTabs([
+      {
+        key: 'home',
+        label: t('UIChannelC_Home'),
+        path: '/home',
+        icon: 'home',
+      },
+      {
+        key: 'poker',
+        label: t('UITexasReport_Label_AllBarPZ'),
+        path: '/channel/tables',
+        icon: 'pokerC',
+      },
+      {
+        key: 'mtt',
+        label: t('UITabbarMatch'),
+        path: '/channel/matches',
+        icon: 'mtt',
+      },
+      {
+        key: 'mine',
+        label: t('UIMine_title'),
+        path: '/mine',
+        icon: 'mine',
+      },
+    ])
+  }
   if (isOfficialVersionB.value) {
     return filterPartnerTabs([
       { key: 'home', label: t('UILobby_Menu_menu_btn_lobby'), path: '/home', icon: 'home' },
@@ -235,7 +271,7 @@ const hasCasinoData = computed(() => channelClubId.value > 0 && casinoStore.game
 // 当前激活项索引：用于驱动顶部凸起在当前 tab 数量间平滑移动。
 const activeTabKey = computed<MainTabKey>(() => {
   if (isOfficialVersionB.value && route.meta.tabKey === 'club') return 'friendsTable'
-  if (isVersionC.value && route.name === 'lobby') {
+  if (isVersionCOrD.value && route.name === 'lobby') {
     return 'home'
   }
   if (isVersionB.value && route.name === 'lobby') {
@@ -298,7 +334,7 @@ const stableDynamicItems: Record<'mtt' | 'poker', TabItem> = {
 }
 
 function resolveCommittedTabs(): TabItem[] {
-  if (isVersionC.value) return candidateTabs.value.map(tab => ({ ...tab }))
+  if (isVersionCOrD.value) return candidateTabs.value.map((tab) => ({ ...tab }))
   if (!isChannelPackage.value) {
     if (!appConfigStore.officialLinkReady) return []
     return candidateTabs.value.map((tab) => ({ ...tab }))
@@ -558,6 +594,7 @@ onBeforeUnmount(() => {
   <nav
     class="bottom-tab"
     data-app-overlay
+    :class="{ 'bottom-tab--channel-d': isVersionD }"
     :aria-label="t('UITabbar_Text')"
   >
     <svg
@@ -827,6 +864,19 @@ onBeforeUnmount(() => {
 .tab-icon-mask--poker-c {
   -webkit-mask: url('@/assets/channelC/poker-tab.svg') center / contain no-repeat;
   mask: url('@/assets/channelC/poker-tab.svg') center / contain no-repeat;
+}
+
+.bottom-tab--channel-d {
+  --tabbar-surface: rgba(34, 31, 48, 0.72);
+  --tabbar-border: rgba(205, 174, 255, 0.34);
+  --tabbar-item: #c4c0d0;
+  --tabbar-item-active: #cdaeff;
+}
+
+html[data-theme='light'] .bottom-tab--channel-d {
+  --tabbar-surface: rgba(46, 41, 64, 0.8);
+  --tabbar-border: rgba(220, 206, 255, 0.42);
+  --tabbar-item-active: #c8a8ff;
 }
 
 .tab-icon-mask--mini-game {

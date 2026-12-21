@@ -36,7 +36,7 @@ const tabsStore = useMainTabsStore()
 const appConfigStore = useAppConfigStore()
 const userInfoStore = useUserInfoStore()
 const { setLocale, locale } = useTextI18n()
-const { isVersionB, isVersionC, isChannelPackage } = useChannelBottomMenu()
+const { isVersionB, isVersionCOrD, isChannelPackage } = useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 主容器背景图：全页面共用一张底图，首页使用 main_bg2.png。
@@ -68,7 +68,7 @@ const isSearchRoute = computed(() => route.name === 'channel-c-search')
 const hideBottomMenu = computed(
   () =>
     isSearchRoute.value ||
-    (isVersionC.value && route.name === 'message') ||
+    (isVersionCOrD.value && route.name === 'message') ||
     (isOfficialVersionB.value && route.name === 'club'),
 )
 const bottomMenu = ref<InstanceType<typeof MainBottomTab> | null>(null)
@@ -142,10 +142,10 @@ function paneClasses(location: RouteLocationNormalizedLoaded) {
     'is-message': location.meta.tabKey === 'message', 'is-mine': location.meta.tabKey === 'mine',
     'is-friends-table': location.meta.tabKey === 'friendsTable',
     'main-layout--home': home, 'main-layout--pure-black': home,
-    'main-layout--channel-c': search || ((isVersionC.value || isOfficialVersionB.value) && (home || channel)),
+    'main-layout--channel-c': search || ((isVersionCOrD.value || isOfficialVersionB.value) && (home || channel)),
     'main-layout--channel-c-list': ['channel-c-mtt', 'channel-c-poker'].includes(String(location.name)),
     'main-layout--search': search, 'main-layout--home-bg': home || search,
-    'main-layout--without-tabs': search || (isVersionC.value && location.name === 'message') ||
+    'main-layout--without-tabs': search || (isVersionCOrD.value && location.name === 'message') ||
       (isOfficialVersionB.value && location.name === 'club'),
     'main-layout--primary': primary, 'main-layout--guest': isGuestPreview.value,
     'main-layout--authenticated': primary && !isGuestPreview.value, 'is-version-b': isVersionB.value,

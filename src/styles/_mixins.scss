@@ -168,6 +168,24 @@ $upstream-light-enabled: false;
   }
 }
 
+@mixin version-d {
+  html[data-channel-version='d'] & {
+    @content;
+  }
+}
+
+@mixin version-d-light {
+  html[data-channel-version='d'][data-theme='light'] & {
+    @content;
+  }
+}
+
+@mixin version-d-dark {
+  html[data-channel-version='d'][data-theme='dark'] & {
+    @content;
+  }
+}
+
 // 对齐牌桌 dialog-glass.css 的半透明底色和边缘高光，描边使用内阴影避免影响尺寸。
 @mixin table-dialog-glass {
   background: linear-gradient(

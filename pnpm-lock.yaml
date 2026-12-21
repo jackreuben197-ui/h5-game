@@ -18,8 +18,8 @@ importers:
         specifier: git+ssh://git@github.com/jackreuben197-ui/h5-cc-bridge.git#dev_merge_1002
         version: https://codeload.github.com/jackreuben197-ui/h5-cc-bridge/tar.gz/11736ea1ad5ac724d42cbef78cd56004d91cde94
       '@silenthill/h5-cc-i18n':
-        specifier: github:jackreuben197-ui/h5-cc-i18n#dev_merge_1210
-        version: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/6bbabb309a46a1be7d2ed5f6bab870ca77d8135f
+        specifier: github:jackreuben197-ui/h5-cc-i18n#dev_merge_1221
+        version: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/76c77c14ce25ca9ce450f05a1381c155ac41e867
       '@vueuse/core':
         specifier: ^14.2.1
         version: 14.2.1(vue@3.5.32(typescript@6.0.2))
@@ -1064,8 +1064,8 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-arb68xdqzvMuXQeST8pnE+iveyNVzC9Gq2Jdtrss+XSTzUd2e66fTHAU1E3Vnz0jmdbfkhJ8mzcbDFIF4onduQ==, tarball: https://codeload.github.com/jackreuben197-ui/h5-cc-bridge/tar.gz/11736ea1ad5ac724d42cbef78cd56004d91cde94}
     version: 0.1.0
 
-  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/6bbabb309a46a1be7d2ed5f6bab870ca77d8135f':
-    resolution: {gitHosted: true, integrity: sha512-4aYQvX6uW5wf5Y4zogiQRPDJSnpAkwxWZwNRqBura2Bf+cB9T2YwroJXHonFnklzf2F05s20wx8v+bmALjdbbQ==, tarball: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/6bbabb309a46a1be7d2ed5f6bab870ca77d8135f}
+  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/76c77c14ce25ca9ce450f05a1381c155ac41e867':
+    resolution: {gitHosted: true, integrity: sha512-z6ScHFM7wbb3qhsM8NmJMMluxX5mPaR4tba2loPMvPmXsjhUYV0RJV1YDiKANE9J/jfFFS8b33VdfnRtQz/EPA==, tarball: https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/76c77c14ce25ca9ce450f05a1381c155ac41e867}
     version: 1.0.0
 
   '@tybys/wasm-util@0.10.1':
@@ -3497,7 +3497,7 @@ snapshots:
 
   '@silenthill/h5-cc-bridge@https://codeload.github.com/jackreuben197-ui/h5-cc-bridge/tar.gz/11736ea1ad5ac724d42cbef78cd56004d91cde94': {}
 
-  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/6bbabb309a46a1be7d2ed5f6bab870ca77d8135f': {}
+  '@silenthill/h5-cc-i18n@https://codeload.github.com/jackreuben197-ui/h5-cc-i18n/tar.gz/76c77c14ce25ca9ce450f05a1381c155ac41e867': {}
 
   '@tybys/wasm-util@0.10.1':
     dependencies:

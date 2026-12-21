@@ -8,7 +8,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 try {
   const context = await browser.newContext({ viewport: { width: 375, height: 710 }, isMobile: true, serviceWorkers: 'block' })
   const reports = [], files = []
-  let fail = false
+  let fail = false, failFile = false
   await context.routeWebSocket('**/*', socket => socket.close())
   await context.route('**/*', async route => {
     const req = route.request()
@@ -21,13 +21,14 @@ try {
     if (url.pathname.endsWith('/org/club/user_club')) return ok([])
     if (url.pathname.endsWith('/oss/upload/log')) {
       files.push(req.postDataBuffer())
+      if (failFile) return route.fulfill({ json: { code: 1 } })
       return ok('https://example.invalid/log' + files.length)
     }
     if (url.pathname.endsWith('/misc/report/feedback_question')) {
       reports.push(req.postDataJSON())
       if (fail) return route.fulfill({ json: { code: 1 } })
       // An event appended after the upload must survive acknowledgement.
-      if (reports.length === 2) await req.frame().page().evaluate(() => document.dispatchEvent(new Event('webglcontextlost')))
+      if (reports.length === 1) await req.frame().page().evaluate(() => document.dispatchEvent(new Event('webglcontextlost')))
       return ok({})
     }
     if (url.origin !== base.origin || url.pathname.startsWith('/api/')) return route.abort()
@@ -99,33 +100,31 @@ try {
   assert.equal(files.length, 0)
   const remaining = await page.evaluate(async () => (await window.inspectLogs(null, true)).state.dailyAt - Date.now())
   assert.ok(remaining > 22 * 3600000 && remaining < 23 * 3600000)
+  assert.ok((await page.evaluate(() => window.inspectLogs())).state.firstWindow)
   await bridge('h5Hide')
   await bridge('setHeartbeatMode', { mode: 'in-gameplay' })
   await page.clock.fastForward(remaining + 10000)
   assert.equal(files.length, 0)
   await bridge('h5Show')
-  fail = true
   await page.clock.fastForward(6000)
-  await wait(async () => !!(await window.inspectLogs()).state?.retryAt)
+  await wait(async () => {
+    const { state } = await window.inspectLogs()
+    return !state.firstWindow && !state.lease && state.dailyAt > Date.now()
+  })
   assert.equal(reports[0].title, 'H5游戏日志(每日)')
   const raw = gunzipSync(files[0].subarray(files[0].indexOf('\r\n\r\n') + 4, files[0].lastIndexOf('\r\n--'))).toString()
   assert.match(raw, /"session":"prior"/)
   assert.doesNotMatch(raw, /test-secret|private-|fixtureA/)
   assert.equal(files.length, 1)
-  assert.ok((await page.evaluate(() => window.inspectLogs())).rows.some(r => r.event === 'table.enter'))
-  fail = false
-  await page.clock.fastForward(301000)
-  await wait(async () => !(await window.inspectLogs()).state.pending)
-  assert.equal(files.length, 1)
-  assert.equal(reports.length, 2)
-  assert.equal(reports[0].log_url, reports[1].log_url)
+  assert.match(raw, /"event":"table.enter"/)
+  assert.equal(reports.length, 1)
   const after = await page.evaluate(() => window.inspectLogs())
   assert.ok(after.rows.some(r => r.owner === 'other'))
   assert.ok(after.rows.some(r => r.event === 'contextlost'))
   assert.ok(!after.rows.some(r => r.event === 'table.enter'))
-  console.log('OK first login, table deferral, daily, retry without file duplication and exact cleanup')
-  const interrupt = async () => {
-    await page.evaluate(() => sessionStorage.setItem('h5-table-active:fixtureA', JSON.stringify([Date.now() - 2000, 120, 4, 0])))
+  console.log('OK first login, table deferral, daily and exact cleanup')
+  const interrupt = async (background = 0) => {
+    await page.evaluate(bg => sessionStorage.setItem('h5-table-active:fixtureA', JSON.stringify([Date.now() - 2000, 120, 4, bg])), background)
     await page.reload()
     await settings.waitFor()
     await page.waitForTimeout(600)
@@ -137,10 +136,10 @@ try {
   const local = await page.evaluate(() => window.inspectLogs())
   assert.equal(local.rows.filter(row => row.event === 'table.interrupted').length, 2)
   assert.ok(local.state.protectedWindow)
-  assert.equal(local.state.incident, undefined)
+  assert.ok(local.state.alert)
   assert.equal(local.state.dailyAt, after.state.dailyAt)
   assert.equal(files.length, 1)
-  assert.equal(reports.length, 2)
+  assert.equal(reports.length, 1)
   // Old clients could leave an incident file uploaded but not yet registered.
   await page.evaluate(() => {
     const time = Date.now()
@@ -157,29 +156,114 @@ try {
   await wait(async () => !(await window.inspectLogs()).state.pending)
   await page.clock.fastForward(301000)
   const migrated = await page.evaluate(() => window.inspectLogs())
-  assert.equal(migrated.state.dailyAt, after.state.dailyAt)
+  assert.ok(migrated.state.dailyAt >= after.state.dailyAt)
   assert.equal(migrated.state.cooldown, undefined)
   assert.equal(migrated.state.retryAt, undefined)
   assert.equal(migrated.state.incident, undefined)
   assert.equal(files.length, 1)
-  assert.equal(reports.length, 2)
-  console.log('OK repeated interruptions stay local, legacy incident retry discarded, daily schedule unchanged')
-  await page.evaluate(() => window.inspectLogs({ dailyAt: Date.now() - 100 }))
+  assert.equal(reports.length, 1)
+  console.log('OK repeated interruptions share daily quota, legacy file is not retried')
+  const advanceTo = async deadline => {
+    const interval = deadline - await page.evaluate(() => Date.now())
+    assert.ok(interval > 0)
+    await page.clock.fastForward(interval)
+  }
+  await advanceTo(migrated.state.dailyAt - 20000)
+  assert.equal(files.length, 1)
   const peer = await context.newPage()
   await peer.clock.install({ time: new Date(await page.evaluate(() => Date.now())) })
   await Promise.all([page.reload(), peer.goto(page.url())])
   await Promise.all([settings.waitFor(), peer.locator('.settings-page').waitFor()])
   await page.waitForTimeout(800)
-  await Promise.all([page.clock.fastForward(6000), peer.clock.fastForward(6000)])
-  await wait(async () => (await window.inspectLogs()).state.dailyAt > Date.now())
+  await Promise.all([page.clock.fastForward(25000), peer.clock.fastForward(25000)])
+  await wait(async () => {
+    const { state } = await window.inspectLogs()
+    return !state.alert && !state.lease && state.dailyAt > Date.now()
+  })
   await page.waitForTimeout(300)
   assert.equal(files.length, 2)
-  assert.equal(reports.length, 3)
-  assert.ok(reports.every(r => r.title === 'H5游戏日志(每日)' && !r.log_url.includes('old-incident')))
+  assert.equal(reports.length, 2)
+  assert.equal(reports[1].title, 'H5游戏日志(异常中断)')
+  assert.ok(reports.every(r => !r.log_url.includes('old-incident')))
   const daily = gunzipSync(files[1].subarray(files[1].indexOf('\r\n\r\n') + 4, files[1].lastIndexOf('\r\n--'))).toString()
   assert.equal(daily.match(/"event":"table.interrupted"/g)?.length, 2)
   await peer.close()
   console.log('OK v1 events migrated, private fields excluded, two tabs share one automatic delivery')
+
+  const due = (await page.evaluate(() => window.inspectLogs())).state.dailyAt
+  await page.goto(new URL('/?lang=cn#/mine/message-board', base).href)
+  const input = page.locator('.board-input')
+  for (const text of ['feedback A', 'feedback B']) {
+    await input.fill(text, { timeout: 8000 })
+    await page.locator('.board-page .submit-btn').click()
+    await page.waitForFunction(() => !document.querySelector('.board-input').value)
+    assert.equal(reports.at(-1).description, text)
+    assert.ok(reports.at(-1).log_url)
+  }
+  assert.equal(files.length, 4)
+  assert.equal((await page.evaluate(() => window.inspectLogs())).state.dailyAt, due)
+  console.log('OK two manual attachments bypass quota without changing it')
+
+  await load()
+  // Simulate a fresh first window, with no previous automatic request.
+  await page.evaluate(() => window.inspectLogs({ firstWindow: true, dailyAt: Date.now() + 86400000 }))
+  await interrupt(1)
+  await page.waitForTimeout(300)
+  assert.equal(files.length, 4)
+  assert.equal((await page.evaluate(() => window.inspectLogs())).state.alert, undefined)
+  fail = true
+  await interrupt()
+  const settled = () => wait(async () => {
+    const { state } = await window.inspectLogs()
+    return !state.lease && !state.firstWindow && state.dailyAt > Date.now() + 86300000
+  })
+  await settled()
+  assert.equal(files.length, 5)
+  assert.equal(reports[4].title, 'H5游戏日志(异常中断)')
+  fail = false
+  await interrupt()
+  await page.clock.fastForward(301000)
+  const blocked = await page.evaluate(() => window.inspectLogs())
+  assert.ok(blocked.state.alert && blocked.rows.some(r => r.event === 'table.interrupted'))
+  assert.equal(files.length, 5)
+  assert.equal(reports.length, 5)
+  console.log('OK first foreground interruption expedited, background ignored, failed registration not retried')
+
+  failFile = true
+  await advanceTo(blocked.state.dailyAt + 6000)
+  await settled()
+  assert.equal(files.length, 6)
+  assert.equal(reports.length, 5)
+  failFile = false
+  await interrupt()
+  await page.clock.fastForward(301000)
+  const failedFile = await page.evaluate(() => window.inspectLogs())
+  assert.ok(failedFile.state.alert && failedFile.rows.some(r => r.event === 'table.interrupted'))
+  assert.equal(files.length, 6)
+  await advanceTo(failedFile.state.dailyAt + 6000)
+  await settled()
+  assert.equal(files.length, 7)
+  assert.equal(reports.length, 6)
+  assert.equal(reports.at(-1).title, 'H5游戏日志(异常中断)')
+  assert.equal((await page.evaluate(() => window.inspectLogs())).state.alert, undefined)
+  console.log('OK failed file transfer preserves logs, next window resumes once')
+
+  // A stuck entry emits a real screen.fault. Do not transfer while entering,
+  // even when the daily quota rolls over. On return, prefer the incident.
+  const deadline = (await page.evaluate(() => window.inspectLogs())).state.dailyAt
+  await advanceTo(deadline - 20000)
+  await bridge('h5Hide')
+  await page.clock.fastForward(36000)
+  await wait(async () => !!(await window.inspectLogs()).state.alert)
+  assert.equal(files.length, 7)
+  await bridge('h5Show')
+  await page.clock.fastForward(6000)
+  await settled()
+  assert.equal(files.length, 8)
+  assert.equal(reports.at(-1).title, 'H5游戏日志(异常中断)')
+  const fault = gunzipSync(files[7].subarray(files[7].indexOf('\r\n\r\n') + 4, files[7].lastIndexOf('\r\n--'))).toString()
+  assert.match(fault, /"event":"screen.fault"/)
+  console.log('OK stalled table entry stays local until lobby, then replaces daily delivery')
 } finally {
   await browser.close()
 }

@@ -4,25 +4,29 @@ import { useGameStore } from '@/stores/game'
 import { pinia } from '@/stores/pinia'
 import { postOssUploadLogApi } from '@/api/oss'
 import { postMiscReportFeedbackQuestIonApi } from '@/api/misc'
-import { DAY, diagnosticFile, flushDiagnostics, MAX_AGE, updateDelivery, type Delivery } from './tableDiagnostics'
+import { DAY, diagnosticFile, flushDiagnostics, MAX_AGE, updateDelivery, type Delivery, type LogSnapshot } from './tableDiagnostics'
 
-const RETRY = 5 * 60000
+const LOCAL_RETRY = 5 * 60000
 function nextDue(state: Delivery): number {
-  // Drop legacy incident jobs without acknowledging or deleting their local events.
+  // Old clients may have transferred a file without confirming it. Preserve
+  // its local rows and wait for the shared window before taking a fresh snapshot.
   if (state.incident) {
     state.protectedWindow ??= state.incident
     delete state.incident
   }
   delete state.cooldown
-  if (state.pending?.incidentTime) {
+  if (state.pending || state.retryAt) {
+    // The previous scheduler saved a retry deadline five minutes after failure.
+    const priorAttempt = Math.max(state.pending?.snapshot.lastTime ?? 0, (state.retryAt ?? 0) - 5 * 60000)
+    state.dailyAt = Math.max(state.dailyAt, priorAttempt + DAY)
+    delete state.firstWindow
     delete state.pending
     delete state.retryAt
   }
-  if (state.pending && state.pending.snapshot.lastTime < Date.now() - MAX_AGE) delete state.pending
+  if (state.alert && state.alert.time < Date.now() - MAX_AGE) delete state.alert
   if (state.protectedWindow && state.protectedWindow.time < Date.now() - MAX_AGE) delete state.protectedWindow
-  // Only resume a daily file whose feedback registration failed.
-  const due = state.pending ? 0 : state.dailyAt
-  return Math.max(due, state.retryAt ?? 0, state.lease?.until ?? 0)
+  const due = state.firstWindow && state.alert ? 0 : state.dailyAt
+  return Math.max(due, state.localRetryAt ?? 0, state.lease?.until ?? 0)
 }
 
 async function deliver(id: string, token: string, signal: AbortSignal): Promise<number> {
@@ -36,9 +40,9 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
     const due = nextDue(state)
     if (due > Date.now()) return { due }
     state.lease = { id: leaseId, until: Date.now() + 120000 }
-    return { due: 0, pending: state.pending }
+    return { due: 0, alert: state.alert }
   })
-  if (!('pending' in claim)) return claim.due
+  if (!('alert' in claim)) return claim.due
   const assertLease = (state: Delivery) => {
     if (state.lease?.id !== leaseId) throw new Error('Diagnostic lease expired')
   }
@@ -48,45 +52,46 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
   }
   try {
     assertCurrent()
-    let batch = claim.pending
-    if (!batch) {
-      const snapshot = { lastTime: 0, sequences: {} }
-      const file = await diagnosticFile(id, snapshot, signal)
+    const snapshot: LogSnapshot = { lastTime: 0, sequences: {} }
+    const file = await diagnosticFile(id, snapshot, signal)
+    assertCurrent()
+    const form = new FormData()
+    form.append('file', file)
+    // Reserve before the first network request, including ambiguous timeouts
+    // and tab termination. A second tab must never spend the same quota.
+    await updateDelivery(id, state => {
+      assertLease(state)
       assertCurrent()
-      const form = new FormData()
-      form.append('file', file)
-      const upload = await postOssUploadLogApi(form, options)
-      if (upload.code !== 0 || typeof upload.data !== 'string' || !upload.data.trim()) {
-        throw new Error('Diagnostic upload failed')
-      }
-      const pending = { url: upload.data.trim(), snapshot }
-      await updateDelivery(id, state => {
-        assertLease(state)
-        state.pending = pending
-      })
-      batch = pending
+      state.dailyAt = Date.now() + DAY
+      delete state.firstWindow
+      delete state.localRetryAt
+    })
+    assertCurrent()
+    const upload = await postOssUploadLogApi(form, options)
+    if (upload.code !== 0 || typeof upload.data !== 'string' || !upload.data.trim()) {
+      throw new Error('Diagnostic upload failed')
     }
     assertCurrent()
-    const { url, snapshot } = batch
-    const title = 'H5游戏日志(每日)'
+    const title = claim.alert ? 'H5游戏日志(异常中断)' : 'H5游戏日志(每日)'
     const report = await postMiscReportFeedbackQuestIonApi({
-      title, log_url: url, description: title,
+      title, log_url: upload.data.trim(), description: title,
     }, options)
     if (report.code !== 0) throw new Error('Diagnostic report failed')
     return await updateDelivery(id, state => {
       assertLease(state)
       if (state.protectedWindow && state.protectedWindow.time <= snapshot.lastTime) delete state.protectedWindow
-      state.dailyAt = Date.now() + DAY
-      delete state.pending
+      if (state.alert && state.alert.seq <= snapshot.sequences[state.alert.session]) delete state.alert
+      state.dailyAt = Math.max(state.dailyAt, Date.now() + DAY)
       delete state.lease
-      delete state.retryAt
       return nextDue(state)
     }, snapshot)
   } catch {
     return updateDelivery(id, state => {
       assertLease(state)
       delete state.lease
-      if (!signal.aborted) state.retryAt = Date.now() + RETRY
+      if (!signal.aborted && (state.firstWindow || state.dailyAt <= Date.now())) {
+        state.localRetryAt = Date.now() + LOCAL_RETRY
+      }
       return nextDue(state)
     })
   }
@@ -113,7 +118,7 @@ export function setupDiagnosticDelivery(recovering: () => boolean = () => false)
     const run = new AbortController()
     const check = async () => {
       if (run.signal.aborted) return
-      const due = await deliver(id, token, run.signal).catch(() => Date.now() + RETRY)
+      const due = await deliver(id, token, run.signal).catch(() => Date.now() + LOCAL_RETRY)
       if (!run.signal.aborted) timer = setTimeout(check, Math.max(5000, Math.min(DAY, due - Date.now())))
     }
     let timer = setTimeout(check, 5000)

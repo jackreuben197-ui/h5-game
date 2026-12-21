@@ -11,13 +11,17 @@ export interface LogSnapshot {
 }
 export interface Delivery {
   dailyAt: number
-  // Only used by local capacity pruning. Never schedules a delivery.
+  // Only a fresh account can advance its first daily deadline. Older records
+  // lack an attempt timestamp, so always respect their existing deadline.
+  firstWindow?: boolean
+  alert?: Pick<Row, 'time' | 'session' | 'seq'>
+  localRetryAt?: number
   protectedWindow?: { time: number, from: number }
+  lease?: { id: string, until: number }
   // Legacy persisted fields, retired on the next scheduler check.
   incident?: { time: number, from: number }
   cooldown?: number
   retryAt?: number
-  lease?: { id: string, until: number }
   pending?: { url: string, snapshot: LogSnapshot, incidentTime?: number }
 }
 let connection: Promise<IDBDatabase> | undefined
@@ -58,7 +62,7 @@ export async function updateDelivery<T>(id: string, edit: (state: Delivery) => T
     tx.oncomplete = () => resolve(result)
     tx.onabort = () => reject(tx.error ?? new Error('Log delivery aborted'))
     read.onsuccess = () => {
-      const state: Delivery = read.result ?? { dailyAt: Date.now() + DAY }
+      const state: Delivery = read.result ?? { dailyAt: Date.now() + DAY, firstWindow: true }
       try {
         result = edit(state)
         states.put(state, id)
@@ -123,27 +127,38 @@ async function append(rows: Row[], now: number): Promise<void> {
     tx.onabort = () => reject(tx.error)
     const store = tx.objectStore(STORE)
     if (cleanup) store.delete(IDBKeyRange.upperBound([now - MAX_AGE]))
+    const updates = new Map<string, Row[]>()
     for (const row of rows) {
       store.put(row)
       if (!['table.interrupted', 'table.orphan', 'screen.fault', 'boot'].includes(row.event)) continue
+      const group = updates.get(row.owner) ?? []
+      group.push(row)
+      updates.set(row.owner, group)
+    }
+    // A boot and a recovered checkpoint can be flushed in one batch. Merge
+    // them before writing so a late boot lookup cannot overwrite the alert.
+    for (const [owner, events] of updates) {
       const states = tx.objectStore(DELIVERY)
-      const request = states.get(row.owner)
-      request.onsuccess = () => {
-        if (row.event === 'boot') {
-          // Upgrade existing 48h logs without restarting their daily delivery window.
-          if (!request.result) {
-            const oldest = store.index('account').getKey(IDBKeyRange.bound([row.owner, row.time - MAX_AGE], [row.owner, row.time]))
-            oldest.onsuccess = () => {
-              const first = oldest.result as [number, string, number] | undefined
-              states.put({ dailyAt: (first?.[0] ?? row.time) + DAY }, row.owner)
-            }
+      const request = states.get(owner)
+      const save = (state: Delivery) => {
+        for (const row of events) {
+          if (row.event === 'boot') continue
+          const fault = row.event === 'screen.fault'
+          const lastCheckpoint = fault ? row.time : row.time - row.values[0]
+          state.protectedWindow = { time: row.time, from: lastCheckpoint - 15 * 60000 }
+          if (fault || row.values[3] === 0) {
+            state.alert = { time: row.time, session: row.session, seq: row.seq }
           }
-          return
         }
-        const state: Delivery = request.result ?? { dailyAt: row.time + DAY }
-        const lastCheckpoint = row.event === 'screen.fault' ? row.time : row.time - row.values[0]
-        state.protectedWindow = { time: row.time, from: lastCheckpoint - 15 * 60000 }
-        states.put(state, row.owner)
+        states.put(state, owner)
+      }
+      request.onsuccess = () => {
+        if (request.result) return save(request.result)
+        const oldest = store.index('account').getKey(IDBKeyRange.bound([owner, now - MAX_AGE], [owner, now]))
+        oldest.onsuccess = () => {
+          const first = oldest.result as [number, string, number] | undefined
+          save({ dailyAt: (first?.[0] ?? now) + DAY, firstWindow: true })
+        }
       }
     }
     const count = store.count()

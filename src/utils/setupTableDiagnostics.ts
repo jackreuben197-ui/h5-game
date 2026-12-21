@@ -1,4 +1,6 @@
 import { ref, watch } from 'vue'
+import router from '@/router'
+import { pageCode, TableContext } from './tableContext'
 import { isTableActive, isTableRequested } from '@/bridge/channels/uiChannel'
 import { useGameStore } from '@/stores/game'
 import { pinia } from '@/stores/pinia'
@@ -13,6 +15,8 @@ const errors = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxErr
 
 // Same-document DX contract. Only allow bounded integer fields for known events.
 const limits: Record<DxEvent, number[]> = {
+  'dx.mode': [15], 'dx.special': [4, 3, 7, 3600000], 'dx.panels': [131071],
+  'dx.entry': [3], 'dx.leave': [8, 255], 'dx.link': [2],
   'dx.deal': [3], 'dx.winner': [3], 'dx.clear': [3], 'dx.release': [1],
   'dx.resources': [4, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000],
   'dx.scene': [4, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535],
@@ -35,6 +39,8 @@ function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[]
   if (!Array.isArray(values) || values.length !== bounds.length ||
     !bounds.every((max, i) => Number.isSafeInteger(values[i]) && values[i] >= 0 && values[i] <= max)) return false
   if (event === 'dx.perf') return values[0] > 0
+  if (event === 'dx.special') return values[0] > 0 && values[1] > 0 && values[2] > 0
+  if (event === 'dx.entry' || event === 'dx.leave' || event === 'dx.link') return values[0] > 0
   if (event === 'dx.countdown') return values[0] > values[1]
   return true
 }
@@ -54,12 +60,28 @@ export function setupTableDiagnostics(): () => void {
   const elapsed = () => Math.floor((performance.now() - started) / 1000)
 
   let health = new TableHealth()
+  let context = new TableContext(0)
+  let lastPage = 0
+  const routeCode = () => pageCode(router.currentRoute.value.path)
+  function pageChanged() {
+    if (pageSuspended || document.hidden) return
+    const visible = document.getElementById('app')?.style.display !== 'none'
+    const page = visible ? routeCode() : marker ? 14 : isTableRequested.value ? 13 : 0
+    if (!page || page === lastPage) return
+    logTableEvent('page.view', lastPage, page, Number(!!marker))
+    lastPage = page
+    if (marker && context.page !== page) {
+      context.page = page
+      checkpoint()
+    }
+  }
   const recovering = ref(false)
   let heartbeat: ReturnType<typeof setInterval> | undefined
   let stopRecovery: (() => void) | undefined
   let checkpointMs = 0
   let lastCheckpoint = -Infinity
   let lastPhase = -1
+  let lastContext: number[] | undefined
   const storageTimer = setInterval(() => {
     if (!document.hidden && !pageSuspended) sampleStorage(!!marker)
   }, 30000)
@@ -67,10 +89,13 @@ export function setupTableDiagnostics(): () => void {
   function checkpoint(clear = false) {
     if (!marker || (pageSuspended && !clear)) return
     const at = performance.now()
-    if (!clear && at - lastCheckpoint < 500 && health.phase === lastPhase) return
+    const snapshot = context.snapshot()
+    if (!clear && at - lastCheckpoint < 500 && health.phase === lastPhase &&
+      lastContext?.every((value, i) => value === snapshot[i])) return
+    lastContext = clear ? undefined : snapshot
     lastCheckpoint = clear ? -Infinity : at
     lastPhase = health.phase
-    saveCheckpoint(marker, clear ? undefined : health.counters(elapsed(), hands))
+    saveCheckpoint(marker, clear ? undefined : [...health.counters(elapsed(), hands), ...snapshot])
     checkpointMs = Math.max(checkpointMs, Math.round(performance.now() - at))
   }
 
@@ -128,9 +153,15 @@ export function setupTableDiagnostics(): () => void {
   window.addEventListener('dx:table-diagnostic', e => {
     const data: unknown = (e as CustomEvent).detail
     if (!isDiagnostic(data)) return
+    // The bridge entry request and entry errors precede the gameplay heartbeat.
+    if (data.event === 'dx.entry' || (data.event === 'dx.leave' && !marker && isTableRequested.value)) {
+      logTableEvent(data.event, ...data.values)
+      return
+    }
     if (!marker && data.event !== 'dx.release' && data.event !== 'dx.load' && data.event !== 'dx.asset'
       && data.event !== 'dx.build' && !(['dx.scene', 'dx.resources'].includes(data.event) && data.values[0] >= 3)) return
     logTableEvent(data.event, ...data.values)
+    if (marker && context.update(data.event, data.values)) checkpoint()
     const phase = phases.indexOf(data.event)
     const motion = motions.indexOf(data.event)
     if (motion >= 0) {
@@ -151,6 +182,8 @@ export function setupTableDiagnostics(): () => void {
     sampleStorage(!!marker)
     if (marker) {
       sample(3)
+      // A lost connection does not imply a player was kicked or that DX left.
+      logTableEvent('table.depart', context.leave || (old?.[0] !== id ? 6 : 0), context.link)
       logTableEvent('table.exit', elapsed(), hands)
       checkpoint(true)
       marker = ''
@@ -160,22 +193,27 @@ export function setupTableDiagnostics(): () => void {
     setDiagnosticAccount(id)
     networkContext(old?.[0] !== id, !!id, active, resolveApiBaseUrl())
     if (old?.[0] !== id) {
+      lastPage = 0
       stopRecovery?.()
       stopRecovery = id ? recoverTable(id, value => { recovering.value = value }) : undefined
     }
     if (!id) return
-    if (!active) return
+    if (!active) { pageChanged(); return }
     marker = id
+    context = new TableContext(routeCode())
     health = new TableHealth()
     traffic.reset()
     checkpointMs = 0
     hands = 0
     started = performance.now()
     logTableEvent('table.enter')
+    pageChanged()
     checkpoint()
     sample(0)
     monitor()
   }, { immediate: true, flush: 'sync' })
+  const stopRoute = watch(router.currentRoute, pageChanged, { flush: 'post' })
+  window.addEventListener('h5:visibility-change', pageChanged, options)
   const stopRequest = watch([isTableRequested, isTableActive, () => game.loginUserId], ([wanted, active, id], _, cleanup) => {
     if (!wanted || active || !id) return
     const since = performance.now()
@@ -221,6 +259,7 @@ export function setupTableDiagnostics(): () => void {
   window.addEventListener('pageshow', e => {
     pageSuspended = false
     logTableEvent('pageshow', Number(e.persisted))
+    pageChanged()
     if (e.persisted) { checkpoint(); monitor() }
   }, options)
   window.addEventListener('online', () => logTableEvent('online'), options)
@@ -229,6 +268,7 @@ export function setupTableDiagnostics(): () => void {
     // DX's own visibility listener runs later. Include its last sample in the urgent write.
     if (marker && document.hidden && !pageSuspended) window.dispatchEvent(new Event('h5:diagnostic-snapshot'))
     logTableEvent(document.hidden ? 'hidden' : 'visible')
+    pageChanged()
     checkpoint()
     monitor()
   }, options)
@@ -239,6 +279,7 @@ export function setupTableDiagnostics(): () => void {
     stopDelivery()
     stopRecovery?.()
     stopRequest()
+    stopRoute()
     clearInterval(heartbeat)
     health.pause()
     controller.abort()

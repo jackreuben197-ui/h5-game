@@ -1,7 +1,7 @@
 import { logTableEvent, MAX_AGE } from './tableDiagnostics'
 
 // Markers hold only numeric counters. The document nonce prevents one tab from
-// erasing another tab's live checkpoint. The old four-number format remains valid.
+// erasing another tab's live checkpoint. Keep both legacy formats readable.
 const nonce = Math.floor(Math.random() * 0x7fffffff) + 1
 const prefix = 'h5-table-guard:'
 const tabKey = (id: string) => 'h5-table-active:' + id
@@ -14,6 +14,8 @@ function numbers(raw: string | null): number[] | undefined {
     if (Array.isArray(a) && a.every(n => Number.isSafeInteger(n) && n >= 0)) return a
   } catch { /* Unreadable marker. */ }
 }
+
+const withNonce = (a: number[]) => a.length === 12 || a.length === 22
 
 export function saveCheckpoint(id: string, counters?: number[]) {
   const raw = counters && JSON.stringify([Date.now(), ...counters, nonce])
@@ -42,9 +44,10 @@ export function recoverTable(id: string, checking: (value: boolean) => void): ()
   let found = false
   function report(a: number[], sameTab: boolean) {
     const gap = Date.now() - a[0]
-    if ((a.length !== 4 && a.length !== 12) || gap < 0 || gap >= MAX_AGE ||
+    if ((a.length !== 4 && !withNonce(a)) || gap < 0 || gap >= MAX_AGE ||
       a[1] > 604800 || a[2] > 100000 || a[3] > 1) return
-    if (a.length === 12) logTableEvent('table.last', ...a.slice(1, 11))
+    if (withNonce(a)) logTableEvent('table.last', ...a.slice(1, 11))
+    if (a.length === 22) logTableEvent('table.context', ...a.slice(11, 21))
     if (sameTab || !a[3]) {
       logTableEvent(sameTab ? 'table.interrupted' : 'table.orphan', gap, a[1], a[2], a[3])
       if (!a[3]) recordRestart(id, sameTab ? 1 : 2)
@@ -56,7 +59,7 @@ export function recoverTable(id: string, checking: (value: boolean) => void): ()
     sessionStorage.removeItem(tabKey(id))
     if (a) {
       report(a, true)
-      if (a.length === 12) localStorage.removeItem(diskKey(id, a[11]))
+      if (withNonce(a)) localStorage.removeItem(diskKey(id, a[a.length - 1]))
     }
   } catch { /* A new process may lose tab storage. */ }
 
@@ -69,11 +72,12 @@ export function recoverTable(id: string, checking: (value: boolean) => void): ()
       if (!key?.startsWith(prefix)) continue
       const raw = localStorage.getItem(key)
       const a = numbers(raw)
-      if (!a || a.length !== 12 || Date.now() - a[0] >= MAX_AGE) {
+      if (!a || !withNonce(a) || Date.now() - a[0] >= MAX_AGE) {
         localStorage.removeItem(key)
         continue
       }
-      if (!raw || key !== diskKey(id, a[11]) || a[11] === nonce || a[3]) continue
+      const other = a[a.length - 1]
+      if (!raw || key !== diskKey(id, other) || other === nonce || a[3]) continue
       if (!candidate || a[0] > candidate.data[0]) candidate = { key, raw, data: a }
     }
   } catch { /* No persistent storage. */ }

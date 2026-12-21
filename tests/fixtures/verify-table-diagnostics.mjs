@@ -74,6 +74,8 @@ try {
   assert.equal(uploads.length, 1)
   assert.equal(reports[0].log_url, logUrl)
   console.log('OK no checkbox, no empty submission, automatic attachment')
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('dx:table-diagnostic',
+    { detail: { event: 'dx.entry', values: [3] } })))
   await send('h5Hide')
   await page.evaluate(() => {
     const emit = (event, ...values) => window.dispatchEvent(new CustomEvent('dx:table-diagnostic', { detail: { event, values } }))
@@ -96,6 +98,16 @@ try {
   await page.evaluate(() => {
     window.emitDX('dx.deal', 0)
     window.emitDX('dx.deal', 1)
+    window.emitDX('dx.mode', 5)
+    window.emitDX('dx.panels', 128)
+    window.emitDX('dx.special', 1, 1, 1, 0)
+    window.emitDX('dx.special', 1, 1, 2, 32)
+    window.emitDX('dx.special', 1, 1, 3, 32)
+    window.emitDX('dx.special', 4, 2, 1, 0)
+    window.emitDX('dx.special', 0, 1, 2, 0)
+    window.emitDX('dx.special', 3, 1, 8, 0)
+    window.emitDX('dx.panels', 'private-chat')
+    window.emitDX('dx.link', 2)
     window.emitDX('dx.deal', 2)
     window.emitDX('dx.cards', 2, 0)
     window.emitDX('dx.winner', 1)
@@ -116,6 +128,16 @@ try {
     window.emitDX('dx.deal', 5000000)
     window.emitDX('private-message', 1)
   })
+  const readContext = () => page.evaluate(() => JSON.parse(sessionStorage.getItem('h5-table-active:fixtureA')).slice(11, 21))
+  assert.deepEqual(await readContext(), [21, 3, 9, 1, 1003, 128, 14, 10, 0, 2])
+  await page.evaluate(() => {
+    window.emitDX('dx.special', 1, 1, 4, 1100)
+    window.emitDX('dx.special', 1, 1, 7, 1100)
+    window.emitDX('dx.special', 4, 2, 6, 200)
+    window.emitDX('dx.special', 4, 2, 7, 200)
+    window.emitDX('dx.link', 1)
+  })
+  assert.equal((await readContext())[4], 9007)
   // One throttled timer callback, then a background gap and resume. Only the visible
   // delay should be reported, and a clean exit should remove the tab checkpoint.
   await page.clock.fastForward(32000)
@@ -151,6 +173,8 @@ try {
   assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('h5-table-active:fixtureA'))[10]), 4)
   await page.evaluate(() => { document.querySelector('.mx-table').style.display = 'block' })
   await page.clock.runFor(5100)
+  await page.evaluate(() => window.emitDX('dx.leave', 2, 4))
+  assert.equal((await readContext())[8], 2)
   await send('setHeartbeatMode', { mode: 'normal' })
   assert.equal(await page.evaluate(() => sessionStorage.getItem('h5-table-active:fixtureA')), null)
   await send('setHeartbeatMode', { mode: 'in-gameplay' })
@@ -160,7 +184,7 @@ try {
     error.stack = 'handler@' + location.origin + '/assets/test.js?private-secret:32:42\n    at work (' +
       location.origin + '/assets/test.js:4:5)\nother@https://example.invalid/private.js:8:9'
     window.dispatchEvent(new ErrorEvent('error', { message: 'private-chat', error }))
-    localStorage.setItem('h5-table-guard:fixtureA:77', JSON.stringify([Date.now(), 400, 18, 0, 31, 6, 4, 20, 10, 500, 0, 77]))
+    localStorage.setItem('h5-table-guard:fixtureA:77', JSON.stringify([Date.now(), 400, 18, 0, 31, 6, 4, 20, 10, 500, 0, 21, 3, 9, 1, 1003, 128, 14, 10, 0, 2, 77]))
     localStorage.setItem('h5-table-guard:fixtureB:99', JSON.stringify([Date.now(), 400, 99, 0, 31, 6, 4, 20, 10, 500, 0, 99]))
     document.dispatchEvent(new Event('webglcontextlost'))
   })
@@ -189,6 +213,11 @@ try {
     return rows
   }
   const log = readLog(uploads[2])
+  assert.deepEqual(log.find(r => r.event === 'table.context').values, [21, 3, 9, 1, 1003, 128, 14, 10, 0, 2])
+  assert.ok(log.some(r => r.event === 'dx.entry' && r.values[0] === 3))
+  assert.ok(log.some(r => r.event === 'page.view' && r.values[1] === 14))
+  assert.deepEqual(log.find(r => r.event === 'table.depart').values, [2, 1])
+  assert.equal(log.filter(r => r.event === 'dx.special').length, 8)
   assert.ok(new Set(log.map(row => row.session)).size >= 2)
   const events = log.map(row => row.event)
   console.log(events.join(' '))

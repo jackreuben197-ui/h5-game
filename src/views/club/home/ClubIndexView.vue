@@ -15,7 +15,6 @@ import {
 import { useRouter } from 'vue-router'
 import { showFailToast } from 'vant'
 import { postOrgClubNoticeApi, postOrgClubNoticeIgnoreApi } from '@/api/cmsext'
-import { postOrgClubMemberSimpleListApi } from '@/api/org'
 import { enterTable } from '@/bridge/core'
 import MainBottomTab from '@/components/Tabbar/MainBottomTab.vue'
 import type { MttItem, MttActionType } from '@/components/ListItem/MttCard.vue'
@@ -51,10 +50,10 @@ import twoPersonIconLight from '@/assets/icons/icon_people2_light.png'
 import clubDetailButtonIconDark from '@/assets/icons/img_club_detail_button.png'
 import clubDetailButtonIconLight from '@/assets/icons/img_club_detail_button_light.svg'
 import clubCoverAvatar from '@/assets/images/default_avatar_for_club.png'
-import memberDefaultAvatar from '@/assets/images/default_avatar.png'
 import quickSafetyBg from '@/assets/images/club_header_quick_safety.png'
 import pokerMiniIcon from '@/assets/icons/game_zone_mtt_mini.png'
 import mahjongMiniIcon from '@/assets/icons/game_zone_mahjong_mini.png'
+import quickRankingBg from '@/assets/images/club_header_quick_ranking.png'
 import gameType6Plus from '@/assets/icons/game_type_6+.svg'
 import gameTypeNlh from '@/assets/icons/game_type_nlh.svg'
 import gameTypePlo from '@/assets/icons/game_type_plo.svg'
@@ -302,60 +301,6 @@ const clubMemberCount = computed(() => {
   return String(count || 0)
 })
 
-interface ClubMemberPreviewItem {
-  id: string
-  avatar: string
-}
-
-const memberPreviewList = ref<ClubMemberPreviewItem[]>([])
-const memberPreviewTotal = ref<number | null>(null)
-let memberPreviewRequestSeq = 0
-
-const memberEntryCountText = computed(() => {
-  if (memberPreviewTotal.value !== null && memberPreviewTotal.value >= 0) {
-    return String(memberPreviewTotal.value)
-  }
-  return clubMemberCount.value
-})
-
-function handleMemberPreviewAvatarError(event: Event): void {
-  const img = event.target as HTMLImageElement | null
-  if (img && img.src !== memberDefaultAvatar) {
-    img.src = memberDefaultAvatar
-  }
-}
-
-async function fetchClubMemberPreview(): Promise<void> {
-  const clubRandomId = selectedClubRandomId.value
-  if (!gameStore.isRealUser || clubRandomId <= 0) {
-    memberPreviewList.value = []
-    memberPreviewTotal.value = null
-    return
-  }
-
-  const requestSeq = ++memberPreviewRequestSeq
-  try {
-    const response = await postOrgClubMemberSimpleListApi({
-      club_random_id: clubRandomId,
-      limit: 4,
-      offset: 0,
-    })
-    if (requestSeq !== memberPreviewRequestSeq) return
-
-    if (response.code === 0 && response.data) {
-      const records = Array.isArray(response.data.data) ? response.data.data : []
-      memberPreviewList.value = records.slice(0, 4).map((item, index) => ({
-        id: String(item.random_id || `member-${index}`),
-        avatar: String(item.avatar || '').trim() || memberDefaultAvatar,
-      }))
-      const total = Number(response.data.total)
-      memberPreviewTotal.value = Number.isFinite(total) && total >= 0 ? Math.trunc(total) : null
-    }
-  } catch {
-    // 首页入口头像预览失败时静默降级，仅展示成员总数。
-  }
-}
-
 // 按 game_type + poker_type + 小盲分组，生成分组卡片展示模型。
 const groupedRecords = computed<RoomGroupViewModel[]>(() => {
   const groupedMap: Record<string, RoomGroupViewModel> = {}
@@ -495,9 +440,6 @@ async function initializeClubIndex(): Promise<void> {
   if (gameStore.isRealUser && currentJoinedClub.value) {
     void fetchClubNotice({ showPopup: true })
   }
-  if (gameStore.isRealUser && selectedClubRandomId.value > 0) {
-    void fetchClubMemberPreview()
-  }
 
   mttTicker = window.setInterval(() => {
     nowMs.value = Date.now()
@@ -554,19 +496,6 @@ watch(
     }
     announceExpanded.value = false
     void fetchClubNotice({ showPopup: true })
-  },
-)
-
-watch(
-  () => selectedClubRandomId.value,
-  (clubRandomId, prevClubRandomId) => {
-    if (clubRandomId <= 0) {
-      memberPreviewList.value = []
-      memberPreviewTotal.value = null
-      return
-    }
-    if (clubRandomId === prevClubRandomId) return
-    void fetchClubMemberPreview()
   },
 )
 
@@ -746,7 +675,7 @@ function handleClubHeaderTabClick(tab: ClubHeaderTabName): void {
   void restoreListScrollPosition()
 }
 
-function handleQuickActionClick(action: 'safety' | 'members'): void {
+function handleQuickActionClick(action: 'safety' | 'ranking'): void {
   if (!requireRealUser(() => handleQuickActionClick(action))) return
   if (action === 'safety') {
     if (selectedTribeId.value <= 0) {
@@ -757,15 +686,7 @@ function handleQuickActionClick(action: 'safety' | 'members'): void {
     showSafetyGuardPopup.value = true
     return
   }
-
-  if (selectedClubRandomId.value <= 0) {
-    showFailToast(t('UIClub_CurrentClubNo'))
-    return
-  }
-  void router.push({
-    name: 'club-simple-members',
-    query: { club_random_id: String(selectedClubRandomId.value) },
-  })
+  showFailToast(t('UIClub_InDeve2'))
 }
 
 function handleOpenCustomerService(): void {
@@ -1385,47 +1306,6 @@ const handleBack = () => {
 
         <div class="club-quick-actions">
           <button
-            class="club-quick-card club-quick-card--members"
-            type="button"
-            @click="handleQuickActionClick('members')"
-          >
-            <div class="quick-members-top">
-              <span class="quick-members-title">{{ t('UIClub_Info_Members') }}</span>
-            </div>
-            <div class="quick-members-bottom">
-              <div v-if="memberPreviewList.length" class="quick-members-avatars" aria-hidden="true">
-                <img
-                  v-for="(item, idx) in memberPreviewList"
-                  :key="item.id"
-                  class="quick-members-avatar"
-                  :style="{ zIndex: memberPreviewList.length - idx }"
-                  :src="item.avatar"
-                  alt=""
-                  @error="handleMemberPreviewAvatarError"
-                />
-              </div>
-              <div class="quick-members-meta">
-                <span class="quick-members-count">{{ memberEntryCountText }}</span>
-                <svg
-                  class="quick-members-arrow"
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 8 14"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M1.25 1.5L6.75 7L1.25 12.5"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </div>
-            </div>
-          </button>
-
-          <button
             class="club-quick-card club-quick-card--safety"
             type="button"
             @click="handleQuickActionClick('safety')"
@@ -1437,6 +1317,20 @@ const handleBack = () => {
               aria-hidden="true"
             />
             <span class="quick-card-title">{{ t('UISafety') }}</span>
+          </button>
+
+          <button
+            class="club-quick-card club-quick-card--ranking"
+            type="button"
+            @click="handleQuickActionClick('ranking')"
+          >
+            <img
+              class="quick-card-photo quick-card-photo--ranking"
+              :src="quickRankingBg"
+              alt=""
+              aria-hidden="true"
+            />
+            <span class="quick-card-title">{{ t('UINiuZai_RankListTitle') }}</span>
           </button>
         </div>
       </header>
@@ -2041,141 +1935,8 @@ const handleBack = () => {
   background: linear-gradient(145deg, rgba(83, 187, 245, 0.3), rgba(41, 71, 108, 0.68));
 }
 
-.club-quick-card--members {
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: space-between;
-  padding: 0.24rem 0.28rem 0.26rem;
-  text-align: left;
-  background: linear-gradient(
-    135deg,
-    rgba(62, 50, 60, 0.72) 0%,
-    rgba(36, 30, 44, 0.84) 55%,
-    rgba(24, 24, 36, 0.9) 100%
-  );
-  backdrop-filter: blur(0.24rem);
-
-  @include theme-light {
-    border-color: rgba(105, 190, 255, 0.36);
-    background: linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.92) 0%,
-      rgba(235, 245, 255, 0.86) 100%
-    );
-    box-shadow: 0 0.08rem 0.24rem rgba(36, 62, 102, 0.1);
-  }
-}
-
-.club-quick-card--members::before {
-  background: radial-gradient(
-    circle at 14% 16%,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0) 62%
-  );
-
-  @include theme-light {
-    background: radial-gradient(
-      circle at 14% 16%,
-      rgba(var(--c-brand-rgb), 0.16) 0%,
-      rgba(var(--c-brand-rgb), 0) 65%
-    );
-  }
-}
-
-.club-quick-card--members::after {
-  @include theme-light {
-    border-color: rgba(255, 255, 255, 0.82);
-    box-shadow: inset 0 0 0.08rem rgba(255, 255, 255, 0.75);
-  }
-}
-
-.quick-members-top {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-width: 0;
-}
-
-.quick-members-title {
-  font-size: 0.36rem;
-  font-weight: 700;
-  line-height: 1.15;
-  color: #fff;
-  letter-spacing: 0.005rem;
-
-  @include theme-light {
-    color: #1c2433;
-  }
-}
-
-.quick-members-bottom {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.14rem;
-  min-width: 0;
-}
-
-.quick-members-avatars {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  flex-shrink: 1;
-}
-
-.quick-members-avatar {
-  width: 0.66rem;
-  height: 0.66rem;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 0.032rem solid rgba(255, 255, 255, 0.72);
-  background: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 0.04rem 0.12rem rgba(0, 0, 0, 0.34);
-  flex-shrink: 0;
-
-  @include theme-light {
-    border-color: #fff;
-    box-shadow: 0 0.04rem 0.1rem rgba(36, 62, 102, 0.16);
-  }
-}
-
-.quick-members-avatar + .quick-members-avatar {
-  margin-left: -0.2rem;
-}
-
-.quick-members-meta {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.08rem;
-  flex-shrink: 0;
-}
-
-.quick-members-count {
-  font-size: 0.34rem;
-  font-weight: 600;
-  line-height: 1;
-  color: rgba(255, 255, 255, 0.92);
-  font-variant-numeric: tabular-nums;
-
-  @include theme-light {
-    color: #3a465c;
-  }
-}
-
-.quick-members-arrow {
-  width: 0.16rem;
-  height: 0.28rem;
-  color: rgba(255, 255, 255, 0.78);
-  flex-shrink: 0;
-
-  @include theme-light {
-    color: rgba(28, 36, 51, 0.56);
-  }
+.club-quick-card--ranking {
+  background: linear-gradient(145deg, rgba(245, 172, 90, 0.26), rgba(74, 36, 24, 0.7));
 }
 
 .quick-card-photo {
@@ -2187,9 +1948,17 @@ const handleBack = () => {
   pointer-events: none;
 }
 
-.quick-card-photo--safety {
+.quick-card-photo--safety,
+.quick-card-photo--ranking {
   transform: scale(1.04);
+}
+
+.quick-card-photo--safety {
   object-position: 42% 55%;
+}
+
+.quick-card-photo--ranking {
+  object-position: center 58%;
 }
 
 .quick-card-layer {

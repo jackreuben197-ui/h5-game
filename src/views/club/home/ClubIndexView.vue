@@ -675,7 +675,7 @@ function handleClubHeaderTabClick(tab: ClubHeaderTabName): void {
   void restoreListScrollPosition()
 }
 
-function handleQuickActionClick(action: 'safety' | 'ranking'): void {
+function handleQuickActionClick(action: 'safety' | 'members'): void {
   if (!requireRealUser(() => handleQuickActionClick(action))) return
   if (action === 'safety') {
     if (selectedTribeId.value <= 0) {
@@ -686,7 +686,14 @@ function handleQuickActionClick(action: 'safety' | 'ranking'): void {
     showSafetyGuardPopup.value = true
     return
   }
-  showFailToast(t('UIClub_InDeve2'))
+  if (selectedClubRandomId.value <= 0) {
+    showFailToast(t('UIClub_CurrentClubNo'))
+    return
+  }
+  void router.push({
+    name: 'club-simple-members',
+    query: { club_random_id: String(selectedClubRandomId.value) },
+  })
 }
 
 function handleOpenCustomerService(): void {
@@ -1322,7 +1329,7 @@ const handleBack = () => {
           <button
             class="club-quick-card club-quick-card--ranking"
             type="button"
-            @click="handleQuickActionClick('ranking')"
+            @click="handleQuickActionClick('members')"
           >
             <img
               class="quick-card-photo quick-card-photo--ranking"
@@ -1330,7 +1337,7 @@ const handleBack = () => {
               alt=""
               aria-hidden="true"
             />
-            <span class="quick-card-title">{{ t('UINiuZai_RankListTitle') }}</span>
+            <span class="quick-card-title">{{ t('UIClub_Info_Members') }}</span>
           </button>
         </div>
       </header>

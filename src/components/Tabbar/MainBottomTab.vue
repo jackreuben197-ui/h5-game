@@ -866,17 +866,12 @@ onBeforeUnmount(() => {
   mask: url('@/assets/channelC/poker-tab.svg') center / contain no-repeat;
 }
 
-.bottom-tab--channel-d {
-  --tabbar-surface: rgba(34, 31, 48, 0.72);
-  --tabbar-border: rgba(205, 174, 255, 0.34);
-  --tabbar-item: #c4c0d0;
-  --tabbar-item-active: #cdaeff;
-}
-
+.bottom-tab--channel-d,
 html[data-theme='light'] .bottom-tab--channel-d {
-  --tabbar-surface: rgba(46, 41, 64, 0.8);
-  --tabbar-border: rgba(220, 206, 255, 0.42);
-  --tabbar-item-active: #c8a8ff;
+  --tabbar-surface: #1c1c1c;
+  --tabbar-border: rgba(0, 0, 0, 0.3);
+  --tabbar-item: #a7a7a7;
+  --tabbar-item-active: #9aff00;
 }
 
 .tab-icon-mask--mini-game {

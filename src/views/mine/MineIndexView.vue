@@ -41,7 +41,7 @@ const boxList: BoxItem[] = [
   {
     key: 'club-career',
     icon: iconBoxClubT,
-    text: isChannelPackage ? t('UIData_KrVdD5WqB') : t('PageMineClubCareer'),
+    text: isChannelPackage ? 'UIData_KrVdD5WqB' : 'PageMineClubCareer',
     route: '/mine/career/club',
   },
   {
@@ -312,6 +312,19 @@ const displayUser = computed(() => {
         border: 0;
       }
     }
+  }
+}
+
+.mine-page .box-gallery .box-item .text {
+  @include version-d {
+    color: #fcfcff;
+    font-size: 0.333rem;
+    font-weight: 700;
+    line-height: 1.385;
+  }
+
+  @include version-d-light {
+    color: #18191d;
   }
 }
 

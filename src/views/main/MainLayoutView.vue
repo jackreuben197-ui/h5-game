@@ -357,6 +357,15 @@ watch(
   }
 }
 
+html[data-channel-version='d'] .main-layout.main-layout {
+  --c-page: var(--c-d-page);
+  background: var(--c-d-page) !important;
+
+  .main-layout-content {
+    background: transparent;
+  }
+}
+
 .main-layout-content {
   position: relative;
   z-index: 2;

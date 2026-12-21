@@ -125,13 +125,13 @@ const mttOptions = [
   cursor: pointer;
 
   @include version-d-dark {
-    background: #373448;
+    background: #292931;
     color: #fff;
   }
 
   @include version-d-light {
     background: #fff;
-    color: #181c23;
+    color: #111;
   }
 }
 .c-filter-row--poker .c-filter {
@@ -142,7 +142,8 @@ const mttOptions = [
   color: #fff;
 
   @include version-d {
-    box-shadow: inset 0 0 0 2px var(--c-brand);
+    background: #9aff00;
+    color: #111;
   }
 }
 @media (min-width: 600px) {

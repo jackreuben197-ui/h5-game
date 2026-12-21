@@ -232,4 +232,83 @@ defineEmits<{
     filter: invert(1);
   }
 }
+html[data-channel-version='d'] .profile-card--glass {
+  overflow: visible;
+  padding: 0;
+  border-radius: 0.872rem;
+  background: transparent;
+
+  .profile-card__outer {
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 0.872rem;
+    background: rgba(255, 255, 255, 0.02);
+    box-shadow: none;
+  }
+
+  .card-line1 {
+    align-items: center;
+    padding-left: 0.49rem;
+  }
+
+  .user-box {
+    margin-top: 0;
+    gap: 0.2rem;
+  }
+
+  .user-id-row {
+    gap: 0.065rem;
+  }
+
+  .id-tag {
+    padding: 0.0747rem 0.1307rem;
+    border-radius: 0.112rem;
+    background-color: #9aff00;
+    color: #172003;
+    font-size: 0.2155rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .id-value {
+    color: #fcfcff;
+    font-size: 0.256rem;
+    font-weight: 600;
+  }
+
+  .id-info-icon {
+    display: none;
+  }
+}
+
+html[data-channel-version='d'][data-theme='light'] .profile-card--glass {
+  background: transparent;
+
+  .profile-card__outer {
+    border-color: rgba(255, 255, 255, 0.91);
+    background-color: transparent;
+    background-image: linear-gradient(
+      165.47deg,
+      rgb(248, 252, 235) 0%,
+      rgb(252, 251, 246) 47.619%,
+      rgb(235, 235, 225) 95.238%
+    ) !important;
+    box-shadow:
+      0 2.6px 5px rgba(81, 67, 51, 0.14),
+      0 1px 2px rgba(73, 62, 50, 0.19),
+      inset 0 1px 1.6px rgba(255, 255, 255, 0.6);
+  }
+
+  .user-name {
+    color: #18191d;
+  }
+
+  .id-tag {
+    background-color: #94ed00;
+    color: #172003;
+  }
+
+  .id-value {
+    color: #18191d;
+  }
+}
 </style>

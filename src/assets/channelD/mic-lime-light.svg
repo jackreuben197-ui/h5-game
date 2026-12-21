@@ -1,0 +1,25 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="15.6645" height="17.1023" viewBox="0 0 15.6645 17.1023" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#233;&#186;&#166;&#229;&#133;&#139;&#233;&#163;&#142;">
+<g id="&#229;&#156;&#134;&#229;&#164;&#180;&#233;&#186;&#166;&#229;&#133;&#139;&#233;&#163;&#142;" filter="url(#filter0_d_0_28)">
+<path d="M4.89516 4.5371C4.89516 0.620968 10.7693 0.620968 10.7693 4.5371V7.47419C10.7693 11.3903 4.89516 11.3903 4.89516 7.47419V4.5371ZM1.95806 7.96371C1.95806 6.73992 3.81822 6.73992 3.81822 7.96371C3.81822 12.9078 11.8463 12.9078 11.8463 7.96371C11.8463 6.73992 13.7064 6.73992 13.7064 7.96371C13.7064 10.7539 11.6015 12.9763 8.66443 13.2994V13.9848H10.2798C11.3078 13.9848 11.3078 15.5023 10.2798 15.5023H5.38468C4.35669 15.5023 4.35669 13.9848 5.38468 13.9848H7.00008V13.2994C4.06298 12.9763 1.95806 10.7539 1.95806 7.96371Z" fill="url(#paint0_linear_0_28)"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_d_0_28" x="0.358064" y="0" width="14.9484" height="17.1023" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feMorphology radius="0.5" operator="dilate" in="SourceAlpha" result="effect1_dropShadow_0_28"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="0.55"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.97 0 0 0 0 1 0 0 0 0 0.91 0 0 0 0.92 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_28"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_28" result="shape"/>
+</filter>
+<linearGradient id="paint0_linear_0_28" x1="7.83225" y1="1.6" x2="7.83225" y2="15.5023" gradientUnits="userSpaceOnUse">
+<stop stop-color="#91FA10"/>
+<stop offset="0.33" stop-color="#8AFA0D"/>
+<stop offset="0.6" stop-color="#88F315"/>
+<stop offset="1" stop-color="#86DF19"/>
+</linearGradient>
+</defs>
+</svg>

@@ -72,26 +72,6 @@ const balanceText = computed(() => balanceFormatter.format(clubBalance.value))
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
-  @include version-d {
-    background: transparent;
-    padding: 0 0.06rem;
-    color: #eeeef2;
-    font-size: 0.295rem;
-
-    strong {
-      color: #eff5ff;
-      font-size: 0.333rem;
-    }
-  }
-
-  @include version-d-light {
-    color: #33362d;
-
-    strong {
-      color: #333e51;
-    }
-  }
 }
 
 .club-balance__amount {
@@ -101,5 +81,70 @@ const balanceText = computed(() => balanceFormatter.format(clubBalance.value))
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
+}
+
+.club-balance {
+  @include version-d {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.1rem;
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #eeeef2;
+  }
+
+  @include version-d-light {
+    background: transparent;
+    color: #33362d;
+  }
+}
+
+.club-balance__label {
+  @include version-d {
+    gap: 0;
+    color: #eeeef2;
+    font-size: 0.295rem;
+    font-weight: 500;
+    line-height: normal;
+
+    img {
+      display: none;
+    }
+
+    &::after {
+      content: ':';
+    }
+  }
+
+  @include version-d-light {
+    color: #33362d;
+  }
+}
+
+html[data-channel-version='d'][data-locale='cn'],
+html[data-channel-version='d'][data-locale='zh'],
+html[data-channel-version='d'][data-locale='ja'] {
+  .club-balance {
+    gap: 0;
+  }
+
+  .club-balance__label::after {
+    content: '：';
+  }
+}
+
+.club-balance__amount {
+  @include version-d {
+    color: #9aff00;
+    font-size: 0.333rem;
+    font-weight: 700;
+    line-height: normal;
+  }
+
+  @include version-d-light {
+    color: #487a00;
+  }
 }
 </style>

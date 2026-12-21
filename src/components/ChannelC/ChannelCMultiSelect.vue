@@ -100,14 +100,9 @@ function selectAll() {
   line-height: 1;
   cursor: pointer;
 
-  @include version-d-dark {
-    background: #bca4ff;
-    color: #14181f;
-  }
-
-  @include version-d-light {
-    background: #7455d8;
-    color: #fff;
+  @include version-d {
+    background: #9aff00;
+    color: #111;
   }
 
   span {
@@ -120,7 +115,8 @@ function selectAll() {
     color: #fff;
 
     @include version-d {
-      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55);
+      background: #9aff00;
+      color: #111;
     }
   }
 }
@@ -178,11 +174,7 @@ function selectAll() {
     color: #02cfbb;
 
     @include version-d {
-      box-shadow: inset 0 0 0 2px #7455d8;
-
-      .van-icon {
-        color: #7455d8;
-      }
+      color: #487a00;
     }
   }
 }

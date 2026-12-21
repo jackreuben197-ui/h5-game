@@ -14,9 +14,10 @@ import emptySeatLight from '@/assets/channelD/empty-seat-light.png'
 import emptySeatDark from '@/assets/channelD/empty-seat-dark.png'
 import aceSpades from '@/assets/channelD/ace-spades.svg'
 import aceHearts from '@/assets/channelD/ace-hearts.svg'
-import micLight from '@/assets/channelD/mic-light.svg'
-import micDark from '@/assets/channelD/mic-dark.svg'
-import videoIcon from '@/assets/icons/icon_video.png'
+import micLight from '@/assets/channelD/mic-lime-light.svg'
+import micDark from '@/assets/channelD/mic-lime-dark.svg'
+import videoLight from '@/assets/channelD/video-lime-light.svg'
+import videoDark from '@/assets/channelD/video-lime-dark.svg'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -34,8 +35,10 @@ const gameTypeLabel = computed(
 const isSquid = computed(
   () => Number(props.room.squid_on) === 1 || Number(props.room.squid_base) > 0,
 )
-const centerLabel = computed(() => (isSquid.value ? 'SQUID' : gameTypeLabel.value))
-const isCompactCenterLabel = computed(() => centerLabel.value === 'SHORT DECK')
+const squidLabel = computed(() => t('OpCodeString_ROOMSQUIDFEE'))
+const centerLabel = computed(() => (isSquid.value ? squidLabel.value : gameTypeLabel.value))
+const modeLabel = computed(() => (isSquid.value ? squidLabel.value : gameTypeLabel.value))
+const isCompactCenterLabel = computed(() => !isSquid.value && centerLabel.value === 'SHORT DECK')
 const seatSlots = computed(() => getVerticalTableSeats(props.room))
 const isNineSeat = computed(() => seatSlots.value.length >= 9)
 const playerCount = computed(() => getRoomPlayerCount(props.room))
@@ -63,6 +66,7 @@ const mediaType = computed<'video' | 'audio' | null>(() =>
 )
 const emptySeatSrc = computed(() => (isDark.value ? emptySeatDark : emptySeatLight))
 const micSrc = computed(() => (isDark.value ? micDark : micLight))
+const videoSrc = computed(() => (isDark.value ? videoDark : videoLight))
 
 function fallbackAvatar(event: Event) {
   const img = event.target as HTMLImageElement
@@ -84,7 +88,7 @@ function fallbackAvatar(event: Event) {
         <span class="d-playing">{{ t('UIChannelC_Playing', playerCount, seatCount) }}</span>
         <span v-if="mediaType" class="d-media-icon" data-tabbar-refraction-live>
           <img
-            :src="mediaType === 'video' ? videoIcon : micSrc"
+            :src="mediaType === 'video' ? videoSrc : micSrc"
             :alt="t(mediaType === 'video' ? 'UIRoom_RealVedio' : 'UIRoom_RealVoice')"
           />
         </span>
@@ -105,7 +109,10 @@ function fallbackAvatar(event: Event) {
         <span class="d-table-spade" aria-hidden="true">♤</span>
         <strong
           class="d-table-mode"
-          :class="{ 'd-table-mode--compact': isCompactCenterLabel }"
+          :class="{
+            'd-table-mode--compact': isCompactCenterLabel,
+            'd-table-mode--squid': isSquid,
+          }"
         >
           {{ centerLabel }}
         </strong>
@@ -155,7 +162,7 @@ function fallbackAvatar(event: Event) {
           {{ room.name || t('UITexasReport_Label_AllBarPZ') }}
         </strong>
         <p class="d-room-sub">
-          {{ playerCount }}/{{ seatCount }} | {{ gameTypeLabel }} | {{ elapsedTimeText }}
+          {{ playerCount }}/{{ seatCount }} | {{ modeLabel }} | {{ elapsedTimeText }}
         </p>
         <p class="d-room-stakes">
           <span>{{ t('adaptation20006') }}{{ blinds }}</span>
@@ -175,22 +182,29 @@ function fallbackAvatar(event: Event) {
 .d-poker-card {
   position: relative;
   overflow: hidden;
-  border: 0.8px solid rgba(222, 220, 238, 0.08);
+  border: 0.75px solid rgba(222, 220, 238, 0.04);
   border-radius: 0.18rem;
-  background: #292934;
+  background: linear-gradient(
+    180deg,
+    rgb(31, 30, 36) 0%,
+    rgb(30, 29, 35) 14%,
+    rgb(29, 28, 34) 65%,
+    rgb(29, 28, 34) 88%,
+    rgb(28, 27, 33) 100%
+  );
   box-shadow:
-    0 1px 2px rgba(52, 40, 75, 0.1),
-    0 3px 6px rgba(9, 6, 16, 0.4),
-    inset 0 0.8px 1px rgba(255, 255, 255, 0.25);
+    0 2px 4px rgba(7, 6, 10, 0.19),
+    0 0.8px 1.6px rgba(3, 2, 7, 0.21),
+    inset 0 0.7px 1.3px rgba(237, 235, 255, 0.02);
   cursor: pointer;
 
-  @include theme-light {
-    border-color: rgba(255, 255, 255, 0.91);
-    background: #f5f5fc;
+  @include theme-light-own {
+    border: 0.8px solid rgba(255, 255, 255, 0.91);
+    background: #f0efe8;
     box-shadow:
-      0 1px 2px rgba(52, 40, 75, 0.1),
-      0 3px 6px rgba(91, 69, 140, 0.19),
-      inset 0 0.8px 1px rgba(255, 255, 255, 0.92);
+      0 2.6px 5px rgba(81, 67, 51, 0.14),
+      0 1px 2px rgba(73, 62, 50, 0.19),
+      inset 0 1px 1.6px rgba(255, 255, 255, 0.6);
   }
 }
 
@@ -200,20 +214,26 @@ function fallbackAvatar(event: Event) {
   aspect-ratio: 187 / 233;
   overflow: hidden;
   background: linear-gradient(
-    113deg,
-    rgb(65, 59, 84) 0%,
-    rgb(50, 47, 64) 33.3%,
-    rgb(41, 41, 54) 66.7%,
-    rgb(44, 42, 56) 100%
+    180deg,
+    rgb(26, 26, 32) 0%,
+    rgb(25, 25, 31) 3.5%,
+    rgb(24, 25, 30) 8%,
+    rgb(23, 24, 29) 17%,
+    rgb(24, 25, 30) 36%,
+    rgb(24, 25, 30) 88%,
+    rgb(22, 23, 28) 100%
   );
 
-  @include theme-light {
+  @include theme-light-own {
     background: linear-gradient(
-      113deg,
-      rgb(250, 249, 255) 0%,
-      rgb(239, 237, 252) 33.3%,
-      rgb(234, 234, 246) 66.7%,
-      rgb(246, 246, 253) 100%
+      180deg,
+      rgb(243, 242, 237) 0%,
+      rgb(240, 239, 233) 5.5%,
+      rgb(230, 229, 220) 19%,
+      rgb(231, 231, 220) 40%,
+      rgb(235, 235, 225) 71%,
+      rgb(232, 232, 220) 92%,
+      rgb(238, 238, 230) 100%
     );
   }
 }
@@ -238,8 +258,11 @@ function fallbackAvatar(event: Event) {
   width: 0.175rem;
   height: 0.175rem;
   border-radius: 50%;
-  background: linear-gradient(180deg, #d9c1ff 0%, #9865ed 100%);
-  box-shadow: 0 0 3px rgba(182, 147, 255, 0.46);
+  background: #94ff00;
+
+  @include theme-light-own {
+    background: #9aff00;
+  }
 }
 
 .d-playing {
@@ -253,8 +276,8 @@ function fallbackAvatar(event: Event) {
   font-weight: 500;
   line-height: 1.2;
 
-  @include theme-light {
-    color: #222833;
+  @include theme-light-own {
+    color: #111116;
     font-weight: 700;
   }
 }
@@ -275,7 +298,6 @@ function fallbackAvatar(event: Event) {
   }
 }
 
-/* 竖向牌桌多层静态结构（无发光动效） */
 .d-table-rim {
   position: absolute;
   left: 20.5%;
@@ -286,27 +308,27 @@ function fallbackAvatar(event: Event) {
   border-radius: 999px;
   background: linear-gradient(
     180deg,
-    rgb(73, 65, 86) 0%,
-    rgb(58, 53, 71) 35%,
-    rgb(53, 47, 66) 61%,
-    rgb(33, 28, 48) 100%
+    rgb(53, 66, 56) 0%,
+    rgb(43, 54, 51) 35%,
+    rgb(41, 53, 51) 61%,
+    rgb(20, 31, 27) 100%
   );
   box-shadow:
-    0 1px 2px rgba(8, 5, 16, 0.4),
+    0 1px 2px rgba(4, 8, 16, 0.4),
     0 3px 6px rgba(0, 0, 0, 0.56),
-    inset 0 0 1px rgba(167, 155, 189, 0.14);
+    inset 0 0 1px rgba(136, 149, 141, 0.14);
 
-  @include theme-light {
+  @include theme-light-own {
     background: linear-gradient(
       180deg,
-      rgb(209, 201, 226) 0%,
-      rgb(166, 152, 193) 30%,
-      rgb(131, 115, 163) 63%,
-      rgb(69, 53, 101) 100%
+      rgb(181, 204, 166) 0%,
+      rgb(130, 172, 104) 30%,
+      rgb(96, 147, 69) 63%,
+      rgb(38, 93, 27) 100%
     );
     box-shadow:
-      0 3px 2.5px rgba(36, 24, 50, 0.25),
-      inset 0 1px 1px rgba(246, 237, 255, 0.35);
+      0 3px 2.5px rgba(32, 45, 17, 0.25),
+      inset 0 1px 1px rgba(223, 235, 199, 0.35);
   }
 }
 
@@ -324,20 +346,22 @@ function fallbackAvatar(event: Event) {
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    rgb(82, 61, 113) 0%,
-    rgb(71, 53, 106) 35%,
-    rgb(64, 46, 96) 68%,
-    rgb(48, 34, 73) 100%
+    rgb(41, 71, 45) 0%,
+    rgb(32, 68, 32) 35%,
+    rgb(28, 63, 28) 68%,
+    rgb(17, 50, 20) 100%
   );
+  box-shadow: 0 0 3px rgba(28, 94, 37, 0.54);
 
-  @include theme-light {
+  @include theme-light-own {
     background: linear-gradient(
       180deg,
-      rgb(181, 156, 222) 0%,
-      rgb(148, 113, 206) 35%,
-      rgb(118, 84, 178) 68%,
-      rgb(81, 52, 135) 100%
+      rgb(127, 192, 67) 0%,
+      rgb(82, 164, 29) 35%,
+      rgb(56, 136, 15) 68%,
+      rgb(34, 101, 8) 100%
     );
+    box-shadow: 0 0 4px rgba(100, 186, 23, 0.6);
   }
 }
 
@@ -346,10 +370,16 @@ function fallbackAvatar(event: Event) {
   height: 100%;
   padding: 1.25%;
   border-radius: inherit;
-  background: #e0c6ff;
+  background: #abff32;
+  box-shadow:
+    0 0 4px rgba(52, 239, 0, 0.26),
+    0 0 1.2px rgba(114, 241, 0, 0.46);
 
-  @include theme-light {
-    background: #e7d6ff;
+  @include theme-light-own {
+    background: #a4ff14;
+    box-shadow:
+      0 0 5px rgba(112, 240, 0, 0.43),
+      0 0 2px rgba(136, 255, 0, 0.87);
   }
 }
 
@@ -360,16 +390,16 @@ function fallbackAvatar(event: Event) {
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    rgb(100, 72, 150) 0%,
-    rgb(80, 57, 117) 35%,
-    rgb(68, 50, 97) 68%,
-    rgb(52, 40, 73) 100%
+    rgb(33, 90, 24) 0%,
+    rgb(27, 74, 31) 35%,
+    rgb(25, 67, 27) 68%,
+    rgb(17, 56, 23) 100%
   );
-  box-shadow: inset 0 0 1.6px rgba(172, 121, 251, 0.23);
+  box-shadow: inset 0 0 1.6px rgba(85, 205, 6, 0.23);
 
-  @include theme-light {
-    background: linear-gradient(180deg, #64499b 0%, #4c3578 50%, #352658 100%);
-    box-shadow: inset 0 0 1.5px rgba(197, 150, 255, 0.38);
+  @include theme-light-own {
+    background: linear-gradient(180deg, #327a09 0%, #22670c 50%, #185410 100%);
+    box-shadow: inset 0 0 1.5px rgba(128, 255, 0, 0.38);
   }
 }
 
@@ -379,27 +409,27 @@ function fallbackAvatar(event: Event) {
   border-radius: inherit;
   background: linear-gradient(
     180deg,
-    rgb(59, 55, 74) 0%,
-    rgb(55, 52, 70) 15%,
-    rgb(50, 47, 64) 20%,
-    rgb(45, 42, 57) 32%,
-    rgb(38, 36, 50) 54%,
-    rgb(35, 33, 46) 67%,
-    rgb(36, 34, 48) 84%,
-    rgb(38, 36, 50) 100%
+    rgb(48, 51, 58) 0%,
+    rgb(46, 49, 56) 15%,
+    rgb(43, 46, 53) 20%,
+    rgb(39, 41, 47) 32%,
+    rgb(33, 34, 41) 54%,
+    rgb(31, 31, 39) 67%,
+    rgb(31, 33, 41) 84%,
+    rgb(32, 35, 42) 100%
   );
-  box-shadow: inset 0 0 5px rgba(14, 9, 24, 0.47);
+  box-shadow: inset 0 0 5px rgba(8, 15, 20, 0.47);
 
-  @include theme-light {
+  @include theme-light-own {
     background: linear-gradient(
       180deg,
-      rgb(61, 57, 74) 0%,
-      rgb(57, 53, 70) 23%,
-      rgb(52, 49, 64) 39%,
-      rgb(48, 44, 59) 58%,
-      rgb(43, 40, 54) 100%
+      rgb(48, 57, 55) 0%,
+      rgb(45, 54, 53) 23%,
+      rgb(40, 49, 48) 39%,
+      rgb(36, 45, 44) 58%,
+      rgb(34, 43, 42) 100%
     );
-    box-shadow: inset 0 0 6px rgba(16, 9, 29, 0.53);
+    box-shadow: inset 0 0 6px rgba(2, 23, 15, 0.53);
   }
 }
 
@@ -420,15 +450,19 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-table-spade {
-  color: #e7d9ff;
+  color: #94ff00;
   font-size: 0.48rem;
   font-weight: 700;
   line-height: 1;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
+
+  @include theme-light-own {
+    color: #9aff00;
+  }
 }
 
 .d-table-mode {
-  color: #eee3ff;
+  color: #ffffff;
   font-size: 0.49rem;
   font-weight: 800;
   font-style: italic;
@@ -442,17 +476,39 @@ function fallbackAvatar(event: Event) {
   line-height: 1.05;
 }
 
+.d-table-mode--squid {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.4rem;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
 .d-table-divider {
   width: 68%;
-  height: 1px;
+  height: 1.2px;
   margin: 0.03rem 0;
   background: linear-gradient(
     90deg,
-    rgba(240, 251, 255, 0) 0%,
-    rgb(240, 251, 255) 30%,
-    rgb(240, 251, 255) 70%,
-    rgba(240, 251, 255, 0) 100%
+    rgba(148, 255, 0, 0) 0%,
+    rgb(148, 255, 0) 30%,
+    rgb(148, 255, 0) 70%,
+    rgba(148, 255, 0, 0) 100%
   );
+
+  @include theme-light-own {
+    background: linear-gradient(
+      90deg,
+      rgba(154, 255, 0, 0) 0%,
+      rgb(154, 255, 0) 30%,
+      rgb(154, 255, 0) 70%,
+      rgba(154, 255, 0, 0) 100%
+    );
+  }
 }
 
 .d-table-time {
@@ -510,29 +566,29 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-seat--player {
-  border: 0.9px solid rgba(255, 255, 255, 0.93);
+  border: 0.95px solid rgba(255, 255, 255, 0.93);
   box-shadow:
     0 0.5px 1px rgba(0, 0, 0, 0.26),
-    0 1.8px 2.6px rgba(0, 0, 0, 0.55);
+    0 2px 3px rgba(0, 0, 0, 0.55);
 }
 
 .d-seat--empty {
   width: 16.6%;
-  border: 0.6px solid rgba(255, 255, 255, 0.24);
+  border: 0.65px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 0.45px 0.9px rgba(0, 0, 0, 0.26),
-    0 1.7px 2.6px rgba(0, 0, 0, 0.28);
+    0 0.5px 1px rgba(0, 0, 0, 0.26),
+    0 2px 3px rgba(0, 0, 0, 0.28);
 }
 
 .d-room-description {
   display: flex;
   flex-direction: column;
-  gap: 0.08rem;
+  gap: 4px;
   padding: 0.14rem 0.2rem 0.1rem;
   color: #e1e3db;
 
-  @include theme-light {
-    color: #242330;
+  @include theme-light-own {
+    color: #283125;
   }
 
   p {
@@ -540,7 +596,7 @@ function fallbackAvatar(event: Event) {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.27rem;
+    font-size: 0.276rem;
     font-weight: 500;
     line-height: 1.3;
   }
@@ -553,10 +609,24 @@ function fallbackAvatar(event: Event) {
   gap: 0.12rem;
   min-height: 1.38rem;
   padding: 0.08rem 0.16rem 0.14rem 0.2rem;
-  background: linear-gradient(151deg, rgb(46, 44, 57) 0%, rgb(39, 39, 49) 100%);
+  background: linear-gradient(
+    180deg,
+    rgb(31, 30, 36) 0%,
+    rgb(30, 29, 35) 14%,
+    rgb(29, 28, 34) 65%,
+    rgb(29, 28, 34) 88%,
+    rgb(28, 27, 33) 100%
+  );
 
-  @include theme-light {
-    background: linear-gradient(151deg, rgb(246, 245, 252) 0%, rgb(238, 238, 248) 100%);
+  @include theme-light-own {
+    background: linear-gradient(
+      180deg,
+      rgb(243, 243, 236) 0%,
+      rgb(241, 240, 234) 27%,
+      rgb(237, 237, 229) 67%,
+      rgb(238, 238, 230) 86%,
+      rgb(243, 241, 235) 100%
+    );
   }
 }
 
@@ -578,8 +648,8 @@ function fallbackAvatar(event: Event) {
   font-weight: 500;
   line-height: 1.25;
 
-  @include theme-light {
-    color: #181c23;
+  @include theme-light-own {
+    color: #101015;
     font-weight: 700;
   }
 }
@@ -590,13 +660,14 @@ function fallbackAvatar(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #cfccd9;
-  font-size: 0.265rem;
+  color: #c4c7cf;
+  font-size: 0.272rem;
   font-weight: 400;
   line-height: 1.2;
 
-  @include theme-light {
-    color: #504964;
+  @include theme-light-own {
+    color: #414147;
+    font-size: 0.266rem;
   }
 }
 
@@ -608,24 +679,23 @@ function fallbackAvatar(event: Event) {
 
 .d-join {
   flex: none;
-  min-width: 1.02rem;
-  height: 0.56rem;
+  min-width: 1.026rem;
+  height: 0.564rem;
   padding: 0 0.18rem;
   border: 0;
-  border-radius: 0.225rem;
-  background: linear-gradient(180deg, #e0caff 0%, #c7a1fb 48%, #b18ce9 100%);
-  color: #14181f;
-  font-size: 0.29rem;
+  border-radius: 0.23rem;
+  background: #9aff00;
+  color: #101010;
+  font-size: 0.295rem;
   font-weight: 700;
   line-height: 1;
-  box-shadow:
-    0 1px 3px rgba(100, 58, 178, 0.28),
-    inset 0 0.8px 1px rgba(255, 255, 255, 0.56);
   cursor: pointer;
 
-  @include theme-light {
-    background: linear-gradient(180deg, #a780f0 0%, #845adf 45%, #7149cc 100%);
-    color: #ffffff;
+  @include theme-light-own {
+    min-width: 1.004rem;
+    height: 0.552rem;
+    border-radius: 0.226rem;
+    font-size: 0.289rem;
   }
 
   &:disabled {

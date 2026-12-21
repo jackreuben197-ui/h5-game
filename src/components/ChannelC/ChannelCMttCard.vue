@@ -233,36 +233,25 @@ const actionText = computed(() =>
   }
 
   @include version-d-dark {
-    background: #292934;
+    background: #1d1c22;
     color: #f6f6f7;
-    box-shadow:
-      0 1px 2px rgba(52, 40, 75, 0.1),
-      0 3px 6px rgba(9, 6, 16, 0.4),
-      inset 0 0.8px 1px rgba(255, 255, 255, 0.25);
   }
 
   @include version-d-light {
-    background: #f5f5fc;
-    color: #181b21;
-    box-shadow:
-      0 1px 2px rgba(52, 40, 75, 0.1),
-      0 3px 6px rgba(91, 69, 140, 0.19),
-      inset 0 0.8px 1px rgba(255, 255, 255, 0.92);
+    background: #faf9f3;
+    color: #17191e;
   }
 }
 .c-mtt-status,
 .c-mtt-format {
   @include version-d {
-    background: #15181f;
+    background: #07102b;
   }
 }
-.c-mtt-details {
-  @include version-d-dark {
-    background: linear-gradient(148deg, rgb(46, 44, 57) 0%, rgb(39, 39, 49) 100%);
-  }
-
-  @include version-d-light {
-    background: linear-gradient(148deg, rgb(246, 245, 252) 0%, rgb(238, 238, 248) 100%);
+.c-mtt-status i,
+.c-mtt-status i.registered {
+  @include version-d {
+    background: #9aff00;
   }
 }
 .c-prize,
@@ -278,11 +267,11 @@ const actionText = computed(() =>
 }
 .c-mtt-time {
   @include version-d-dark {
-    color: #bbc3cd;
+    color: #b8b9c0;
   }
 
   @include version-d-light {
-    color: #69717b;
+    color: #86878e;
   }
 }
 .c-prize b {
@@ -298,9 +287,8 @@ const actionText = computed(() =>
   @include version-d {
     background: var(--c-d-btn-bg);
     color: var(--c-d-btn-text);
-    box-shadow:
-      0 1px 3px rgba(100, 58, 178, 0.28),
-      inset 0 0.8px 1px rgba(255, 255, 255, 0.56);
+    font-size: 0.282rem;
+    font-weight: 700;
   }
 }
 </style>

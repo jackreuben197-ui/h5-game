@@ -106,45 +106,33 @@ html[data-theme='dark'] .only-light {
 
 html[data-channel-version='d'],
 html[data-channel-version='d'][data-theme='dark'] {
-  --c-brand: #bca4ff;
-  --c-brand-rgb: 188, 164, 255;
-  --c-text: #ffffff;
-  --c-text-muted: #cfccd9;
-  --c-page: #181820;
-  --c-surface: rgba(41, 41, 52, 0.88);
-  --c-border: rgba(222, 220, 238, 0.14);
+  --c-brand: #9aff00;
+  --c-brand-rgb: 154, 255, 0;
+  --c-text: #f8fafc;
+  --c-text-muted: #b8b9c0;
+  --c-page: #131218;
+  --c-d-page: #131218;
+  --c-surface: #1d1c22;
+  --c-border: rgba(222, 220, 238, 0.04);
   --c-divider: rgba(222, 220, 238, 0.1);
-  --c-d-btn-bg: linear-gradient(180deg, #e0caff 0%, #c7a1fb 48%, #b18ce9 100%);
-  --c-d-btn-text: #191522;
-  --c-d-page-bg:
-    radial-gradient(
-      68% 18% at 37% 0%,
-      rgba(120, 84, 159, 0.95) 0%,
-      rgba(96, 61, 129, 0.45) 45%,
-      rgba(68, 46, 105, 0) 100%
-    ),
-    linear-gradient(180deg, #57426e 0%, #332945 10.6%, #252133 25%, #1b1a25 55%, #181820 100%);
+  --c-d-btn-bg: #9aff00;
+  --c-d-btn-text: #111111;
+  --c-d-page-bg: none;
 }
 
 html[data-channel-version='d'][data-theme='light'] {
-  --c-brand: #7455d8;
-  --c-brand-rgb: 116, 85, 216;
-  --c-text: #211f2b;
-  --c-text-muted: #504964;
-  --c-page: #e6e6f4;
-  --c-surface: rgba(245, 245, 252, 0.9);
-  --c-border: rgba(116, 85, 216, 0.18);
-  --c-divider: rgba(80, 73, 100, 0.14);
-  --c-d-btn-bg: linear-gradient(180deg, #a780f0 0%, #845adf 45%, #7149cc 100%);
-  --c-d-btn-text: #ffffff;
-  --c-d-page-bg:
-    radial-gradient(
-      68% 18% at 37% 0%,
-      rgba(220, 206, 255, 0.85) 0%,
-      rgba(226, 214, 255, 0.5) 55%,
-      rgba(234, 228, 255, 0) 100%
-    ),
-    linear-gradient(180deg, #e5ddfc 0%, #eae4fc 12%, #e9e6fa 28%, #eeeef9 62%, #e6e6f4 100%);
+  --c-brand: #487a00;
+  --c-brand-rgb: 72, 122, 0;
+  --c-text: #17191e;
+  --c-text-muted: #86878e;
+  --c-page: #f5f2eb;
+  --c-d-page: #f5f2eb;
+  --c-surface: #faf9f3;
+  --c-border: rgba(255, 255, 255, 0.91);
+  --c-divider: rgba(0, 0, 0, 0.08);
+  --c-d-btn-bg: #9aff00;
+  --c-d-btn-text: #111111;
+  --c-d-page-bg: none;
 }
 
 html[data-channel-version='d'] {

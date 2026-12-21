@@ -12,10 +12,10 @@ import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssocia
 import logo from '@/assets/channelC/logo-party-holdem.png'
 import logoTextDark from '@/assets/channelC/logo-party-holdem-text-dark.png'
 import search from '@/assets/channelC/search.svg'
-import searchDLight from '@/assets/channelD/search-light.svg'
-import searchDDark from '@/assets/channelD/search-dark.svg'
-import themeMoonD from '@/assets/channelD/theme-moon.svg'
-import themeSunD from '@/assets/channelD/theme-sun.svg'
+import searchDLight from '@/assets/channelD/search-lime-light.svg'
+import searchDDark from '@/assets/channelD/search-lime-dark.svg'
+import themeMoonD from '@/assets/channelD/theme-moon-lime.svg'
+import themeSunD from '@/assets/channelD/theme-sun-lime.svg'
 import messageLight from '@/assets/channelC/message.svg'
 import messageDark from '@/assets/channelC/message-dark.svg'
 import defaultAvatar from '@/assets/images/default_avatar.png'
@@ -428,10 +428,7 @@ function openLobbyRecharge() {
   }
   .c-theme-btn,
   .c-search {
-    background: linear-gradient(118deg, rgb(96, 83, 117) 0%, rgb(59, 52, 78) 100%);
-    box-shadow:
-      0 2px 2px rgba(56, 32, 80, 0.18),
-      inset 0 0.8px 1px rgba(255, 255, 255, 0.35);
+    background: #202028;
 
     img {
       width: 0.462rem;
@@ -440,14 +437,14 @@ function openLobbyRecharge() {
     }
 
     @include theme-light-own {
-      background: linear-gradient(118deg, rgb(250, 248, 255) 0%, rgb(234, 228, 252) 100%);
+      background: #fff;
     }
   }
   .c-header-actions .c-user {
-    border-color: #e3ebf6;
+    border-color: #9aff00;
     background: #f3f4f6;
     @include theme-light-own {
-      border-color: #394353;
+      border-color: #487a00;
     }
   }
 }

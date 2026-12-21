@@ -34,18 +34,21 @@ const {
   getRoomBuyIn,
 } = await import('../src/features/channelC/pokerCard.ts')
 hooks.deregister()
-const { resolveChannelMenu, isChannelCOrDMenu } = await import('../src/features/channelC/menu.ts')
+const { resolveChannelMenu } = await import('../src/features/channelC/menu.ts')
+const { isPartnerVersionD } = await import('../src/session/partnerParams.ts')
 
 test('channel menu follows the server enum with A as the unconfigured default', () => {
   assert.equal(resolveChannelMenu({ h5_menu: 1 }), 1)
   assert.equal(resolveChannelMenu({ h5_menu: 2 }), 2)
   assert.equal(resolveChannelMenu({ h5_menu: 3 }), 3)
-  assert.equal(resolveChannelMenu({ h5_menu: 4 }), 4)
   assert.equal(resolveChannelMenu(null), 2)
   assert.equal(resolveChannelMenu({ h5_menu: 0 }), 2)
-  assert.equal(isChannelCOrDMenu(3), true)
-  assert.equal(isChannelCOrDMenu(4), true)
-  assert.equal(isChannelCOrDMenu(2), false)
+})
+
+test('third-party partner sessions always activate version D regardless of h5_menu', () => {
+  assert.equal(isPartnerVersionD({ isPartnerUser: false, partnerInitializing: false }), false)
+  assert.equal(isPartnerVersionD({ isPartnerUser: true, partnerInitializing: false }), true)
+  assert.equal(isPartnerVersionD({ isPartnerUser: false, partnerInitializing: true }), true)
 })
 
 test('version D vertical poker card helpers compute elapsed time, 2-9 seats, and taller waterfall heights', () => {

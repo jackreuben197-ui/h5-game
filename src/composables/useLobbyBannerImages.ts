@@ -2,7 +2,8 @@ import { ref, watch } from 'vue'
 import { postBeforeLoginConfigApi } from '@/api/config'
 import { postMiscBannerListApi } from '@/api/misc'
 import type { MiscBannerListBannerInfo } from '@/api/models/misc'
-import { isChannelCOrDMenu, resolveChannelMenu } from '../features/channelC/menu.ts'
+import { resolveChannelMenu } from '../features/channelC/menu.ts'
+import { isPartnerVersionD } from '../session/partnerParams.ts'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { getLocale, toServerLang } from '@/i18n'
@@ -210,7 +211,7 @@ export function useLobbyBannerImages() {
     initialIsChannelPackage,
     Number(initialClub?.club_id) || 0,
     gameStore.isRealUser,
-    isChannelCOrDMenu(resolveChannelMenu(initialClub)) ? 'c' : 'ab',
+    isPartnerVersionD(gameStore) || resolveChannelMenu(initialClub) === 3 ? 'c' : 'ab',
   )
   const banners = ref<LobbyBanner[]>([...(runtimeBanners.get(initialRuntimeKey) || [])])
   let revision = 0
@@ -233,8 +234,9 @@ export function useLobbyBannerImages() {
     const channelClub = isChannelPackage ? await userInfoStore.ensureChannelDefaultClub() : null
     const channelClubId = Number(channelClub?.club_id) || 0
     const hasChannelClub = channelClubId > 0
-    // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu（版本 C/D 均使用 compact C 图）。
-    const variant = isChannelCOrDMenu(resolveChannelMenu(channelClub)) ? 'c' : 'ab'
+    // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu（第三方版本 D 与版本 C 均使用 compact C 图）。
+    const variant =
+      isPartnerVersionD(gameStore) || resolveChannelMenu(channelClub) === 3 ? 'c' : 'ab'
     const runtimeKey = createRuntimeBannerKey(
       lang,
       displayScene,

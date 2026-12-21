@@ -9,6 +9,7 @@ import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterVisibleMttRecords } from '@/utils/mttVisibility'
 import { checkIsShowForClubAndTribe } from '@/utils/roomVisibility'
 import { resolveChannelMenu } from '@/features/channelC/menu'
+import { isPartnerVersionD } from '@/session/partnerParams'
 
 function toSafeInt(value: unknown): number {
   const num = Number(value)
@@ -46,17 +47,22 @@ export function useChannelBottomMenu() {
   // 登录后的当前俱乐部仅用于牌桌和比赛的可见性过滤，不能决定渠道菜单版本。
   const h5Menu = computed(() => resolveChannelMenu(userInfoStore.channelDefaultClub))
 
+  // 第三方对接会话统一使用版本 D，优先级高于后台 h5_menu 配置。
+  const isVersionD = computed(() => isPartnerVersionD(gameStore))
+
   // 俱乐部数据尚未到达时先保持默认版本 A，避免首屏导航闪变。
   const isVersionB = computed(
     () =>
+      !isVersionD.value &&
       isChannelPackage.value &&
       h5Menu.value !== null &&
       h5Menu.value !== undefined &&
       Number(h5Menu.value) === 1,
   )
-  // 服务端菜单枚举：1=B、2=A、3=C、4=D。
-  const isVersionC = computed(() => isChannelPackage.value && h5Menu.value === 3)
-  const isVersionD = computed(() => isChannelPackage.value && h5Menu.value === 4)
+  // 服务端菜单枚举：1=B、2=A、3=C。
+  const isVersionC = computed(
+    () => !isVersionD.value && isChannelPackage.value && h5Menu.value === 3,
+  )
   const isVersionCOrD = computed(() => isVersionC.value || isVersionD.value)
 
   const hasPoker = computed(() =>

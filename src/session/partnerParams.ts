@@ -20,6 +20,19 @@ export function isPartnerBootstrapInProgress(): boolean {
   return partnerBootstrapInProgress
 }
 
+/** 第三方对接会话统一使用版本 D，不依赖后台 h5_menu 配置。 */
+export function isPartnerVersionD(state?: {
+  isPartnerUser?: boolean
+  partnerInitializing?: boolean
+}): boolean {
+  return Boolean(
+    state?.isPartnerUser ||
+      state?.partnerInitializing ||
+      isPartnerBootstrapInProgress() ||
+      peekPartnerLaunchParams(),
+  )
+}
+
 export interface PartnerLaunchParams {
   ticket: string
   mode: 'full' | 'table'

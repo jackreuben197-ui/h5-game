@@ -91,17 +91,20 @@ const officialActions: Array<{
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
 const visibleActions = computed(() =>
-  props.official
-    ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
-    : actions.filter((action) =>
-        isChannelCActionVisible(action.key, user.channelDefaultClub) &&
-        !gameStore.isPartnerFeatureHidden(
-          action.key === 'support' ? 'customer_service' : action.key === 'invite' ? 'invite' : 'activity',
+  props.versionD
+    ? []
+    : props.official
+      ? officialActions.filter((action) => action.key !== 'notice' || isOfficialActivityEnabled.value)
+      : actions.filter((action) =>
+          isChannelCActionVisible(action.key, user.channelDefaultClub) &&
+          !gameStore.isPartnerFeatureHidden(
+            action.key === 'support' ? 'customer_service' : action.key === 'invite' ? 'invite' : 'activity',
+          ),
         ),
-      ),
 )
 
 const showShareInvite = computed(() =>
+  !props.versionD &&
   !props.official &&
   isChannelCActionVisible('share', user.channelDefaultClub) &&
   !gameStore.isPartnerFeatureHidden('invite'),

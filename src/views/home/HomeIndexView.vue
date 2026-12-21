@@ -45,7 +45,7 @@ const isChannelPackage = computed(() => {
   void appConfigStore.globalConfig
   return isChannelPackageHost()
 })
-const { isVersionB: isChannelMenuVersionB, isVersionCOrD } = useChannelBottomMenu()
+const { isVersionB: isChannelMenuVersionB, isVersionD, isVersionCOrD } = useChannelBottomMenu()
 const { isOfficialVersionB, lobbyContent } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
@@ -632,7 +632,7 @@ onBeforeUnmount(() => {
 <template>
   <ChannelCHome
     v-if="isVersionCOrD || isOfficialVersionB"
-    :official="isOfficialVersionB"
+    :official="isOfficialVersionB && !isVersionD"
     :ready="homeContentReady"
     :club-management="canManageChannelClub"
   />

@@ -93,6 +93,34 @@ const candidateTabs = computed<TabItem[]>(() => {
       return [item]
     })
 
+  if (isVersionD.value) {
+    return filterPartnerTabs([
+      {
+        key: 'home',
+        label: t('UIChannelC_Home'),
+        path: '/home',
+        icon: 'home',
+      },
+      {
+        key: 'poker',
+        label: t('UITexasReport_Label_AllBarPZ'),
+        path: '/channel/tables',
+        icon: 'pokerC',
+      },
+      {
+        key: 'mtt',
+        label: t('UITabbarMatch'),
+        path: '/channel/matches',
+        icon: 'mtt',
+      },
+      {
+        key: 'mine',
+        label: t('UIMine_title'),
+        path: '/mine',
+        icon: 'mine',
+      },
+    ])
+  }
   if (isOfficialVersionB.value) {
     return filterPartnerTabs([
       { key: 'home', label: t('UILobby_Menu_menu_btn_lobby'), path: '/home', icon: 'home' },
@@ -133,29 +161,6 @@ const candidateTabs = computed<TabItem[]>(() => {
     icon: 'club',
   }
 
-  if (isVersionD.value) {
-    return filterPartnerTabs([
-      { ...homeTab, label: t('UIChannelC_Home') },
-      {
-        key: 'poker',
-        label: t('UITexasReport_Label_AllBarPZ'),
-        path: '/channel/tables',
-        icon: 'pokerC',
-      },
-      {
-        key: 'mtt',
-        label: t('UITabbarMatch'),
-        path: '/channel/matches',
-        icon: 'mtt',
-      },
-      {
-        key: 'mine',
-        label: t('UIMine_title'),
-        path: '/mine',
-        icon: 'mine',
-      },
-    ])
-  }
   if (isVersionC.value) {
     return filterPartnerTabs([
       { ...homeTab, label: t('UIChannelC_Home') },

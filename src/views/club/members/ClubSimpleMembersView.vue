@@ -476,15 +476,13 @@ onMounted(() => {
   height: 1.12rem;
   padding: 0.12rem 0.14rem 0.12rem 0.34rem;
   border-radius: 999px;
-  border: 0.02rem solid rgba(255, 255, 255, 0.16);
-  background: rgba(26, 28, 42, 0.56);
-  backdrop-filter: blur(0.28rem);
-  box-shadow: inset 0 0.02rem 0.08rem rgba(255, 255, 255, 0.08);
+  border: 0.02rem solid rgba(249, 249, 249, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(0.04rem);
 
   @include theme-light {
-    border-color: rgba(22, 29, 43, 0.1);
-    background: rgba(255, 255, 255, 0.86);
-    box-shadow: 0 0.06rem 0.2rem rgba(32, 54, 92, 0.08);
+    border-color: transparent;
+    background: var(--c-surface);
   }
 }
 
@@ -602,15 +600,14 @@ onMounted(() => {
 
 .members-card {
   border-radius: 0.42rem;
-  border: 0.02rem solid rgba(255, 255, 255, 0.12);
-  background: rgba(20, 23, 36, 0.54);
-  backdrop-filter: blur(0.24rem);
+  border: 0.02rem solid rgba(249, 249, 249, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(0.04rem);
   overflow: hidden;
 
   @include theme-light {
-    border-color: rgba(22, 29, 43, 0.08);
-    background: rgba(255, 255, 255, 0.86);
-    box-shadow: 0 0.1rem 0.28rem rgba(32, 54, 92, 0.08);
+    border-color: transparent;
+    background: var(--c-surface);
   }
 }
 
@@ -740,12 +737,13 @@ onMounted(() => {
   min-height: 5.2rem;
   padding: 0.8rem 0.4rem;
   border-radius: 0.42rem;
-  border: 0.02rem solid rgba(255, 255, 255, 0.1);
-  background: rgba(20, 23, 36, 0.42);
+  border: 0.02rem solid rgba(249, 249, 249, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  backdrop-filter: blur(0.04rem);
 
   @include theme-light {
-    border-color: rgba(22, 29, 43, 0.08);
-    background: rgba(255, 255, 255, 0.78);
+    border-color: transparent;
+    background: var(--c-surface);
   }
 }
 

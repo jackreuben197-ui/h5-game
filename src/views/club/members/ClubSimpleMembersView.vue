@@ -767,4 +767,86 @@ onMounted(() => {
     color: rgba(22, 29, 43, 0.56);
   }
 }
+
+.club-simple-members-page {
+  @include theme-light-own {
+    background-image: var(--club-simple-members-bg-light);
+
+    .header-title {
+      color: #000;
+    }
+
+    .header-club-id {
+      color: rgba(34, 34, 34, 0.58);
+    }
+
+    .header-total {
+      color: rgba(34, 34, 34, 0.82);
+    }
+
+    .search-bar {
+      border-color: rgba(0, 0, 0, 0.06);
+      background: rgba(0, 0, 0, 0.05);
+      backdrop-filter: none;
+    }
+
+    .search-bar__icon {
+      color: rgba(15, 8, 8, 0.45);
+    }
+
+    .search-bar__input {
+      color: rgba(15, 8, 8, 0.85);
+
+      &::placeholder {
+        color: rgba(15, 8, 8, 0.45);
+      }
+    }
+
+    .list-column-header {
+      color: rgba(34, 34, 34, 0.58);
+    }
+
+    .members-card,
+    .state-box {
+      border-color: transparent;
+      background: #fff;
+      backdrop-filter: none;
+      box-shadow: 0 0.06rem 0.2rem rgba(0, 0, 0, 0.06);
+    }
+
+    .member-row + .member-row::before {
+      background: rgba(34, 34, 34, 0.08);
+    }
+
+    .member-avatar {
+      border-color: rgba(0, 0, 0, 0.08);
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .member-name,
+    .member-rate {
+      color: #222;
+    }
+
+    .member-id {
+      color: rgba(34, 34, 34, 0.58);
+    }
+
+    .member-rate--empty {
+      color: rgba(34, 34, 34, 0.36);
+    }
+
+    .list-footer {
+      color: rgba(34, 34, 34, 0.5);
+    }
+
+    .empty-icon {
+      color: rgba(34, 34, 34, 0.28);
+    }
+
+    .state-text {
+      color: rgba(34, 34, 34, 0.58);
+    }
+  }
+}
 </style>

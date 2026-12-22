@@ -330,7 +330,7 @@ watch(showHunterMode, (enabled) => {
 
 .stat-num {
   font-size: 0.54rem;
-  font-family: 'SF Pro', 'HONOR Sans CN', sans-serif;
+  font-family: 'HONOR Sans CN', sans-serif;
   font-weight: 400;
   color: #fff;
   line-height: 1.2;
@@ -342,7 +342,7 @@ watch(showHunterMode, (enabled) => {
 
 .stat-desc {
   font-size: 0.22rem;
-  font-family: 'SF Pro', 'HONOR Sans CN', sans-serif;
+  font-family: 'HONOR Sans CN', sans-serif;
   font-weight: 400;
   color: rgba(255, 255, 255, 0.5);
   line-height: 1.2;

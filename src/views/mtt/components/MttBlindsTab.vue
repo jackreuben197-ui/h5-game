@@ -206,7 +206,7 @@ const blindLevels = computed(() => blindList.value.length)
 .blinds-stat-label {
   text-align: center;
   font-size: 0.36rem;
-  font-family: 'SF Pro', 'HONOR Sans CN', sans-serif;
+  font-family: 'HONOR Sans CN', sans-serif;
   font-weight: 700;
   color: #fff;
 

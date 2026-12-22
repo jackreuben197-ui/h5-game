@@ -96,7 +96,17 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']";
     @include d-fill;
     box-shadow: none !important;
 
-    .game-table__header-cell {
+    .game-table__header-cell,
+    .game-table__header-label,
+    .game-table__select-arrow {
+      color: var(--c-d-btn-text) !important;
+    }
+
+    .game-table__sort-icon {
+      color: rgba(17, 17, 17, 0.4) !important;
+    }
+
+    .game-table__sort-icon--active {
       color: var(--c-d-btn-text) !important;
     }
   }

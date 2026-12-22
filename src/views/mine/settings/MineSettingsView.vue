@@ -10,12 +10,14 @@ import { getLocale, SUPPORTED_LOCALES_OPTIONS, t } from '@/i18n'
 import SettingSvgIcon from '@/views/mine/components/SettingSvgIcon.vue'
 import { requireRealUser } from '@/session/realUserGate'
 import { logoutCurrentSession } from '@/session/experienceSession'
+import { isPartnerVersionD } from '@/session/partnerParams'
 import { useGameStore } from '@/stores/game'
 
 const title = computed(() => t('UIMine_btn_setting'))
 
 const router = useRouter()
 const gameStore = useGameStore()
+const isVersionD = computed(() => isPartnerVersionD(gameStore))
 // 主容器背景图：全页面共用一张底图。
 const backgroundStyle = computed(() => ({
   '--settings-bg-dark': `url(${mainBgUrl})`,
@@ -48,7 +50,7 @@ type SettingIconName =
   | 'version'
 
 const sectionTop = computed<SettingItem[]>(() => [
-  ...(gameStore.isRealUser
+  ...(gameStore.isRealUser && !isVersionD.value
     ? [{ key: 'logout', labelKey: 'UIMine_Setting114', icon: 'logout' as const }]
     : []),
   {
@@ -67,12 +69,18 @@ const sectionMiddle = computed<SettingItem[]>(() => [
   ...(gameStore.isPartnerFeatureHidden('account_modify')
     ? []
     : [{ key: 'cancel', labelKey: 'UIMine_DeleteUser', icon: 'cancel-account' as const }]),
-  { key: 'about', labelKey: 'tc_YQAGnw3p', icon: 'about' },
-  { key: 'agreement', labelKey: 'tc_5E0V3qlb', icon: 'agreement' },
+  ...(isVersionD.value
+    ? []
+    : [
+        { key: 'about', labelKey: 'tc_YQAGnw3p', icon: 'about' as const },
+        { key: 'agreement', labelKey: 'tc_5E0V3qlb', icon: 'agreement' as const },
+      ]),
 ])
 
-const sectionBottom: SettingItem[] = [
-  { key: 'privacy', labelKey: 'UIMine_Setting_UserSecret', icon: 'privacy' },
+const sectionBottom = computed<SettingItem[]>(() => [
+  ...(isVersionD.value
+    ? []
+    : [{ key: 'privacy', labelKey: 'UIMine_Setting_UserSecret', icon: 'privacy' as const }]),
   {
     key: 'version',
     labelKey: 'tc_NO5NT6aa',
@@ -80,7 +88,7 @@ const sectionBottom: SettingItem[] = [
     rightText: 'v1.0.0',
     clickable: false,
   },
-]
+])
 
 function languageLabel(): string {
   const locale = getLocale()
@@ -162,7 +170,7 @@ function onLogoutCancel(): void {
     <HeaderBack :title="title" extra-padding />
 
     <div class="content-wrap">
-      <section class="glass-card section-card">
+      <section v-if="sectionTop.length" class="glass-card section-card">
         <button
           v-for="item in sectionTop"
           :key="item.key"
@@ -183,7 +191,7 @@ function onLogoutCancel(): void {
         </button>
       </section>
 
-      <section class="glass-card section-card">
+      <section v-if="sectionMiddle.length" class="glass-card section-card">
         <button
           v-for="item in sectionMiddle"
           :key="item.key"
@@ -216,7 +224,7 @@ function onLogoutCancel(): void {
         </button>
       </section>
 
-      <section class="glass-card section-card">
+      <section v-if="sectionBottom.length" class="glass-card section-card">
         <button
           v-for="item in sectionBottom"
           :key="item.key"

@@ -5,9 +5,15 @@ import mainBgUrl from '@/assets/images/main_bg.webp'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import icCheckbox from '@/assets/icons/ic_checkbox.png'
 import icUncheckbox from '@/assets/icons/ic_uncheckbox.png'
+import radioOnD from '@/assets/channelD/radio-on.svg'
+import radioOffD from '@/assets/channelD/radio-off.svg'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { getLocale, setLocale, t, type LocaleCode } from '@/i18n'
 
 const title = computed(() => t('UISettings_Language'))
+const { isVersionD } = useChannelBottomMenu()
+const checkedIcon = computed(() => (isVersionD.value ? radioOnD : icCheckbox))
+const uncheckedIcon = computed(() => (isVersionD.value ? radioOffD : icUncheckbox))
 
 interface LanguageOption {
   key: string
@@ -85,7 +91,7 @@ function selectLanguage(key: string): void {
             <span v-fit-text="{ maxLines: 1 }" class="endonym">{{ item.label }}</span>
             <img
               class="checkbox-icon"
-              :src="activeLanguage === item.key ? icCheckbox : icUncheckbox"
+              :src="activeLanguage === item.key ? checkedIcon : uncheckedIcon"
               alt=""
               aria-hidden="true"
             />

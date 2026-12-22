@@ -9,7 +9,10 @@ import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
 import { useChannelCDataReady } from '@/composables/useChannelCDataReady'
 import { useChannelCNavigation } from '@/composables/useChannelCNavigation'
 import { buildChannelCSearchFeed } from '@/features/channelC/search'
-import searchIcon from '@/assets/channelC/search-accent.svg'
+import searchIconC from '@/assets/channelC/search-accent.svg'
+import searchIconDLight from '@/assets/channelD/search-lime-light.svg'
+import searchIconDDark from '@/assets/channelD/search-lime-dark.svg'
+import { useTheme } from '@/composables/useTheme'
 import { getLocale, t } from '@/i18n'
 import {
   multiLanguageTemplateVersion,
@@ -24,6 +27,11 @@ const route = useRoute()
 const { isOfficialVersionB, officialLink, lobbyWallet, lobbyContent } = useOfficialWebsite()
 const { isVersionD } = useChannelBottomMenu()
 const isChannelD = computed(() => !isOfficialVersionB.value && isVersionD.value)
+const { isDark } = useTheme()
+const searchIcon = computed(() => {
+  if (!isChannelD.value) return searchIconC
+  return isDark.value ? searchIconDDark : searchIconDLight
+})
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchInput = ref<HTMLInputElement | null>(null)
 const dataReady = useChannelCDataReady()

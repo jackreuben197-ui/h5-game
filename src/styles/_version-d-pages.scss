@@ -1,0 +1,197 @@
+$d: "html[data-channel-version='d'][data-theme]";
+$d-light: "html[data-channel-version='d'][data-theme='light']";
+$d-dark: "html[data-channel-version='d'][data-theme='dark']";
+
+@mixin d-fill {
+  background: var(--c-d-btn-bg) !important;
+  background-image: none !important;
+  color: var(--c-d-btn-text) !important;
+}
+
+@mixin d-active-tab {
+  color: var(--c-d-accent) !important;
+  border-bottom-color: var(--c-d-accent) !important;
+}
+
+#{$d} {
+  .career-page,
+  .club-data-page,
+  .club-mtt-page,
+  .career-record-page,
+  .friends-career-page,
+  .friends-record-page,
+  .bill-page,
+  .mtt-detail-page {
+    --c-brand: var(--c-d-accent) !important;
+    --c-brand-rgb: var(--c-d-accent-rgb) !important;
+  }
+
+  .friends-career-page .table-head-inner {
+    @include d-fill;
+
+    span {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .board-page .submit-btn {
+    @include d-fill;
+    border-color: transparent !important;
+  }
+
+  .settings-page .switch.on {
+    background: var(--c-d-btn-bg) !important;
+  }
+
+  .game-dialog__confirm-btn,
+  .logout-dialog .game-dialog__confirm-btn {
+    @include d-fill;
+    border: none !important;
+
+    .primary-btn__text {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .day-cell {
+    &.in-range::before,
+    &.range-start::before,
+    &.range-end::before {
+      background: rgba(154, 255, 0, 0.2) !important;
+    }
+
+    &.range-start::after,
+    &.range-end::after {
+      background: var(--c-d-btn-bg) !important;
+    }
+
+    &.range-start,
+    &.range-end {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .picker-ok {
+    @include d-fill;
+  }
+
+  .filter-tabbar--pill .filter-tab__item--active {
+    box-shadow: none !important;
+
+    .inner-content {
+      @include d-fill;
+      box-shadow: none !important;
+    }
+
+    .filter-tab__text {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .game-table__header {
+    box-shadow: none !important;
+  }
+
+  .game-table__header-inner {
+    @include d-fill;
+    box-shadow: none !important;
+
+    .game-table__header-cell {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .mtt-detail-page .primary-btn--glass:not(.primary-btn--disabled) {
+    @include d-fill;
+    box-shadow: none !important;
+
+    .primary-btn__text {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .mtt-status-tab {
+    .status-card {
+      box-shadow: 0 -0.21rem 0.54rem rgba(var(--c-d-accent-rgb), 0.3) inset !important;
+    }
+
+    .status-badge {
+      @include d-fill;
+    }
+  }
+
+  .buyin-modal .radio-circle {
+    background-image: url('@/assets/channelD/radio-off.svg') !important;
+
+    &--checked {
+      background-image: url('@/assets/channelD/radio-on.svg') !important;
+    }
+  }
+
+  .c-search-field {
+    box-shadow: none !important;
+
+    &::before {
+      display: none !important;
+    }
+  }
+}
+
+#{$d-light} {
+  .career-page {
+    .menu-icon,
+    .filter-icon,
+    .dropdown-icon {
+      color: var(--c-d-accent) !important;
+    }
+
+    .game-tab.active {
+      @include d-active-tab;
+    }
+  }
+
+  .club-data-page {
+    .main-tab.active {
+      @include d-active-tab;
+    }
+
+    .data-icon,
+    .empty-icon,
+    .empty-text {
+      color: var(--c-d-accent) !important;
+    }
+
+    .deck-mode-chip.active {
+      @include d-fill;
+    }
+  }
+
+  .club-mtt-page .plain-tab.active,
+  .career-record-page .plain-tab.active,
+  .hand-collection-page .plain-tab.active,
+  .friends-data-page .game-tab.active,
+  .bill-page .tab.active {
+    @include d-active-tab;
+  }
+
+  .friends-career-page .menu-icon {
+    color: var(--c-d-accent) !important;
+  }
+
+  .c-search-field {
+    background: #fff !important;
+  }
+}
+
+#{$d-dark} {
+  .career-page {
+    .stats-card,
+    .menu-card {
+      background: var(--c-surface) !important;
+    }
+  }
+
+  .c-search-field {
+    background: #292931 !important;
+  }
+}

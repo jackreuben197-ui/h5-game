@@ -215,5 +215,9 @@ function handleRowClick(row: Record<string, unknown>): void {
   width: 0.42rem;
   height: 0.42rem;
   object-fit: contain;
+
+  @include theme-light-own {
+    filter: brightness(0);
+  }
 }
 </style>

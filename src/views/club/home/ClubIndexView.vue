@@ -1313,20 +1313,6 @@ const handleBack = () => {
 
         <div class="club-quick-actions">
           <button
-            class="club-quick-card club-quick-card--safety"
-            type="button"
-            @click="handleQuickActionClick('safety')"
-          >
-            <img
-              class="quick-card-photo quick-card-photo--safety"
-              :src="quickSafetyBg"
-              alt=""
-              aria-hidden="true"
-            />
-            <span class="quick-card-title">{{ t('UISafety') }}</span>
-          </button>
-
-          <button
             class="club-quick-card club-quick-card--ranking"
             type="button"
             @click="handleQuickActionClick('members')"
@@ -1338,6 +1324,20 @@ const handleBack = () => {
               aria-hidden="true"
             />
             <span class="quick-card-title">{{ t('UIClub_Info_Members') }}</span>
+          </button>
+
+          <button
+            class="club-quick-card club-quick-card--safety"
+            type="button"
+            @click="handleQuickActionClick('safety')"
+          >
+            <img
+              class="quick-card-photo quick-card-photo--safety"
+              :src="quickSafetyBg"
+              alt=""
+              aria-hidden="true"
+            />
+            <span class="quick-card-title">{{ t('UISafety') }}</span>
           </button>
         </div>
       </header>

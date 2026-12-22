@@ -177,7 +177,7 @@ const feedReady = computed(
   () => dataReady.value && !lobbyMatchesLoading.value && !lobbyGamesLoading.value,
 )
 const { liveWinItems, liveWinInterval, findLiveWinGame } = useLiveWins(clubId)
-useLiveWinsPolling(computed(() => section.value === 'home' && !props.official))
+useLiveWinsPolling(computed(() => section.value === 'home' && !props.official && !isChannelD.value))
 const { play } = useCasinoGameLaunch()
 const { banners, isBannerLoaded, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages('c')
 const root = ref<HTMLElement | null>(null)
@@ -454,7 +454,7 @@ watch(
       </button>
     </div>
     <LiveWinsTicker
-      v-if="section === 'home' && !official && liveWinItems.length"
+      v-if="section === 'home' && !official && !isChannelD && liveWinItems.length"
       class="c-live-wins"
       :items="liveWinItems"
       :slide-interval="liveWinInterval"

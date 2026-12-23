@@ -3,7 +3,7 @@ import { storageStats, takeStorageStats } from './lobbyStorage'
 import type { LogSnapshot } from './diagnosticStorage'
 export { DAY, MAX_AGE, updateDelivery, type Delivery, type LogSnapshot } from './diagnosticStorage'
 
-// Fixed events and numeric measurements, with validated network labels only. Never persist logger arguments,
+// Fixed events and numeric measurements, with validated network and build labels. Never persist logger arguments,
 // URLs, packet bodies, exception text or account credentials.
 const MAX_PENDING = 100
 let session = ''
@@ -17,8 +17,8 @@ export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.pa
 type NetworkEvent = 'net.host' | 'api.sample' | 'api.issue' | 'ws.rtt' | 'ws.backlog' | 'ws.connect' | 'ws.high' | 'net.action' | 'net.render' | 'ui.pause'
 type EventName = DxEvent | NetworkEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
   | 'table.context' | 'table.depart' | 'page.view'
-  | 'scene.start' | 'scene.step' | 'scene.failed' | 'scene.bridge' | 'scene.blocked'
-  | 'screen.fault' | 'screen.recovered' | 'screen.sample' | 'table.orphan' | 'table.last' | 'restart'
+  | 'scene.start' | 'scene.step' | 'scene.failed' | 'scene.script' | 'scene.bridge' | 'scene.blocked'
+  | 'screen.fault' | 'screen.persistent' | 'screen.recovered' | 'screen.sample' | 'table.orphan' | 'table.last' | 'restart'
   | 'storage.sample' | 'storage.logs' | 'ws.sample' | 'ws.slow' | 'log.health' | 'dom.sample' | 'stack' | 'table.request'
   | 'ws.open' | 'ws.close' | 'ws.error' | 'ws.retry' | 'ws.restored' | 'ws.failed'
   | 'visible' | 'hidden' | 'pagehide' | 'pageshow' | 'offline' | 'online' | 'sample'
@@ -33,12 +33,13 @@ export type Row = {
   values: number[]
   host?: string
   route?: string
+  asset?: string
 }
 
 let owner = ''
 // Startup may finish before configReady restores the first real account.
 // Never queue other events, nor carry measurements across sign-out.
-const earlyScene: Pick<Row, 'event' | 'values' | 'time'>[] = []
+const earlyScene: Pick<Row, 'event' | 'values' | 'time' | 'asset'>[] = []
 let pending: Row[] = []
 let writing: Promise<void> | undefined
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -100,13 +101,18 @@ function urgent(event: EventName, values: number[]) {
     return values[0] === 1 || values[0] === 3
   return ['pagehide', 'hidden', 'boot', 'error', 'rejection', 'mount.failed', 'ws.close', 'ws.error',
     'scene.failed', 'scene.blocked', 'table.enter', 'table.exit', 'contextlost', 'dx.asset',
-    'stall', 'table.interrupted', 'screen.fault', 'table.orphan', 'table.last'].includes(event)
+    'stall', 'table.interrupted', 'screen.fault', 'screen.persistent', 'ws.failed', 'table.orphan', 'table.last'].includes(event)
 }
 
-function appendEvent(event: EventName, values: number[], host?: string, route?: string, time = Date.now()) {
+export function logSceneScript(asset: string, ...values: number[]) {
+  if (/^(?:chunks\/)?[\w.-]{1,100}\.m?js$/.test(asset))
+    appendEvent('scene.script', values, undefined, undefined, Date.now(), asset)
+}
+
+function appendEvent(event: EventName, values: number[], host?: string, route?: string, time = Date.now(), asset?: string) {
   if (!owner) {
     if (!session && event.startsWith('scene.') && earlyScene.length < 12)
-      earlyScene.push({ event, values, time })
+      earlyScene.push({ event, values, time, asset })
     return
   }
   // A single stall may skip the same countdown on the avatar and the action button.
@@ -122,7 +128,7 @@ function appendEvent(event: EventName, values: number[], host?: string, route?: 
   peakQueue = Math.max(peakQueue, pending.length + 1)
   pending.push({
     owner, time, session, seq: ++sequence, event,
-    ...(host && { host }), ...(route && { route }),
+    ...(host && { host }), ...(route && { route }), ...(asset && { asset }),
     values: values.slice(0, event === 'api.sample' ? 12 : 10).map(n => Number.isSafeInteger(n) ? n : 0),
   })
   if (urgent(event, values) || pending.length >= MAX_PENDING) {
@@ -143,7 +149,7 @@ export function setDiagnosticAccount(userId: string): void {
   if (!owner) return
   session = Math.random().toString(36).slice(2, 12)
   sequence = 0
-  for (const row of earlyScene.splice(0)) appendEvent(row.event, row.values, undefined, undefined, row.time)
+  for (const row of earlyScene.splice(0)) appendEvent(row.event, row.values, undefined, undefined, row.time, row.asset)
   const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches
     || (navigator as Navigator & { standalone?: boolean }).standalone

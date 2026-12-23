@@ -5,6 +5,16 @@ export const DAY = 24 * 60 * 60 * 1000
 export const MAX_AGE = DAY * 2
 const PAGE = 256
 const DELIVERY = 'delivery'
+const priority = { interrupted: 4, orphan: 3, render: 2, network: 1 }
+type AlertKind = keyof typeof priority
+
+function classify(row: Row): AlertKind | undefined {
+  if (row.event === 'screen.persistent') return 'render'
+  if (row.event === 'ws.failed' && [1, 2].includes(row.values[0])) return 'network'
+  if (row.values[3] !== 0) return
+  if (row.event === 'table.interrupted') return 'interrupted'
+  if (row.event === 'table.orphan') return 'orphan'
+}
 export interface LogSnapshot {
   lastTime: number
   sequences: Record<string, number>
@@ -14,7 +24,8 @@ export interface Delivery {
   // Only a fresh account can advance its first daily deadline. Older records
   // lack an attempt timestamp, so always respect their existing deadline.
   firstWindow?: boolean
-  alert?: Pick<Row, 'time' | 'session' | 'seq'>
+  alert?: Pick<Row, 'time' | 'session' | 'seq'> & { kind?: AlertKind }
+  recovered?: Array<[number, number]>
   localRetryAt?: number
   protectedWindow?: { time: number, from: number }
   lease?: { id: string, until: number }
@@ -130,7 +141,7 @@ async function append(rows: Row[], now: number): Promise<void> {
     const updates = new Map<string, Row[]>()
     for (const row of rows) {
       store.put(row)
-      if (!['table.interrupted', 'table.orphan', 'screen.fault', 'boot'].includes(row.event)) continue
+      if (row.event !== 'boot' && !classify(row)) continue
       const group = updates.get(row.owner) ?? []
       group.push(row)
       updates.set(row.owner, group)
@@ -142,13 +153,14 @@ async function append(rows: Row[], now: number): Promise<void> {
       const request = states.get(owner)
       const save = (state: Delivery) => {
         for (const row of events) {
-          if (row.event === 'boot') continue
-          const fault = row.event === 'screen.fault'
-          const lastCheckpoint = fault ? row.time : row.time - row.values[0]
+          const kind = classify(row)
+          if (!kind) continue
+          const prior = state.alert
+          if (prior?.kind && prior.time >= now - MAX_AGE &&
+            (priority[prior.kind] > priority[kind] || (prior.kind === kind && prior.time > row.time))) continue
+          const lastCheckpoint = kind === 'orphan' || kind === 'interrupted' ? row.time - row.values[0] : row.time
           state.protectedWindow = { time: row.time, from: lastCheckpoint - 15 * 60000 }
-          if (fault || row.values[3] === 0) {
-            state.alert = { time: row.time, session: row.session, seq: row.seq }
-          }
+          state.alert = { time: row.time, session: row.session, seq: row.seq, kind }
         }
         states.put(state, owner)
       }
@@ -196,9 +208,9 @@ async function readRows(userId: string, now: number, snapshot: LogSnapshot, canc
       request.onsuccess = () => {
         const batch: Row[] = request.result
         if (!batch.length) return
-        const lines = batch.map(({ time, session, seq, event, values, host, route }) => {
+        const lines = batch.map(({ time, session, seq, event, values, host, route, asset }) => {
           snapshot.sequences[session] = Math.max(snapshot.sequences[session] ?? 0, seq)
-          return JSON.stringify({ time, session, seq, event, values, host, route }) + '\n'
+          return JSON.stringify({ time, session, seq, event, values, host, route, asset }) + '\n'
         })
         parts.push(new Blob([lines.join('')]))
         const last = batch[batch.length - 1]

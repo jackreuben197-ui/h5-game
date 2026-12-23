@@ -50,14 +50,21 @@ export class TableHealth {
   private request = 0
   private suspect = 0
   private fault = 0
+  private confirmedSince = new Map<number, number>()
+  private escalated = 0
 
   rendered() {
+    this.confirmedSince.delete(32)
+    this.escalated &= ~32
+    this.suspect &= ~32
     this.observed = true
     this.renderAt = performance.now()
     traffic.waiting = 0
   }
 
   pause() {
+    this.confirmedSince.clear()
+    this.escalated = 0
     cancelAnimationFrame(this.request)
     this.request = this.since = this.loadingSince = this.frameAt = this.suspect = this.fault = 0
     traffic.waiting = 0
@@ -75,6 +82,9 @@ export class TableHealth {
     if (!this.request) {
       this.request = requestAnimationFrame(() => {
         this.frameAt = performance.now()
+        this.confirmedSince.delete(16)
+        this.escalated &= ~16
+        this.suspect &= ~16
         this.request = 0
       })
     }
@@ -101,6 +111,20 @@ export class TableHealth {
     if (this.renderAt && age(now, traffic.waiting) >= 8000) bits |= 32
     const confirmed = bits & this.suspect
     this.suspect = bits
+    // Keep transient warnings for analysis. Escalate only the same continuous symptom.
+    this.escalated &= bits
+    for (const bit of [1, 2, 4, 8, 16, 32]) {
+      if (!(bits & bit)) { this.confirmedSince.delete(bit); continue }
+      if (!(confirmed & bit) || (this.escalated & bit)) continue
+      const since = this.confirmedSince.get(bit) ?? now
+      this.confirmedSince.set(bit, since)
+      // Loading already has a 30 second foreground threshold.
+      const duration = now - (bit === 8 ? this.loadingSince : since)
+      if (duration >= 30000) {
+        this.escalated |= bit
+        logTableEvent('screen.persistent', bit, this.phase, Math.round(duration))
+      }
+    }
     if (confirmed && (confirmed & ~this.fault)) {
       logTableEvent('screen.fault', confirmed, this.phase, age(now, this.frameAt), age(now, this.renderAt), age(now, traffic.last), age(now, traffic.waiting))
       this.fault |= confirmed

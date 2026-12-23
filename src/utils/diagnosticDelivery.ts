@@ -7,6 +7,12 @@ import { postMiscReportFeedbackQuestIonApi } from '@/api/misc'
 import { DAY, diagnosticFile, flushDiagnostics, MAX_AGE, updateDelivery, type Delivery, type LogSnapshot } from './tableDiagnostics'
 
 const LOCAL_RETRY = 5 * 60000
+const titles = {
+  interrupted: 'H5游戏日志(异常中断)',
+  orphan: 'H5游戏日志(跨窗口残留)',
+  network: 'H5游戏日志(网络异常)',
+  render: 'H5游戏日志(渲染异常)',
+}
 function nextDue(state: Delivery): number {
   // Old clients may have transferred a file without confirming it. Preserve
   // its local rows and wait for the shared window before taking a fresh snapshot.
@@ -62,6 +68,7 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
     await updateDelivery(id, state => {
       assertLease(state)
       assertCurrent()
+      if (state.alert && state.alert.seq <= snapshot.sequences[state.alert.session]) claim.alert = state.alert
       state.dailyAt = Date.now() + DAY
       delete state.firstWindow
       delete state.localRetryAt
@@ -72,7 +79,7 @@ async function deliver(id: string, token: string, signal: AbortSignal): Promise<
       throw new Error('Diagnostic upload failed')
     }
     assertCurrent()
-    const title = claim.alert ? 'H5游戏日志(异常中断)' : 'H5游戏日志(每日)'
+    const title = claim.alert ? titles[claim.alert.kind ?? 'interrupted'] : 'H5游戏日志(每日)'
     const report = await postMiscReportFeedbackQuestIonApi({
       title, log_url: upload.data.trim(), description: title,
     }, options)
@@ -116,13 +123,28 @@ export function setupDiagnosticDelivery(recovering: () => boolean = () => false)
   const stop = watch([eligible, () => game.loginUserId, () => game.sessionToken], ([ready, id, token], _, cleanup) => {
     if (!ready) return
     const run = new AbortController()
+    let running = false
+    let pending = false
     const check = async () => {
       if (run.signal.aborted) return
+      running = true
       const due = await deliver(id, token, run.signal).catch(() => Date.now() + LOCAL_RETRY)
-      if (!run.signal.aborted) timer = setTimeout(check, Math.max(5000, Math.min(DAY, due - Date.now())))
+      running = false
+      if (!run.signal.aborted) timer = setTimeout(check, pending ? 5000 : Math.max(5000, Math.min(DAY, due - Date.now())))
+      pending = false
     }
     let timer = setTimeout(check, 5000)
-    cleanup(() => { clearTimeout(timer); run.abort() })
+    const wake = () => {
+      if (running) { pending = true; return }
+      clearTimeout(timer)
+      timer = setTimeout(check, 5000)
+    }
+    window.addEventListener('h5:diagnostic-network-failed', wake)
+    cleanup(() => {
+      window.removeEventListener('h5:diagnostic-network-failed', wake)
+      clearTimeout(timer)
+      run.abort()
+    })
   }, { immediate: true, flush: 'sync' })
   return () => { stop(); listeners.abort() }
 }

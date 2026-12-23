@@ -1,4 +1,4 @@
-import { logTableEvent, MAX_AGE } from './tableDiagnostics'
+import { logTableEvent, MAX_AGE, updateDelivery } from './tableDiagnostics'
 
 // Markers hold only numeric counters. The document nonce prevents one tab from
 // erasing another tab's live checkpoint. Keep both legacy formats readable.
@@ -41,25 +41,47 @@ function recordRestart(id: string, reason: number) {
 }
 
 export function recoverTable(id: string, checking: (value: boolean) => void): () => void {
-  let found = false
-  function report(a: number[], sameTab: boolean) {
+  let active = true
+  const stop = () => { active = false; checking(false) }
+  async function report(a: number[], sameTab: boolean) {
     const gap = Date.now() - a[0]
     if ((a.length !== 4 && !withNonce(a)) || gap < 0 || gap >= MAX_AGE ||
       a[1] > 604800 || a[2] > 100000 || a[3] > 1) return
+    // A duplicated tab inherits sessionStorage. Serialize both recovery paths
+    // by account + checkpoint time + document nonce, even after log delivery.
+    const source = withNonce(a) ? a[a.length - 1] : 0
+    try {
+      const claimed = await updateDelivery(id, state => {
+        const recent = (state.recovered ?? []).filter(([at]) => Date.now() - at < MAX_AGE)
+        if (!active || recent.some(([at, n]) => at === a[0] && n === source)) return false
+        recent.push([a[0], source])
+        state.recovered = recent.slice(-64)
+        return true
+      })
+      if (!claimed) return
+    } catch { /* Without IndexedDB retain best-effort local diagnostics. */ }
+    if (!active) return
     if (withNonce(a)) logTableEvent('table.last', ...a.slice(1, 11))
     if (a.length === 22) logTableEvent('table.context', ...a.slice(11, 21))
     if (sameTab || !a[3]) {
       logTableEvent(sameTab ? 'table.interrupted' : 'table.orphan', gap, a[1], a[2], a[3])
       if (!a[3]) recordRestart(id, sameTab ? 1 : 2)
     }
-    found = true
   }
   try {
-    const a = numbers(sessionStorage.getItem(tabKey(id)))
+    const raw = sessionStorage.getItem(tabKey(id))
+    const a = numbers(raw)
     sessionStorage.removeItem(tabKey(id))
     if (a) {
-      report(a, true)
-      if (withNonce(a)) localStorage.removeItem(diskKey(id, a[a.length - 1]))
+      checking(true)
+      void report(a, true).finally(() => { if (active) checking(false) })
+      if (withNonce(a)) {
+        const key = diskKey(id, a[a.length - 1])
+        try {
+          if (localStorage.getItem(key) === raw) localStorage.removeItem(key)
+        } catch { /* Local storage may be unavailable. */ }
+      }
+      return stop
     }
   } catch { /* A new process may lose tab storage. */ }
 
@@ -82,18 +104,18 @@ export function recoverTable(id: string, checking: (value: boolean) => void): ()
     }
   } catch { /* No persistent storage. */ }
   const navigation = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
-  if (!found && !candidate && navigation?.type === 'reload') recordRestart(id, 0)
-  if (found || !candidate) return () => {}
+  if (!candidate && navigation?.type === 'reload') recordRestart(id, 0)
+  if (!candidate) return () => {}
   const prior = candidate
   // Do not let a due daily upload consume the preceding session before classification.
   checking(true)
-  const timer = setTimeout(() => {
+  const timer = setTimeout(async () => {
     try {
       if (localStorage.getItem(prior.key) !== prior.raw) return
       localStorage.removeItem(prior.key)
-      report(prior.data, false)
+      await report(prior.data, false)
     } catch { /* Another document may already have consumed it. */ }
-    finally { checking(false) }
+    finally { if (active) checking(false) }
   }, 16000)
-  return () => { clearTimeout(timer); checking(false) }
+  return () => { clearTimeout(timer); stop() }
 }

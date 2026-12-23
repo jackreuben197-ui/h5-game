@@ -221,7 +221,9 @@ function emitWsReconnected(payload: WsReconnectedPayload): void {
 }
 
 function emitWsReconnectFailed(payload: WsReconnectFailedPayload): void {
-  logTableEvent('ws.failed')
+  const reason = payload.reason === 'overall-timeout' ? 1 : payload.reason === 'max-attempts' ? 2 : 0
+  logTableEvent('ws.failed', reason)
+  if (reason) window.dispatchEvent(new Event('h5:diagnostic-network-failed'))
   sendBridgeMessage(BRIDGE_ACTION.WS_RECONNECT_FAILED, payload, {
     msgtype: BRIDGE_MSG_TYPE.H5,
   })
@@ -736,9 +738,7 @@ function handleBinaryIncoming(buffer: ArrayBufferLike, source: WebSocket | null 
 function dispatchBinaryIncoming(buffer: ArrayBufferLike, currentSocket: boolean): void {
   const packet = decodeHoldemPacket(buffer)
   const code = logHoldemPacket(buffer, packet)
-  // Record receipt before handing the packet to DX. Never keep the packet or body.
-  if (code === Code.MSG_S_START_INFO || code === Code.MSG_S_WINNER || code === Code.MSG_S_HAND_CLEAR || code === Code.MSG_S_ACTION_ALL)
-    traffic.waiting ||= performance.now()
+  // Raw incoming counts may include other rooms. Only DX knows which snapshot needs rendering.
   if (code === Code.MSG_S_START_INFO) logTableEvent('deal')
   if (code === Code.MSG_S_WINNER) logTableEvent('winner')
   if (code === Code.MSG_S_HAND_CLEAR) logTableEvent('clear')

@@ -145,6 +145,9 @@ export function setupTableDiagnostics(): () => void {
     }, 2000)
   }
 
+  window.addEventListener('dx:table-update', () => {
+    if (marker && !pageSuspended && !document.hidden) traffic.waiting ||= performance.now()
+  }, options)
   window.addEventListener('dx:table-render', () => {
     if (marker && !pageSuspended && !document.hidden) health.rendered()
   }, options)
@@ -170,7 +173,6 @@ export function setupTableDiagnostics(): () => void {
     }
     if (phase >= 0) {
       health.phase = (phase + 1) * 10 + data.values[0]
-      if (data.values[0] === 2 && ['dx.deal', 'dx.winner', 'dx.clear'].includes(data.event)) traffic.waiting = 0
       if (data.event === 'dx.deal' && data.values[0] === 1) hands++
       if ((data.event === 'dx.deal' || data.event === 'dx.winner') && data.values[0] !== 0) checkpoint()
     }
@@ -226,6 +228,7 @@ export function setupTableDiagnostics(): () => void {
       if (!timedOut && visibleSince && !document.hidden && performance.now() - visibleSince >= 30000) {
         timedOut = true
         logTableEvent('screen.fault', 8, 10, 0, 0, 0, 0)
+        logTableEvent('screen.persistent', 8, 10, Math.round(performance.now() - visibleSince))
       }
     }, 5000)
     cleanup(() => {
@@ -269,6 +272,8 @@ export function setupTableDiagnostics(): () => void {
     if (marker && document.hidden && !pageSuspended) window.dispatchEvent(new Event('h5:diagnostic-snapshot'))
     logTableEvent(document.hidden ? 'hidden' : 'visible')
     pageChanged()
+    // Never throttle a visibility transition directly after a deal or a panel change.
+    lastCheckpoint = -Infinity
     checkpoint()
     monitor()
   }, options)

@@ -172,6 +172,10 @@ try {
   assert.equal(files.length, 1)
   const peer = await context.newPage()
   await peer.clock.install({ time: new Date(await page.evaluate(() => Date.now())) })
+  const duplicate = await page.evaluate(() => JSON.stringify([Date.now() - 2000, 300, 8, 0, ...Array(17).fill(0), 77]))
+  await peer.goto(new URL('/diagnostic-origin.html', base).href)
+  await Promise.all([page, peer].map(tab => tab.evaluate(raw =>
+    sessionStorage.setItem('h5-table-active:fixtureA', raw), duplicate)))
   await Promise.all([page.reload(), peer.goto(page.url())])
   await Promise.all([settings.waitFor(), peer.locator('.settings-page').waitFor()])
   await page.waitForTimeout(800)
@@ -186,7 +190,8 @@ try {
   assert.equal(reports[1].title, 'H5游戏日志(异常中断)')
   assert.ok(reports.every(r => !r.log_url.includes('old-incident')))
   const daily = gunzipSync(files[1].subarray(files[1].indexOf('\r\n\r\n') + 4, files[1].lastIndexOf('\r\n--'))).toString()
-  assert.equal(daily.match(/"event":"table.interrupted"/g)?.length, 2)
+  assert.equal(daily.match(/"event":"table.interrupted"/g)?.length, 3)
+  assert.equal(daily.match(/"event":"table.context"/g)?.length, 1)
   await peer.close()
   console.log('OK v1 events migrated, private fields excluded, two tabs share one automatic delivery')
 
@@ -260,10 +265,79 @@ try {
   await page.clock.fastForward(6000)
   await settled()
   assert.equal(files.length, 8)
-  assert.equal(reports.at(-1).title, 'H5游戏日志(异常中断)')
+  assert.equal(reports.at(-1).title, 'H5游戏日志(渲染异常)')
   const fault = gunzipSync(files[7].subarray(files[7].indexOf('\r\n\r\n') + 4, files[7].lastIndexOf('\r\n--'))).toString()
+  assert.match(fault, /"event":"screen.persistent"/)
   assert.match(fault, /"event":"screen.fault"/)
   console.log('OK stalled table entry stays local until lobby, then replaces daily delivery')
+  await bridge('h5Hide')
+  await bridge('setHeartbeatMode', { mode: 'in-gameplay' })
+  await page.evaluate(() => {
+    const root = document.createElement('div')
+    root.className = 'mx-table'
+    root.style.cssText = 'display:block;width:300px;height:400px'
+    document.body.prepend(root)
+    window.dispatchEvent(new Event('dx:table-render'))
+    window.dispatchEvent(new Event('dx:table-update'))
+  })
+  await page.clock.runFor(16000)
+  await wait(async () => (await window.inspectLogs()).rows.some(r => r.event === 'screen.fault' && r.values[0] === 32))
+  await page.evaluate(() => window.dispatchEvent(new Event('dx:table-render')))
+  await page.clock.runFor(36000)
+  const recovered = await page.evaluate(() => window.inspectLogs())
+  assert.ok(recovered.rows.some(r => r.event === 'screen.recovered' && r.values[0] === 32))
+  assert.equal(recovered.state.alert, undefined)
+  assert.equal(files.length, 8)
+  console.log('OK transient render wait recovered without queuing an upload')
+  await page.evaluate(() => window.dispatchEvent(new Event('dx:table-update')))
+  await page.clock.runFor(40000)
+  assert.equal((await page.evaluate(() => window.inspectLogs())).state.alert, undefined)
+  await page.clock.runFor(15000)
+  await wait(async () => (await window.inspectLogs()).state.alert?.kind === 'render')
+  const longWait = await page.evaluate(() => window.inspectLogs())
+  assert.deepEqual(longWait.rows.filter(r => r.event === 'screen.persistent').map(r => r.values[0]), [32])
+  assert.equal(files.length, 8)
+  await bridge('h5Show')
+  console.log('OK persistent wait escalated once, with a fresh 30s grace period')
+
+  // Use a new first window in the fake database for each remaining title.
+  const fresh = () => page.evaluate(() => window.inspectLogs({
+    firstWindow: true, dailyAt: Date.now() + 86400000, alert: undefined, protectedWindow: undefined,
+  }))
+  await fresh()
+  // Leave the hash router before seeding a different document's checkpoint.
+  await page.goto(new URL('/diagnostic-origin.html', base).href)
+  await page.evaluate(() => localStorage.setItem('h5-table-guard:fixtureA:81',
+    JSON.stringify([Date.now() - 3000, 80, 4, 0, 21, 2, 4, 20, 10, 500, 0, 81])))
+  await load()
+  await page.clock.runFor(17000)
+  assert.equal(await page.evaluate(() => localStorage.getItem('h5-table-guard:fixtureA:81')), null)
+  await wait(async () => (await window.inspectLogs()).state.alert?.kind === 'orphan')
+  await page.clock.fastForward(6000)
+  await settled()
+  assert.equal(reports.at(-1).title, 'H5游戏日志(跨窗口残留)')
+  await fresh()
+  await page.evaluate(() => {
+    window.WebSocket = class {
+      static CONNECTING = 0
+      static OPEN = 1
+      readyState = 0
+      constructor() {
+        setTimeout(() => { this.readyState = 3; this.onclose?.(new CloseEvent('close', { code: 1006 })) }, 10)
+      }
+      close() {}
+    }
+    window.H5Bridge.onMessageRecv('wsConnect', { url: 'ws://127.0.0.1/mock-room', force: true },
+      0, undefined, Date.now(), 'cc')
+  })
+  await page.clock.runFor(30000)
+  assert.equal((await page.evaluate(() => window.inspectLogs())).state.alert, undefined)
+  await page.clock.runFor(46000)
+  await settled()
+  assert.equal(reports.at(-1).title, 'H5游戏日志(网络异常)')
+  assert.equal(files.length, 10)
+  assert.ok(reports.filter(r => r.title?.startsWith('H5游戏日志(')).every(r => r.title === r.description))
+  console.log('OK orphan and exhausted reconnect use distinct titles, routine retries stay local')
 } finally {
   await browser.close()
 }

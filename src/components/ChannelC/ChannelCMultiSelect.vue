@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="T extends string | number">
 import { computed, ref } from 'vue'
 import chevronDown from '@/assets/channelC/chevron-down.svg'
+import chevronDownWhite from '@/assets/channelD/chevron-down-white.svg'
 import { toggleFilterValue, type ChannelCFilterOption } from '@/features/channelC/filters'
 
 const props = defineProps<{ allLabel: string; options: ChannelCFilterOption<T>[] }>()
@@ -46,7 +47,18 @@ function selectAll() {
         @keydown.esc="expanded = false"
       >
         <span>{{ label }}</span>
-        <img class="c-multiselect-chevron" :class="{ expanded }" :src="chevronDown" alt="" />
+        <img
+          class="c-multiselect-chevron c-multiselect-chevron--black"
+          :class="{ expanded }"
+          :src="chevronDown"
+          alt=""
+        />
+        <img
+          class="c-multiselect-chevron c-multiselect-chevron--white"
+          :class="{ expanded }"
+          :src="chevronDownWhite"
+          alt=""
+        />
       </button>
     </template>
     <div
@@ -101,8 +113,20 @@ function selectAll() {
   cursor: pointer;
 
   @include version-d {
-    background: #9aff00;
-    color: #111;
+    height: 0.641rem;
+    padding-block: 0;
+    border-radius: 0.321rem;
+    color: #fff;
+    font-weight: 500;
+  }
+
+  @include version-d-dark {
+    background: linear-gradient(180deg, rgba(38, 38, 43, 0.52) 0%, rgba(27, 28, 33, 0.52) 100%);
+    box-shadow: inset 0 0 0 0.6px rgba(181, 181, 185, 0.4);
+  }
+
+  @include version-d-light {
+    background: linear-gradient(180deg, #2d2d2d 0%, #222 100%);
   }
 
   span {
@@ -115,8 +139,14 @@ function selectAll() {
     color: #fff;
 
     @include version-d {
-      background: #9aff00;
-      color: #111;
+      background: linear-gradient(180deg, #90ff00 0%, #83f600 100%);
+      box-shadow: none;
+      color: #101108;
+      font-weight: 700;
+    }
+
+    @include version-d-dark {
+      background: linear-gradient(180deg, #91fb24 0%, #7df415 100%);
     }
   }
 }
@@ -128,6 +158,21 @@ function selectAll() {
 
   &.expanded {
     transform: rotate(180deg);
+  }
+}
+.c-multiselect-chevron--white {
+  display: none;
+}
+.c-multiselect:not(.selected) {
+  .c-multiselect-chevron--white {
+    @include version-d {
+      display: block;
+    }
+  }
+  .c-multiselect-chevron--black {
+    @include version-d {
+      display: none;
+    }
   }
 }
 .c-dropdown-options {

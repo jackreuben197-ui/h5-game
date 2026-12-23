@@ -112,12 +112,12 @@ const columns = computed(() =>
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 0.18rem var(--c-waterfall-column-gap, 0.18rem);
+  gap: var(--c-waterfall-row-gap, 0.18rem) var(--c-waterfall-column-gap, 0.18rem);
 }
 .c-waterfall-column {
   display: flex;
   flex-direction: column;
-  gap: 0.18rem;
+  gap: var(--c-waterfall-row-gap, 0.18rem);
   min-width: 0;
 }
 @media (min-width: 600px) {

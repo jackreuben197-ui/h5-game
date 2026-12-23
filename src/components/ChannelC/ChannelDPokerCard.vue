@@ -18,6 +18,8 @@ import micLight from '@/assets/channelD/mic-lime-light.svg'
 import micDark from '@/assets/channelD/mic-lime-dark.svg'
 import videoLight from '@/assets/channelD/video-lime-light.svg'
 import videoDark from '@/assets/channelD/video-lime-dark.svg'
+import tableLight from '@/assets/channelD/table-light.png'
+import tableDark from '@/assets/channelD/table-dark.png'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -39,8 +41,77 @@ const squidLabel = computed(() => t('OpCodeString_ROOMSQUIDFEE'))
 const centerLabel = computed(() => (isSquid.value ? squidLabel.value : gameTypeLabel.value))
 const modeLabel = computed(() => (isSquid.value ? squidLabel.value : gameTypeLabel.value))
 const isCompactCenterLabel = computed(() => !isSquid.value && centerLabel.value === 'SHORT DECK')
-const seatSlots = computed(() => getVerticalTableSeats(props.room))
-const isNineSeat = computed(() => seatSlots.value.length >= 9)
+const TABLE_SEATS: Record<number, ReadonlyArray<readonly [number, number]>> = {
+  2: [
+    [50, 14.8],
+    [50, 87.9],
+  ],
+  3: [
+    [50, 14.8],
+    [82.6, 68.2],
+    [17.4, 68.2],
+  ],
+  4: [
+    [50, 14.8],
+    [87.5, 48.4],
+    [50, 87.9],
+    [12.5, 48.4],
+  ],
+  5: [
+    [50, 14.8],
+    [82.8, 29.8],
+    [82.6, 68.2],
+    [17.4, 68.2],
+    [17.2, 29.8],
+  ],
+  6: [
+    [50, 14.8],
+    [82.8, 29.8],
+    [82.6, 68.2],
+    [50, 87.9],
+    [17.4, 68.2],
+    [17.2, 29.8],
+  ],
+  7: [
+    [50, 14.8],
+    [79.4, 25.8],
+    [87.4, 47],
+    [82.6, 68.2],
+    [17.4, 68.2],
+    [12.6, 47],
+    [20.6, 25.8],
+  ],
+  8: [
+    [50, 14.8],
+    [79.4, 25.8],
+    [87.4, 47],
+    [82.6, 68.2],
+    [50, 87.9],
+    [17.4, 68.2],
+    [12.6, 47],
+    [20.6, 25.8],
+  ],
+  9: [
+    [36.1, 17.5],
+    [63.9, 17.5],
+    [83.4, 30.7],
+    [87.5, 47.9],
+    [82.2, 68.7],
+    [50, 87.9],
+    [17.8, 68.7],
+    [12.5, 47.9],
+    [16.6, 30.7],
+  ],
+}
+const seatSlots = computed(() => {
+  const slots = getVerticalTableSeats(props.room)
+  const positions = TABLE_SEATS[slots.length]
+  if (!positions) return slots
+  return slots.map((slot, index) => {
+    const [x, y] = positions[index] ?? [slot.x, slot.y]
+    return { ...slot, x, y }
+  })
+})
 const playerCount = computed(() => getRoomPlayerCount(props.room))
 const seatCount = computed(() => Math.max(2, Number(props.room.seat_count) || 8))
 const elapsedTimeText = computed(() => getRoomElapsedTimeText(props.room, props.now))
@@ -67,6 +138,7 @@ const mediaType = computed<'video' | 'audio' | null>(() =>
 const emptySeatSrc = computed(() => (isDark.value ? emptySeatDark : emptySeatLight))
 const micSrc = computed(() => (isDark.value ? micDark : micLight))
 const videoSrc = computed(() => (isDark.value ? videoDark : videoLight))
+const tableSrc = computed(() => (isDark.value ? tableDark : tableLight))
 
 function fallbackAvatar(event: Event) {
   const img = event.target as HTMLImageElement
@@ -77,33 +149,21 @@ function fallbackAvatar(event: Event) {
 <template>
   <article
     class="d-poker-card"
-    :class="{ 'd-poker-card--nine': isNineSeat }"
     :aria-label="room.name || t('UITexasReport_Label_AllBarPZ')"
     :aria-busy="joining"
     @click="!joining && $emit('join', room)"
   >
     <div class="d-table-art">
-      <div class="d-table-header">
-        <span class="d-status-dot" aria-hidden="true"></span>
-        <span class="d-playing">{{ t('UIChannelC_Playing', playerCount, seatCount) }}</span>
-        <span v-if="mediaType" class="d-media-icon" data-tabbar-refraction-live>
-          <img
-            :src="mediaType === 'video' ? videoSrc : micSrc"
-            :alt="t(mediaType === 'video' ? 'UIRoom_RealVedio' : 'UIRoom_RealVoice')"
-          />
-        </span>
-      </div>
+      <img class="d-table-image" :src="tableSrc" alt="" aria-hidden="true" />
 
-      <!-- 竖向牌桌主体：静态灯带结构，后续可直接在 .d-table-ring-core 上叠加发光动效 -->
-      <div class="d-table-rim" aria-hidden="true">
-        <div class="d-table-groove">
-          <div class="d-table-ring-core">
-            <div class="d-table-bevel">
-              <div class="d-table-felt"></div>
-            </div>
-          </div>
-        </div>
-      </div>
+      <span class="d-status-dot" aria-hidden="true"></span>
+      <span class="d-playing">{{ t('UIChannelC_Playing', playerCount, seatCount) }}</span>
+      <span v-if="mediaType" class="d-media-icon" data-tabbar-refraction-live>
+        <img
+          :src="mediaType === 'video' ? videoSrc : micSrc"
+          :alt="t(mediaType === 'video' ? 'UIRoom_RealVedio' : 'UIRoom_RealVoice')"
+        />
+      </span>
 
       <div class="d-table-center">
         <span class="d-table-spade" aria-hidden="true">♤</span>
@@ -157,21 +217,23 @@ function fallbackAvatar(event: Event) {
     </div>
 
     <div class="d-room-details">
-      <div class="d-room-meta">
-        <strong class="d-room-name" :title="room.name">
-          {{ room.name || t('UITexasReport_Label_AllBarPZ') }}
-        </strong>
-        <p class="d-room-sub">
-          {{ playerCount }}/{{ seatCount }} | {{ modeLabel }} | {{ elapsedTimeText }}
-        </p>
-        <p class="d-room-stakes">
-          <span>{{ t('adaptation20006') }}{{ blinds }}</span>
-          <span>{{ t('MTT_xq_buy') }}{{ buyIn }}</span>
-        </p>
+      <strong class="d-room-name" :title="room.name">
+        {{ room.name || t('UITexasReport_Label_AllBarPZ') }}
+      </strong>
+      <div class="d-room-row">
+        <div class="d-room-meta">
+          <p class="d-room-sub">
+            {{ playerCount }}/{{ seatCount }} | {{ modeLabel }} | {{ elapsedTimeText }}
+          </p>
+          <p class="d-room-stakes">
+            <span>{{ t('adaptation20006') }}{{ blinds }}</span>
+            <span>{{ t('MTT_xq_buy') }}{{ buyIn }}</span>
+          </p>
+        </div>
+        <button type="button" class="d-join" :disabled="joining" @click.stop="$emit('join', room)">
+          {{ t(joining ? 'UIChannelC_Joining' : 'UIClub_RoomJoin') }}
+        </button>
       </div>
-      <button type="button" class="d-join" :disabled="joining" @click.stop="$emit('join', room)">
-        {{ t(joining ? 'UIChannelC_Joining' : 'UIClub_RoomJoin') }}
-      </button>
     </div>
   </article>
 </template>
@@ -182,8 +244,7 @@ function fallbackAvatar(event: Event) {
 .d-poker-card {
   position: relative;
   overflow: hidden;
-  border: 0.75px solid rgba(222, 220, 238, 0.04);
-  border-radius: 0.18rem;
+  border-radius: 0.205rem;
   background: linear-gradient(
     180deg,
     rgb(31, 30, 36) 0%,
@@ -192,71 +253,66 @@ function fallbackAvatar(event: Event) {
     rgb(29, 28, 34) 88%,
     rgb(28, 27, 33) 100%
   );
-  box-shadow:
-    0 2px 4px rgba(7, 6, 10, 0.19),
-    0 0.8px 1.6px rgba(3, 2, 7, 0.21),
-    inset 0 0.7px 1.3px rgba(237, 235, 255, 0.02);
+  box-shadow: 0 1px 4px rgba(5, 5, 8, 0.12);
   cursor: pointer;
 
   @include theme-light-own {
-    border: 0.8px solid rgba(255, 255, 255, 0.91);
     background: #f0efe8;
-    box-shadow:
-      0 2.6px 5px rgba(81, 67, 51, 0.14),
-      0 1px 2px rgba(73, 62, 50, 0.19),
-      inset 0 1px 1.6px rgba(255, 255, 255, 0.6);
+    box-shadow: 0 1.8px 5px rgba(89, 69, 49, 0.22);
   }
 }
 
 .d-table-art {
   position: relative;
   width: 100%;
-  aspect-ratio: 187 / 233;
+  aspect-ratio: 187 / 264;
   overflow: hidden;
   background: linear-gradient(
     180deg,
     rgb(26, 26, 32) 0%,
-    rgb(25, 25, 31) 3.5%,
-    rgb(24, 25, 30) 8%,
-    rgb(23, 24, 29) 17%,
-    rgb(24, 25, 30) 36%,
-    rgb(24, 25, 30) 88%,
-    rgb(22, 23, 28) 100%
+    rgb(26, 27, 31) 2.8%,
+    rgb(25, 27, 31) 9.4%,
+    rgb(25, 26, 31) 19%,
+    rgb(26, 27, 32) 39%,
+    rgb(25, 25, 32) 84%,
+    rgb(25, 26, 32) 91.5%,
+    rgb(24, 25, 31) 96.2%,
+    rgb(24, 25, 31) 100%
   );
 
   @include theme-light-own {
     background: linear-gradient(
       180deg,
       rgb(243, 242, 237) 0%,
-      rgb(240, 239, 233) 5.5%,
-      rgb(230, 229, 220) 19%,
-      rgb(231, 231, 220) 40%,
-      rgb(235, 235, 225) 71%,
-      rgb(232, 232, 220) 92%,
-      rgb(238, 238, 230) 100%
+      rgb(245, 244, 236) 2.8%,
+      rgb(236, 235, 225) 9.4%,
+      rgb(233, 232, 220) 19%,
+      rgb(234, 233, 222) 39%,
+      rgb(235, 234, 222) 84%,
+      rgb(234, 234, 222) 91.5%,
+      rgb(231, 229, 220) 96.2%,
+      rgb(237, 236, 227) 100%
     );
   }
 }
 
-.d-poker-card--nine .d-table-art {
-  aspect-ratio: 187 / 255;
-}
-
-.d-table-header {
+.d-table-image {
   position: absolute;
-  z-index: 3;
-  top: 0.145rem;
-  left: 0.22rem;
-  right: 0.18rem;
-  display: flex;
-  align-items: center;
-  gap: 0.11rem;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
 }
 
 .d-status-dot {
-  flex: none;
-  width: 0.175rem;
-  height: 0.175rem;
+  position: absolute;
+  z-index: 3;
+  top: 0.282rem;
+  left: 0.231rem;
+  width: 0.18rem;
+  height: 0.18rem;
   border-radius: 50%;
   background: #94ff00;
 
@@ -266,194 +322,62 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-playing {
-  flex: 1;
-  min-width: 0;
+  position: absolute;
+  z-index: 3;
+  top: 0.154rem;
+  left: 0.538rem;
+  right: 0.62rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #f8fafc;
-  font-size: 0.275rem;
+  font-size: 0.282rem;
   font-weight: 500;
   line-height: 1.2;
 
   @include theme-light-own {
     color: #111116;
+    font-size: 0.295rem;
     font-weight: 700;
   }
 }
 
 .d-media-icon {
-  flex: none;
-  width: 0.4rem;
-  height: 0.4rem;
-  display: inline-flex;
+  position: absolute;
+  z-index: 3;
+  top: 0.154rem;
+  right: 0.18rem;
+  width: 0.41rem;
+  height: 0.41rem;
+  display: flex;
   align-items: center;
   justify-content: center;
 
   img {
     width: 100%;
-    height: 100%;
-    object-fit: contain;
+    height: auto;
     display: block;
-  }
-}
-
-.d-table-rim {
-  position: absolute;
-  left: 20.5%;
-  top: 12%;
-  width: 59%;
-  height: 78.1%;
-  padding: 1.7%;
-  border-radius: 999px;
-  background: linear-gradient(
-    180deg,
-    rgb(53, 66, 56) 0%,
-    rgb(43, 54, 51) 35%,
-    rgb(41, 53, 51) 61%,
-    rgb(20, 31, 27) 100%
-  );
-  box-shadow:
-    0 1px 2px rgba(4, 8, 16, 0.4),
-    0 3px 6px rgba(0, 0, 0, 0.56),
-    inset 0 0 1px rgba(136, 149, 141, 0.14);
-
-  @include theme-light-own {
-    background: linear-gradient(
-      180deg,
-      rgb(181, 204, 166) 0%,
-      rgb(130, 172, 104) 30%,
-      rgb(96, 147, 69) 63%,
-      rgb(38, 93, 27) 100%
-    );
-    box-shadow:
-      0 3px 2.5px rgba(32, 45, 17, 0.25),
-      inset 0 1px 1px rgba(223, 235, 199, 0.35);
-  }
-}
-
-.d-poker-card--nine .d-table-rim {
-  left: 16.3%;
-  top: 11.8%;
-  width: 67.4%;
-  height: 81.6%;
-}
-
-.d-table-groove {
-  width: 100%;
-  height: 100%;
-  padding: 2.7%;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgb(41, 71, 45) 0%,
-    rgb(32, 68, 32) 35%,
-    rgb(28, 63, 28) 68%,
-    rgb(17, 50, 20) 100%
-  );
-  box-shadow: 0 0 3px rgba(28, 94, 37, 0.54);
-
-  @include theme-light-own {
-    background: linear-gradient(
-      180deg,
-      rgb(127, 192, 67) 0%,
-      rgb(82, 164, 29) 35%,
-      rgb(56, 136, 15) 68%,
-      rgb(34, 101, 8) 100%
-    );
-    box-shadow: 0 0 4px rgba(100, 186, 23, 0.6);
-  }
-}
-
-.d-table-ring-core {
-  width: 100%;
-  height: 100%;
-  padding: 1.25%;
-  border-radius: inherit;
-  background: #abff32;
-  box-shadow:
-    0 0 4px rgba(52, 239, 0, 0.26),
-    0 0 1.2px rgba(114, 241, 0, 0.46);
-
-  @include theme-light-own {
-    background: #a4ff14;
-    box-shadow:
-      0 0 5px rgba(112, 240, 0, 0.43),
-      0 0 2px rgba(136, 255, 0, 0.87);
-  }
-}
-
-.d-table-bevel {
-  width: 100%;
-  height: 100%;
-  padding: 5.4%;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgb(33, 90, 24) 0%,
-    rgb(27, 74, 31) 35%,
-    rgb(25, 67, 27) 68%,
-    rgb(17, 56, 23) 100%
-  );
-  box-shadow: inset 0 0 1.6px rgba(85, 205, 6, 0.23);
-
-  @include theme-light-own {
-    background: linear-gradient(180deg, #327a09 0%, #22670c 50%, #185410 100%);
-    box-shadow: inset 0 0 1.5px rgba(128, 255, 0, 0.38);
-  }
-}
-
-.d-table-felt {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgb(48, 51, 58) 0%,
-    rgb(46, 49, 56) 15%,
-    rgb(43, 46, 53) 20%,
-    rgb(39, 41, 47) 32%,
-    rgb(33, 34, 41) 54%,
-    rgb(31, 31, 39) 67%,
-    rgb(31, 33, 41) 84%,
-    rgb(32, 35, 42) 100%
-  );
-  box-shadow: inset 0 0 5px rgba(8, 15, 20, 0.47);
-
-  @include theme-light-own {
-    background: linear-gradient(
-      180deg,
-      rgb(48, 57, 55) 0%,
-      rgb(45, 54, 53) 23%,
-      rgb(40, 49, 48) 39%,
-      rgb(36, 45, 44) 58%,
-      rgb(34, 43, 42) 100%
-    );
-    box-shadow: inset 0 0 6px rgba(2, 23, 15, 0.53);
   }
 }
 
 .d-table-center {
   position: absolute;
   z-index: 2;
-  left: 26%;
-  right: 26%;
-  top: 28%;
-  bottom: 24%;
+  top: 28.79%;
+  left: 22%;
+  right: 22%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 0.06rem;
   text-align: center;
   pointer-events: none;
 }
 
 .d-table-spade {
   color: #94ff00;
-  font-size: 0.48rem;
+  font-size: 0.564rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.2;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
 
   @include theme-light-own {
@@ -462,36 +386,34 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-table-mode {
+  max-width: 100%;
+  margin-top: -0.062rem;
   color: #ffffff;
-  font-size: 0.49rem;
+  font-size: 0.59rem;
   font-weight: 800;
   font-style: italic;
-  line-height: 1.08;
-  letter-spacing: 0.01rem;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 1.474px 2.947px rgba(0, 0, 0, 0.62);
 }
 
 .d-table-mode--compact {
-  font-size: 0.36rem;
-  line-height: 1.05;
+  font-size: 0.41rem;
 }
 
 .d-table-mode--squid {
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.4rem;
+  font-size: 0.595rem;
   font-weight: 700;
   font-style: normal;
-  line-height: 1.2;
-  letter-spacing: 0;
 }
 
 .d-table-divider {
-  width: 68%;
+  flex: none;
+  width: 1.641rem;
   height: 1.2px;
-  margin: 0.03rem 0;
+  margin-top: 0.036rem;
   background: linear-gradient(
     90deg,
     rgba(148, 255, 0, 0) 0%,
@@ -512,47 +434,51 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-table-time {
+  margin-top: 0.123rem;
   color: #ffffff;
-  font-size: 0.285rem;
+  font-size: 0.333rem;
   font-weight: 500;
-  line-height: 1.15;
+  line-height: 1.2;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
+  text-shadow: 0 1.143px 2.286px rgba(0, 0, 0, 0.62);
 }
 
 .d-hand-aa {
   position: relative;
-  width: 0.82rem;
-  height: 0.72rem;
-  margin-top: 0.08rem;
+  flex: none;
+  width: 0.974rem;
+  height: 0.974rem;
+  margin-top: 0.19rem;
 }
 
 .d-card-spades,
 .d-card-hearts {
   position: absolute;
-  width: 0.48rem;
   height: auto;
   display: block;
 }
 
 .d-card-spades {
-  left: 0.06rem;
-  top: 0.02rem;
+  left: 0.018rem;
+  top: 0.083rem;
+  width: 0.581rem;
   transform: rotate(-12deg);
 }
 
 .d-card-hearts {
-  right: 0.05rem;
-  top: 0.08rem;
+  left: 0.323rem;
+  top: 0.162rem;
+  width: 0.609rem;
   transform: rotate(12deg);
 }
 
 .d-seat {
   position: absolute;
   z-index: 2;
-  width: 17.2%;
+  width: 19.25%;
   aspect-ratio: 1;
+  box-sizing: border-box;
   border-radius: 50%;
   overflow: hidden;
   transform: translate(-50%, -50%);
@@ -566,25 +492,24 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-seat--player {
-  border: 0.95px solid rgba(255, 255, 255, 0.93);
+  border: 1.069px solid rgba(255, 255, 255, 0.93);
   box-shadow:
-    0 0.5px 1px rgba(0, 0, 0, 0.26),
-    0 2px 3px rgba(0, 0, 0, 0.55);
+    0 0.563px 1.125px rgba(0, 0, 0, 0.26),
+    0 2.25px 3.375px rgba(0, 0, 0, 0.55);
 }
 
 .d-seat--empty {
-  width: 16.6%;
-  border: 0.65px solid rgba(255, 255, 255, 0.24);
+  border: 0.755px solid rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 0.5px 1px rgba(0, 0, 0, 0.26),
-    0 2px 3px rgba(0, 0, 0, 0.28);
+    0 0.581px 1.161px rgba(0, 0, 0, 0.26),
+    0 2.323px 3.484px rgba(0, 0, 0, 0.28);
 }
 
 .d-room-description {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 0.14rem 0.2rem 0.1rem;
+  gap: 0.103rem;
+  padding: 0.154rem 0.256rem 0.026rem 0.231rem;
   color: #e1e3db;
 
   @include theme-light-own {
@@ -598,44 +523,23 @@ function fallbackAvatar(event: Event) {
     white-space: nowrap;
     font-size: 0.276rem;
     font-weight: 500;
-    line-height: 1.3;
+    line-height: 1.45;
   }
 }
 
 .d-room-details {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 0.12rem;
-  min-height: 1.38rem;
-  padding: 0.08rem 0.16rem 0.14rem 0.2rem;
-  background: linear-gradient(
-    180deg,
-    rgb(31, 30, 36) 0%,
-    rgb(30, 29, 35) 14%,
-    rgb(29, 28, 34) 65%,
-    rgb(29, 28, 34) 88%,
-    rgb(28, 27, 33) 100%
-  );
+  height: 1.41rem;
+  padding: 0.077rem 0.154rem 0 0.205rem;
+  overflow: hidden;
+  background:
+    url('@/assets/channelD/info-dark.png') center / 100% 100% no-repeat,
+    linear-gradient(180deg, rgb(30, 29, 35) 0%, rgb(29, 29, 35) 50%, rgb(30, 30, 36) 100%);
 
   @include theme-light-own {
-    background: linear-gradient(
-      180deg,
-      rgb(243, 243, 236) 0%,
-      rgb(241, 240, 234) 27%,
-      rgb(237, 237, 229) 67%,
-      rgb(238, 238, 230) 86%,
-      rgb(243, 241, 235) 100%
-    );
+    background:
+      url('@/assets/channelD/info-light.png') center / 100% 100% no-repeat,
+      linear-gradient(180deg, rgb(243, 241, 235) 0%, rgb(238, 236, 229) 53%, rgb(244, 242, 237) 100%);
   }
-}
-
-.d-room-meta {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.055rem;
 }
 
 .d-room-name {
@@ -643,15 +547,28 @@ function fallbackAvatar(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #f8fafc;
-  font-size: 0.33rem;
+  color: #ffffff;
+  font-size: 0.333rem;
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.2;
 
   @include theme-light-own {
     color: #101015;
+    font-size: 0.346rem;
     font-weight: 700;
   }
+}
+
+.d-room-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.1rem;
+  margin-top: 0.072rem;
+}
+
+.d-room-meta {
+  flex: 1;
+  min-width: 0;
 }
 
 .d-room-sub,
@@ -660,42 +577,68 @@ function fallbackAvatar(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #c4c7cf;
+  color: #c9c5c6;
   font-size: 0.272rem;
   font-weight: 400;
   line-height: 1.2;
 
   @include theme-light-own {
     color: #414147;
-    font-size: 0.266rem;
   }
 }
 
 .d-room-stakes {
   display: flex;
   align-items: center;
-  gap: 0.18rem;
+  gap: 0.24rem;
+  margin-top: 0.033rem;
 }
 
 .d-join {
   flex: none;
   min-width: 1.026rem;
   height: 0.564rem;
-  padding: 0 0.18rem;
+  padding: 0 0.218rem;
   border: 0;
-  border-radius: 0.23rem;
-  background: #9aff00;
+  border-radius: 0.231rem;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(124, 246, 20, 0.22) 0%,
+      rgba(133, 253, 25, 0.08) 50%,
+      rgba(136, 252, 25, 0.2) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgb(129, 248, 35) 0%,
+      rgb(131, 249, 27) 25%,
+      rgb(132, 249, 26) 50%,
+      rgb(128, 248, 28) 75%,
+      rgb(124, 247, 24) 100%
+    );
   color: #101010;
   font-size: 0.295rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
 
   @include theme-light-own {
-    min-width: 1.004rem;
-    height: 0.552rem;
-    border-radius: 0.226rem;
-    font-size: 0.289rem;
+    background:
+      linear-gradient(
+        180deg,
+        rgba(145, 255, 16, 0.18) 0%,
+        rgba(139, 255, 5, 0.02) 50%,
+        rgba(127, 243, 0, 0.32) 100%
+      ),
+      linear-gradient(
+        90deg,
+        rgb(139, 250, 7) 0%,
+        rgb(139, 251, 10) 25%,
+        rgb(144, 252, 12) 50%,
+        rgb(136, 250, 8) 75%,
+        rgb(135, 250, 4) 100%
+      );
   }
 
   &:disabled {

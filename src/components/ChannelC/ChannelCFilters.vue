@@ -124,14 +124,21 @@ const mttOptions = [
   white-space: nowrap;
   cursor: pointer;
 
-  @include version-d-dark {
-    background: #292931;
+  @include version-d {
+    height: 0.641rem;
+    padding-block: 0;
+    border-radius: 0.321rem;
     color: #fff;
+    font-weight: 500;
+  }
+
+  @include version-d-dark {
+    background: linear-gradient(180deg, rgba(38, 38, 43, 0.52) 0%, rgba(27, 28, 33, 0.52) 100%);
+    box-shadow: inset 0 0 0 0.6px rgba(181, 181, 185, 0.4);
   }
 
   @include version-d-light {
-    background: #fff;
-    color: #111;
+    background: linear-gradient(180deg, #2d2d2d 0%, #222 100%);
   }
 }
 .c-filter-row--poker .c-filter {
@@ -142,8 +149,19 @@ const mttOptions = [
   color: #fff;
 
   @include version-d {
-    background: #9aff00;
-    color: #111;
+    background: linear-gradient(180deg, #90ff00 0%, #83f600 100%);
+    box-shadow: none;
+    color: #101108;
+    font-weight: 700;
+  }
+
+  @include version-d-dark {
+    background: linear-gradient(180deg, #91fb24 0%, #7df415 100%);
+  }
+}
+.c-filter-row--poker {
+  @include version-d {
+    padding-bottom: 0.205rem;
   }
 }
 @media (min-width: 600px) {

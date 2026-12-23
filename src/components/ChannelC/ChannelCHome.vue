@@ -590,6 +590,19 @@ watch(
 }
 .channel-c-page--poker .c-filter-row {
   margin-bottom: 0.115rem;
+
+  @include version-d {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 599px) {
+  .channel-c-page--poker {
+    @include version-d {
+      --c-page-gutter: 0.154rem;
+      --c-waterfall-column-gap: 0.103rem;
+      --c-waterfall-row-gap: 0.154rem;
+    }
+  }
 }
 .channel-c-page--official .c-filter-row {
   top: 0.25rem;

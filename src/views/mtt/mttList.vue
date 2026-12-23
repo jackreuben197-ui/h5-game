@@ -13,6 +13,7 @@ import { isChannelPackageHost } from '@/utils/channelPackage'
 import ClubZoneQuickActions from '@/components/Club/ClubZoneQuickActions.vue'
 import { requireRealUser } from '@/session/realUserGate'
 import { ensureExperienceSession } from '@/session/experienceSession'
+import { useZoneStickyHeader } from '@/utils/zoneDocumentScroll'
 
 type MttTabName = 'all' | 'poker' | 'mahjong'
 
@@ -21,6 +22,7 @@ const mttListStore = useMttListStore()
 const userInfoStore = useUserInfoStore()
 const router = useRouter()
 const isChannelPackage = isChannelPackageHost()
+const zoneHeader = useZoneStickyHeader()
 
 const selectedClub = computed(() => userInfoStore.currentClub ?? userInfoStore.channelDefaultClub)
 const selectedClubId = computed(() => toSafeInt(selectedClub.value?.club_id))
@@ -86,36 +88,40 @@ function handleOpenCustomerService() {
 </script>
 
 <template>
-  <div class="mtt-list-page room-list-page themeType2" @back="handleBack">
+  <div class="mtt-list-page room-list-page themeType2 zone-document-page" @back="handleBack">
     <div class="bg-overlay"></div>
 
-    <div class="room-list-stage mtt-list-stage">
-      <HeaderBack :title="t('UIHomeMttArea')" show-back extra-padding>
-        <template #right>
-          <div class="action-wrap">
-            <TopActionButton
-              v-partner-feature="'recharge'"
-              :name="t('UIGuildFund_RechargeText')"
-              :icon="walletIcon"
-              icon-alt="wallet"
-              @click="handleRecharge"
-            />
-            <TopActionButton
-              v-partner-feature="'customer_service'"
-              v-if="selectedClub?.support_im_rid"
-              :name="t('UIMineMain01')"
-              :icon="serviceIcon"
-              icon-alt="service"
-              @click="handleOpenCustomerService"
-            />
-          </div>
-        </template>
-      </HeaderBack>
+    <div class="room-list-stage mtt-list-stage zone-document-stage">
+      <div ref="zoneHeader" class="zone-document-header">
+        <HeaderBack :title="t('UIHomeMttArea')" show-back extra-padding>
+          <template #right>
+            <div class="action-wrap">
+              <TopActionButton
+                v-partner-feature="'recharge'"
+                :name="t('UIGuildFund_RechargeText')"
+                :icon="walletIcon"
+                icon-alt="wallet"
+                @click="handleRecharge"
+              />
+              <TopActionButton
+                v-if="selectedClub?.support_im_rid"
+                v-partner-feature="'customer_service'"
+                :name="t('UIMineMain01')"
+                :icon="serviceIcon"
+                icon-alt="service"
+                @click="handleOpenCustomerService"
+              />
+            </div>
+          </template>
+        </HeaderBack>
+      </div>
       <ClubZoneQuickActions v-if="isChannelPackage" />
-      <FilterTabbar v-if="showMttTabs" v-model="activeTab" :tabs="mttTabs" />
+      <FilterTabbar v-if="showMttTabs" v-model="activeTab" :tabs="mttTabs" class="zone-document-filters" />
       <MttContent
         :active-tab="activeTab"
         scroll-key="mtt-zone"
+        document-scroll
+        class="zone-document-list"
         :class="{ 'mtt-content--no-tabs': !showMttTabs }"
       />
     </div>

@@ -125,6 +125,74 @@ textarea,
   min-height: var(--app-full-height, var(--app-viewport-height, 100dvh));
 }
 
+.zone-document-header {
+  display: contents;
+}
+
+// 恢复 Safari 的文档滚动。牌桌在同一路由切换可见性，进入牌桌时恢复原布局。
+html[data-zone-document-scroll]:not([data-cocos-active='1'], [data-tg-mini-app='1'], [data-partner-container='webview'], [data-partner-container='pwa']) {
+  --zone-document-scroll: 1;
+
+  &,
+  body {
+    height: auto;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  body {
+    min-height: 100dvh;
+    margin-top: 0;
+    transform: none;
+  }
+
+  #app {
+    position: relative;
+    inset: auto;
+    min-height: 100dvh;
+
+    .zone-document-page,
+    .zone-document-stage {
+      height: auto;
+      min-height: 100dvh;
+      overflow: visible;
+    }
+
+    .zone-document-list {
+      max-height: none;
+      overflow: visible;
+      padding-bottom: calc(var(--zone-list-bottom-space, 0.5333rem) + env(safe-area-inset-bottom, 0px));
+    }
+
+    .zone-document-header,
+    .zone-document-filters {
+      position: sticky;
+      z-index: 3;
+      flex-shrink: 0;
+      background-color: var(--c-page);
+    }
+
+    .zone-document-header {
+      display: block;
+      top: 0;
+      z-index: 4;
+    }
+
+    .zone-document-filters {
+      top: var(--zone-header-height, 0px);
+    }
+  }
+
+  &[data-keyboard-open='1'][data-keyboard-owner='h5'] #app {
+    // 平移整页会让 fixed 弹窗改为相对长文档定位。
+    transform: none;
+
+    .van-dialog {
+      translate: 0 calc(-1 * var(--app-h5-keyboard-offset));
+    }
+  }
+}
+
 // index.html establishes the desktop/tablet frame before Vue starts. Keep the
 // frame centered after the global reset above has normalized body margins.
 @media (min-width: 481px) {

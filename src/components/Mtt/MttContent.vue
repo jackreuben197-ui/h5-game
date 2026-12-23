@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useLobbyFeed } from '@/composables/useLobbyFeed'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import type { MttItem, MttActionType } from '@/components/ListItem/MttCard.vue'
 import type { MttIdInfoRecord, MttListRecord, MttSeriesInfoRecord } from '@/api/models/roomcenter'
 import pokerMiniIcon from '@/assets/icons/game_zone_mtt_mini.png'
@@ -18,6 +18,7 @@ import { isMttRegistered } from '@/utils/mttRegistration'
 import { resolveSeriesLayoutByType } from '@/utils/mttCardLayout'
 import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
+import { getZoneDocumentScroller } from '@/utils/zoneDocumentScroll'
 
 const MttMatchStatus = { CREATED: 0, RUNNING: 1, CLOSED: 2, CANCEL: 3 } as const
 
@@ -60,6 +61,7 @@ interface MttRenderGroup extends MttGroup {
 interface Props {
   activeTab?: MttTabName
   scrollKey?: string
+  documentScroll?: boolean
 }
 
 interface MttGroupExpandedCachePayload {
@@ -81,6 +83,7 @@ const { visibleMatches } = useLobbyFeed()
 const expandedGroupMap = ref<Record<string, boolean>>(restoreExpandedGroupMap())
 const scrollContainerRef = ref<HTMLElement | null>(null)
 const scrollRestored = ref(false)
+const usesDocumentScroll = props.documentScroll && Boolean(getZoneDocumentScroller())
 
 const nowMs = ref(Date.now())
 let ticker: number | null = null
@@ -98,9 +101,12 @@ onActivated(() => {
 })
 
 onDeactivated(saveScrollPosition)
+onBeforeRouteLeave(() => {
+  if (usesDocumentScroll) saveScrollPosition()
+})
 
 onBeforeUnmount(() => {
-  saveScrollPosition()
+  if (!usesDocumentScroll) saveScrollPosition()
   if (ticker !== null) {
     window.clearInterval(ticker)
     ticker = null
@@ -115,22 +121,29 @@ watch(
   { flush: 'post' },
 )
 
+function getScrollContainer(): Element | null {
+  return usesDocumentScroll ? getZoneDocumentScroller() : scrollContainerRef.value
+}
+
 function saveScrollPosition(): void {
-  if (scrollContainerRef.value) {
-    mttListStore.saveScrollPosition(props.scrollKey, scrollContainerRef.value.scrollTop)
+  const container = getScrollContainer()
+  if (container && (!usesDocumentScroll || scrollRestored.value)) {
+    mttListStore.saveScrollPosition(props.scrollKey, container.scrollTop)
   }
 }
 
 async function restoreScrollPosition(): Promise<void> {
   await nextTick()
-  const container = scrollContainerRef.value
+  const container = getScrollContainer()
   if (!container) return
   const scrollTop = mttListStore.getScrollPosition(props.scrollKey)
   requestAnimationFrame(() => {
+    if (!scrollContainerRef.value || getScrollContainer() !== container) return
     container.scrollTop = scrollTop
     scrollRestored.value =
       scrollTop === 0 ||
-      container.scrollTop === scrollTop ||
+      container.scrollTop >= scrollTop - 1 ||
+      (usesDocumentScroll && sourceRecords.value.length > 0) ||
       container.scrollHeight - container.clientHeight >= scrollTop
   })
 }

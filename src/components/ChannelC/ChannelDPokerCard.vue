@@ -244,6 +244,22 @@ function fallbackAvatar(event: Event) {
 <style scoped lang="scss">
 @use '@/styles/mixins' as *;
 
+@font-face {
+  font-family: 'Ubuntu derivative D2';
+  src: url('@/assets/fonts/ubuntu-d-bold-italic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Ubuntu derivative D2';
+  src: url('@/assets/fonts/ubuntu-d-medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
 .d-poker-card {
   position: relative;
   overflow: hidden;
@@ -387,10 +403,11 @@ function fallbackAvatar(event: Event) {
 
 .d-table-mode {
   max-width: 100%;
-  margin-top: 0.01rem;
+  margin-top: -0.021rem;
   color: #ffffff;
+  font-family: 'Ubuntu derivative D2', var(--font-family-sans);
   font-size: 0.59rem;
-  font-weight: 800;
+  font-weight: 700;
   font-style: italic;
   line-height: 1.2;
   white-space: nowrap;
@@ -405,15 +422,24 @@ function fallbackAvatar(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 0.595rem;
-  font-weight: 700;
-  font-style: normal;
+
+  :root[data-locale='cn'] &,
+  :root[data-locale='zh'] &,
+  :root[data-locale='ja'] &,
+  :root[data-locale='ko'] &,
+  :root[data-locale='th'] &,
+  :root[data-locale='hi'] &,
+  :root[data-locale='vi'] & {
+    font-family: var(--font-family-sans);
+    font-style: normal;
+  }
 }
 
 .d-table-divider {
   flex: none;
   width: 1.641rem;
   height: 1.2px;
-  margin-top: 0.074rem;
+  margin-top: 0.072rem;
   background: linear-gradient(
     90deg,
     rgba(148, 255, 0, 0) 0%,
@@ -436,8 +462,10 @@ function fallbackAvatar(event: Event) {
 .d-table-time {
   margin-top: 0.123rem;
   color: #ffffff;
-  font-size: 0.355rem;
+  font-family: 'Ubuntu derivative D2', var(--font-family-sans);
+  font-size: 0.295rem;
   font-weight: 500;
+  letter-spacing: 0.02rem;
   line-height: 1.2;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -449,7 +477,7 @@ function fallbackAvatar(event: Event) {
   flex: none;
   width: 0.974rem;
   height: 0.974rem;
-  margin-top: 0.126rem;
+  margin-top: 0.228rem;
 }
 
 .d-card-spades,

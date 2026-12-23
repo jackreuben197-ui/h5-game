@@ -359,7 +359,11 @@ watch(
 
 html[data-channel-version='d'] .main-layout.main-layout {
   --c-page: var(--c-d-page);
-  background: var(--c-d-page) !important;
+  background-color: var(--c-d-page) !important;
+  background-image: var(--c-d-page-bg) !important;
+  background-position: 0 0 !important;
+  background-size: 100% 100% !important;
+  background-repeat: no-repeat !important;
 
   .main-layout-content {
     background: transparent;

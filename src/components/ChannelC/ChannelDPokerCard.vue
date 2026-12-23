@@ -20,6 +20,8 @@ import videoLight from '@/assets/channelD/video-lime-light.svg'
 import videoDark from '@/assets/channelD/video-lime-dark.svg'
 import tableLight from '@/assets/channelD/table-light.png'
 import tableDark from '@/assets/channelD/table-dark.png'
+import spadeLight from '@/assets/channelD/spade-outline-light.svg'
+import spadeDark from '@/assets/channelD/spade-outline-dark.svg'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -139,6 +141,7 @@ const emptySeatSrc = computed(() => (isDark.value ? emptySeatDark : emptySeatLig
 const micSrc = computed(() => (isDark.value ? micDark : micLight))
 const videoSrc = computed(() => (isDark.value ? videoDark : videoLight))
 const tableSrc = computed(() => (isDark.value ? tableDark : tableLight))
+const spadeSrc = computed(() => (isDark.value ? spadeDark : spadeLight))
 
 function fallbackAvatar(event: Event) {
   const img = event.target as HTMLImageElement
@@ -166,7 +169,7 @@ function fallbackAvatar(event: Event) {
       </span>
 
       <div class="d-table-center">
-        <span class="d-table-spade" aria-hidden="true">♤</span>
+        <img class="d-table-spade" :src="spadeSrc" alt="" aria-hidden="true" />
         <strong
           class="d-table-mode"
           :class="{
@@ -374,20 +377,17 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-table-spade {
-  color: #94ff00;
-  font-size: 0.564rem;
-  font-weight: 700;
-  line-height: 1.2;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.62);
-
-  @include theme-light-own {
-    color: #9aff00;
-  }
+  display: block;
+  flex: none;
+  width: auto;
+  height: 0.51rem;
+  margin-top: 0.17rem;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.62));
 }
 
 .d-table-mode {
   max-width: 100%;
-  margin-top: -0.062rem;
+  margin-top: 0.01rem;
   color: #ffffff;
   font-size: 0.59rem;
   font-weight: 800;
@@ -413,12 +413,12 @@ function fallbackAvatar(event: Event) {
   flex: none;
   width: 1.641rem;
   height: 1.2px;
-  margin-top: 0.036rem;
+  margin-top: 0.074rem;
   background: linear-gradient(
     90deg,
     rgba(148, 255, 0, 0) 0%,
-    rgb(148, 255, 0) 30%,
-    rgb(148, 255, 0) 70%,
+    rgb(148, 255, 0) 20%,
+    rgb(148, 255, 0) 80%,
     rgba(148, 255, 0, 0) 100%
   );
 
@@ -426,8 +426,8 @@ function fallbackAvatar(event: Event) {
     background: linear-gradient(
       90deg,
       rgba(154, 255, 0, 0) 0%,
-      rgb(154, 255, 0) 30%,
-      rgb(154, 255, 0) 70%,
+      rgb(154, 255, 0) 20%,
+      rgb(154, 255, 0) 80%,
       rgba(154, 255, 0, 0) 100%
     );
   }
@@ -436,7 +436,7 @@ function fallbackAvatar(event: Event) {
 .d-table-time {
   margin-top: 0.123rem;
   color: #ffffff;
-  font-size: 0.333rem;
+  font-size: 0.355rem;
   font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
@@ -449,7 +449,7 @@ function fallbackAvatar(event: Event) {
   flex: none;
   width: 0.974rem;
   height: 0.974rem;
-  margin-top: 0.19rem;
+  margin-top: 0.126rem;
 }
 
 .d-card-spades,
@@ -592,6 +592,11 @@ function fallbackAvatar(event: Event) {
   align-items: center;
   gap: 0.24rem;
   margin-top: 0.033rem;
+
+  :root[data-locale='cn'] &,
+  :root[data-locale='zh'] & {
+    margin-top: 0.118rem;
+  }
 }
 
 .d-join {

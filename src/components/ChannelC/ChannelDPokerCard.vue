@@ -246,7 +246,7 @@ function fallbackAvatar(event: Event) {
           </p>
         </div>
         <button type="button" class="d-join" :disabled="joining" @click.stop="$emit('join', room)">
-          {{ t(joining ? 'UIChannelC_Joining' : 'UIClub_RoomJoin') }}
+          {{ t(joining ? 'UIChannelC_Joining' : 'UIChannelC_JoinShort') }}
         </button>
       </div>
     </div>

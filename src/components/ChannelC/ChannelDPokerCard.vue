@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import type { RoomRecord } from '@/api/models/roomcenter'
 import { getPokerKind } from '@/features/channelC/model'
 import {
@@ -142,6 +142,16 @@ const micSrc = computed(() => (isDark.value ? micDark : micLight))
 const videoSrc = computed(() => (isDark.value ? videoDark : videoLight))
 const tableSrc = computed(() => (isDark.value ? tableDark : tableLight))
 const spadeSrc = computed(() => (isDark.value ? spadeDark : spadeLight))
+const nameFontReady = ref(false)
+
+onMounted(() => {
+  if (typeof document === 'undefined' || !document.fonts) {
+    return
+  }
+  void document.fonts.load("italic 700 1em 'Ubuntu derivative D2'").then(() => {
+    nameFontReady.value = true
+  })
+})
 
 function fallbackAvatar(event: Event) {
   const img = event.target as HTMLImageElement
@@ -171,7 +181,9 @@ function fallbackAvatar(event: Event) {
       <div class="d-table-center">
         <img class="d-table-spade" :src="spadeSrc" alt="" aria-hidden="true" />
         <strong
+          v-fit-text
           class="d-table-mode"
+          :data-font-ready="nameFontReady"
           :class="{
             'd-table-mode--compact': isCompactCenterLabel,
             'd-table-mode--squid': isSquid,
@@ -402,8 +414,9 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-table-mode {
-  max-width: 100%;
+  max-width: 82%;
   margin-top: -0.021rem;
+  padding-inline: 0.12em;
   color: #ffffff;
   font-family: 'Ubuntu derivative D2', var(--font-family-sans);
   font-size: 0.59rem;
@@ -419,8 +432,6 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-table-mode--squid {
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-size: 0.595rem;
 
   :root[data-locale='cn'] &,
@@ -623,7 +634,7 @@ function fallbackAvatar(event: Event) {
 
   :root[data-locale='cn'] &,
   :root[data-locale='zh'] & {
-    margin-top: 0.118rem;
+    margin-top: 0.138rem;
   }
 }
 

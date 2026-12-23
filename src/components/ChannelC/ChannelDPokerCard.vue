@@ -237,10 +237,10 @@ function fallbackAvatar(event: Event) {
       </strong>
       <div class="d-room-row">
         <div class="d-room-meta">
-          <p class="d-room-sub">
+          <p v-fit-text class="d-room-sub">
             {{ playerCount }}/{{ seatCount }} | {{ modeLabel }} | {{ elapsedTimeText }}
           </p>
-          <p class="d-room-stakes">
+          <p v-fit-text class="d-room-stakes">
             <span>{{ t('adaptation20006') }}{{ blinds }}</span>
             <span>{{ t('MTT_xq_buy') }}{{ buyIn }}</span>
           </p>
@@ -614,12 +614,11 @@ function fallbackAvatar(event: Event) {
 .d-room-stakes {
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   color: #c9c5c6;
   font-size: 0.272rem;
   font-weight: 400;
-  line-height: 1.2;
+  line-height: 0.3264rem;
 
   @include theme-light-own {
     color: #414147;
@@ -629,13 +628,8 @@ function fallbackAvatar(event: Event) {
 .d-room-stakes {
   display: flex;
   align-items: center;
-  gap: 0.24rem;
-  margin-top: 0.033rem;
-
-  :root[data-locale='cn'] &,
-  :root[data-locale='zh'] & {
-    margin-top: 0.138rem;
-  }
+  gap: 0.882em;
+  margin-top: 0.138rem;
 }
 
 .d-join {

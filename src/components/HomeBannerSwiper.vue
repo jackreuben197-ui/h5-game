@@ -172,6 +172,13 @@ function guardBannerClick(event: MouseEvent) {
   aspect-ratio: 372 / 236;
   margin: 0.1rem 0 0.205rem;
   border-radius: 0.256rem;
+
+  // 三项和四项底栏共用这个画幅，单图和轮播都填满同一个容器。
+  > .home-banner__swipe,
+  > .home-banner__img--api-d {
+    position: absolute;
+    inset: 0;
+  }
 }
 
 .home-banner__swipe {

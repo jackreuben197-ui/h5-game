@@ -7,7 +7,6 @@ import { useAppDownload } from '@/composables/useAppDownload'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { getLocale, t } from '@/i18n'
 import { isChannelPackageHost } from '@/utils/channelPackage'
-import floatDownloadArc from '@/assets/icons/float_download_arc.svg'
 import floatDownloadIcon from '@/assets/icons/float_download_icon.svg'
 
 const EXPANDED_WIDTH = 58
@@ -394,14 +393,7 @@ onBeforeUnmount(() => {
   >
     <span class="download-float__plate">
       <span class="download-float__glass" aria-hidden="true"></span>
-      <img
-        class="download-float__arc"
-        :src="floatDownloadArc"
-        alt=""
-        aria-hidden="true"
-        draggable="false"
-      />
-      <span class="download-float__inner-shadow" aria-hidden="true"></span>
+      <span class="download-float__rim" aria-hidden="true"></span>
       <span class="download-float__content">
         <img
           class="download-float__icon"
@@ -484,22 +476,21 @@ onBeforeUnmount(() => {
   width: 58px;
   height: 58px;
   border-radius: 19px;
-  border: 0.8px solid rgba(255, 255, 255, 0.92);
   overflow: hidden;
   box-sizing: border-box;
+  isolation: isolate;
   box-shadow:
-    1px 7px 11px 0 rgba(3, 10, 25, 0.42),
-    0 2.5px 1.6px 0 rgba(5, 13, 33, 0.57);
+    0 8px 18px 0 rgba(3, 10, 25, 0.32),
+    0 1px 3px 0 rgba(3, 10, 25, 0.28);
   transition:
     width 0.22s ease,
     height 0.22s ease,
     border-radius 0.22s ease;
 
   @include theme-light-own {
-    border-color: rgba(255, 255, 255, 0.85);
     box-shadow:
-      1px 6px 12px 0 rgba(10, 24, 48, 0.24),
-      0 2px 2px 0 rgba(10, 24, 48, 0.18);
+      0 6px 16px 0 rgba(10, 24, 48, 0.22),
+      0 1px 3px 0 rgba(10, 24, 48, 0.18);
   }
 }
 
@@ -508,16 +499,12 @@ onBeforeUnmount(() => {
   height: 52px;
 }
 
-/* 右吸边：左侧圆角，右侧贴边 */
 .download-float--collapsed.download-float--right .download-float__plate {
   border-radius: 16px 0 0 16px;
-  border-right-width: 0;
 }
 
-/* 左吸边：底板镜像，右侧圆角，左侧贴边 */
 .download-float--collapsed.download-float--left .download-float__plate {
   border-radius: 0 16px 16px 0;
-  border-left-width: 0;
 }
 
 .download-float__glass {
@@ -525,63 +512,53 @@ onBeforeUnmount(() => {
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  background-image: linear-gradient(
-    170deg,
-    rgba(206, 230, 255, 0.38) 0%,
-    rgba(88, 101, 124, 0.27) 20%,
-    rgba(40, 50, 72, 0.36) 52%,
-    rgba(20, 34, 58, 0.45) 85%,
-    rgba(146, 198, 235, 0.36) 100%
-  );
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  background:
+    radial-gradient(120% 75% at 18% 0%, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.08) 100%),
+    rgba(52, 58, 70, 0.44);
+  box-shadow:
+    inset 0 1.5px 2px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 4px 0 rgba(0, 0, 0, 0.2);
 
-  /* 浅色背景下略微加深玻璃底色并保持通透感，兼顾毛玻璃质感与图标文字清晰度 */
   @include theme-light-own {
-    background-image: linear-gradient(
-      170deg,
-      rgba(176, 208, 242, 0.44) 0%,
-      rgba(64, 78, 104, 0.40) 20%,
-      rgba(32, 44, 66, 0.48) 52%,
-      rgba(18, 30, 52, 0.56) 85%,
-      rgba(116, 168, 212, 0.44) 100%
-    );
+    background:
+      radial-gradient(120% 75% at 18% 0%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.06) 48%, rgba(255, 255, 255, 0) 62%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.06) 100%),
+      rgba(36, 42, 54, 0.62);
   }
 }
 
-.download-float__arc {
-  position: absolute;
-  top: -0.8px;
-  left: -0.8px;
-  width: 58px;
-  height: 30px;
-  max-width: none;
-  pointer-events: none;
-}
-
-/* 左吸边时同步镜像顶部高光弧线 */
-.download-float--collapsed.download-float--left .download-float__arc {
-  left: auto;
-  right: -0.8px;
-  transform: scaleX(-1);
-}
-
-.download-float__inner-shadow {
+.download-float__rim {
   position: absolute;
   inset: 0;
+  padding: 1px;
   border-radius: inherit;
   pointer-events: none;
-  box-shadow:
-    inset 0 -1.1px 2.7px 0 rgba(202, 235, 255, 0.52),
-    inset -0.7px -2.8px 6px 0 rgba(6, 18, 38, 0.47),
-    inset 1px 1.6px 3.6px 0 rgba(255, 255, 255, 0.44);
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(255, 255, 255, 0.6) 30%,
+    rgba(255, 255, 255, 0.24) 58%,
+    rgba(255, 255, 255, 0.78) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
 
-.download-float--collapsed.download-float--left .download-float__inner-shadow {
-  box-shadow:
-    inset 0 -1.1px 2.7px 0 rgba(202, 235, 255, 0.52),
-    inset 0.7px -2.8px 6px 0 rgba(6, 18, 38, 0.47),
-    inset -1px 1.6px 3.6px 0 rgba(255, 255, 255, 0.44);
+.download-float--collapsed.download-float--right .download-float__rim {
+  padding-right: 0;
+}
+
+.download-float--collapsed.download-float--left .download-float__rim {
+  padding-left: 0;
 }
 
 .download-float__content {
@@ -602,8 +579,6 @@ onBeforeUnmount(() => {
   height: 28px;
   margin-top: 2px;
   flex-shrink: 0;
-  /* 左右吸边时底板镜像，下载图标始终保持正向 */
-  transform: none;
 }
 
 .download-float--collapsed .download-float__icon {
@@ -621,7 +596,6 @@ onBeforeUnmount(() => {
   font-weight: 500;
   line-height: 1.15;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(11, 20, 33, 0.5);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

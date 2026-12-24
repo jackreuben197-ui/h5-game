@@ -557,11 +557,18 @@ function fallbackAvatar(event: Event) {
 
   img {
     position: absolute;
-    left: -8.571%;
-    top: -2.857%;
-    width: 117.143%;
-    height: 117.143%;
+    left: -9.375%;
+    top: -3.125%;
+    width: 118.75%;
+    height: 118.75%;
     max-width: none;
+
+    @include theme-light-own {
+      left: -9.677%;
+      top: -3.226%;
+      width: 119.355%;
+      height: 119.355%;
+    }
   }
 }
 

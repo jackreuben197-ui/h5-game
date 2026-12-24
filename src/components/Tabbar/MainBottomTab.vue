@@ -67,7 +67,8 @@ const isChannelPackage = computed(() => {
   void appConfigStore.globalConfig
   return isChannelPackageHost()
 })
-const { isVersionB, isVersionC, isVersionD, isVersionCOrD, hasPoker, hasMtt } = useChannelBottomMenu()
+const { isVersionB, isVersionC, isVersionD, isVersionCOrD, showVersionDMatchTab, hasPoker, hasMtt } =
+  useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 版本 A：首页、充值、消息、我的。
@@ -107,6 +108,9 @@ const candidateTabs = computed<TabItem[]>(() => {
         path: '/channel/tables',
         icon: 'pokerC',
       },
+      ...(showVersionDMatchTab.value
+        ? [{ key: 'mtt', label: t('UITabbarMatch'), path: '/channel/matches', icon: 'mtt' } as const]
+        : []),
       {
         key: 'mine',
         label: t('UIMine_title'),

@@ -34,7 +34,7 @@ const {
   getRoomBuyIn,
 } = await import('../src/features/channelC/pokerCard.ts')
 hooks.deregister()
-const { resolveChannelMenu } = await import('../src/features/channelC/menu.ts')
+const { resolveChannelMenu, resolvePartnerChannelRoute } = await import('../src/features/channelC/menu.ts')
 const { isPartnerVersionD } = await import('../src/session/partnerParams.ts')
 
 test('channel menu follows the server enum with A as the unconfigured default', () => {
@@ -49,6 +49,18 @@ test('third-party partner sessions always activate version D regardless of h5_me
   assert.equal(isPartnerVersionD({ isPartnerUser: false, partnerInitializing: false }), false)
   assert.equal(isPartnerVersionD({ isPartnerUser: true, partnerInitializing: false }), true)
   assert.equal(isPartnerVersionD({ isPartnerUser: false, partnerInitializing: true }), true)
+})
+
+test('API version D keeps match links pending until the merchant layout is known', () => {
+  assert.equal(resolvePartnerChannelRoute('game-list', undefined), 'channel-c-poker')
+  assert.equal(resolvePartnerChannelRoute('match-index', undefined), undefined)
+  assert.equal(resolvePartnerChannelRoute('channel-c-mtt', undefined), undefined)
+  assert.equal(resolvePartnerChannelRoute('match-index', 4), 'channel-c-mtt')
+  assert.equal(resolvePartnerChannelRoute('channel-c-mtt', 4), undefined)
+  for (const count of [3, null] as const) {
+    assert.equal(resolvePartnerChannelRoute('match-index', count), 'lobby')
+    assert.equal(resolvePartnerChannelRoute('channel-c-mtt', count), 'lobby')
+  }
 })
 
 test('version D vertical poker card helpers compute elapsed time, 2-9 seats, and taller waterfall heights', () => {

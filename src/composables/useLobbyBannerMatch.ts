@@ -38,13 +38,15 @@ export function useLobbyBannerMatch() {
     clubId: number,
     templateId: string,
   ): Promise<PrefetchedMttDetail | undefined> {
-    if (Number(user.channelDefaultClub?.club_id) !== clubId) return
+    const isPartnerUser = game.isPartnerUser
+    const getClubId = () => Number(game.isPartnerUser ? game.partnerClubId : user.channelDefaultClub?.club_id)
+    if (getClubId() !== clubId) return
     if (!game.sessionToken && !(await ensureExperienceSessionReady())) return
     const token = game.sessionToken
-    const club = user.channelDefaultClub
-    if (Number(club?.club_id) !== clubId) return
+    const club = isPartnerUser ? user.partnerClub : user.channelDefaultClub
     const isCurrentSession = () =>
-      game.sessionToken === token && Number(user.channelDefaultClub?.club_id) === clubId
+      game.sessionToken === token && game.isPartnerUser === isPartnerUser && getClubId() === clubId
+    if (!isCurrentSession()) return
 
     // 点击时重查可见赛事，包含刚建的比赛及刚发生的报名状态变化。
     const index = await getAllMttSngIdsApi()

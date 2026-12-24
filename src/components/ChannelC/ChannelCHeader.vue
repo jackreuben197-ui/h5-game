@@ -229,12 +229,12 @@ function openLobbyRecharge() {
     <ThemeQuickSwitch class="c-theme-switch" />
   </div>
   <HomeBannerSwiper
-    v-if="!official"
+    v-if="!official && (!versionD || banners.length > 0)"
     :variant="versionD ? 'd' : 'c'"
     :show-theme-switch="!showQuickRow && !versionD"
     :banners="banners"
     :alt="clubName || 'Banner'"
-    :fallback="defaultBanner"
+    :fallback="versionD ? '' : defaultBanner"
     :refresh="refreshBanner"
   />
 </template>

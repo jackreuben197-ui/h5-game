@@ -132,7 +132,7 @@ function filterLobbyBanners(
 
 // 登录后走 /misc/banner/list（带 display_scene 区分 h5 / telegram + club_id），
 // 这里只接受目标俱乐部自己的配置；接口返回的平台数据不在这里采用，
-// 统一由调用方回落到 before-login CMS 的 club_id=0 配置。
+// A/B/C 的平台回退由调用方读取 before-login CMS 配置。
 async function fetchSceneBanners(
   lang: string,
   displayScene: 1 | 2,
@@ -165,7 +165,11 @@ async function fetchSceneBanners(
         item &&
         (item.status == null || Number(item.status) === BANNER_STATUS_ENABLED) &&
         matchesBannerScene(item, displayScene) &&
-        Number(item.club_id) === clubId,
+        Number(item.club_id) === clubId &&
+        (variant !== 'd' ||
+          ((!item.lang || item.lang === lang) &&
+            Number(item.banner_type ?? item.type ?? LOBBY_BANNER_TYPE) === LOBBY_BANNER_TYPE &&
+            Number(item.resource_type ?? 1) === 1)),
     )
     return toLobbyBanners(visible, variant)
   } catch {
@@ -209,32 +213,61 @@ export function useLobbyBannerImages() {
   const userInfoStore = useUserInfoStore()
   const initialIsChannelPackage = isChannelPackageHost()
   const initialClub = initialIsChannelPackage ? userInfoStore.channelDefaultClub : null
+  const isVersionD = () => isPartnerVersionD(gameStore)
   const initialRuntimeKey = createRuntimeBannerKey(
     getLobbyBannerLang(),
     getDisplayScene(),
     initialIsChannelPackage,
     Number(initialClub?.club_id) || 0,
     gameStore.isRealUser,
-    isPartnerVersionD(gameStore)
-      ? 'd'
-      : resolveChannelMenu(initialClub) === 3
-        ? 'c'
-        : 'ab',
+    resolveChannelMenu(initialClub) === 3 ? 'c' : 'ab',
   )
-  const banners = ref<LobbyBanner[]>([...(runtimeBanners.get(initialRuntimeKey) || [])])
+  const banners = ref<LobbyBanner[]>(
+    isVersionD() ? [] : [...(runtimeBanners.get(initialRuntimeKey) || [])],
+  )
   let revision = 0
   let started = false
 
   watch(
-    () => gameStore.isRealUser,
-    () => {
-      if (started && isChannelPackageHost()) void loadBanners('reload')
+    [
+      () => gameStore.isRealUser,
+      isVersionD,
+      () => gameStore.isPartnerUser,
+      () => gameStore.sessionToken,
+      () => gameStore.partnerId,
+      () => gameStore.partnerClubId,
+      getLobbyBannerLang,
+    ],
+    ([hasRealUser, versionD], [hadRealUser, wasVersionD]) => {
+      if (!started) return
+      if (versionD || wasVersionD) {
+        banners.value = []
+        void loadBanners('reload')
+      } else if (hasRealUser !== hadRealUser && isChannelPackageHost()) {
+        void loadBanners('reload')
+      }
     },
   )
 
   async function loadBanners(mode: 'reuse' | 'reload' | 'action'): Promise<LobbyBanner[] | null> {
     const request = mode === 'action' ? revision : ++revision
     const lang = getLobbyBannerLang()
+    if (isVersionD()) {
+      const { partnerId, partnerClubId, sessionToken } = gameStore
+      const clubId = Number(partnerClubId)
+      if (!gameStore.isPartnerUser || !(clubId > 0)) return null
+      const nextBanners = await fetchSceneBanners(lang, DISPLAY_SCENE_H5, clubId, 'd')
+      if (
+        request !== revision ||
+        !gameStore.isPartnerUser ||
+        gameStore.partnerId !== partnerId ||
+        gameStore.partnerClubId !== partnerClubId ||
+        gameStore.sessionToken !== sessionToken ||
+        lang !== getLobbyBannerLang()
+      ) return null
+      if (mode !== 'action') banners.value = nextBanners
+      return nextBanners
+    }
     const hasRealUser = gameStore.isRealUser
     const displayScene = getDisplayScene()
 
@@ -242,12 +275,8 @@ export function useLobbyBannerImages() {
     const channelClub = isChannelPackage ? await userInfoStore.ensureChannelDefaultClub() : null
     const channelClubId = Number(channelClub?.club_id) || 0
     const hasChannelClub = channelClubId > 0
-    // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu（API 版本仅使用独立大厅图 image_url_api）。
-    const variant: LobbyBannerVariant = isPartnerVersionD(gameStore)
-      ? 'd'
-      : resolveChannelMenu(channelClub) === 3
-        ? 'c'
-        : 'ab'
+    // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu。
+    const variant = resolveChannelMenu(channelClub) === 3 ? 'c' : 'ab'
     const runtimeKey = createRuntimeBannerKey(
       lang,
       displayScene,
@@ -259,6 +288,7 @@ export function useLobbyBannerImages() {
 
     const isCurrent = () =>
       (mode === 'action' || request === revision) &&
+      !isVersionD() &&
       lang === getLobbyBannerLang() &&
       (!isChannelPackage || gameStore.isRealUser === hasRealUser)
     if (!isCurrent()) return null

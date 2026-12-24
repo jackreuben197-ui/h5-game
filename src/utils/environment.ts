@@ -48,6 +48,12 @@ export function isTelegramMiniAppEnv(): boolean {
   return false
 }
 
+// 当前是否为 Android 设备
+export function isAndroid(): boolean {
+  if (typeof window === 'undefined') return false
+  return /Android/i.test(window.navigator.userAgent)
+}
+
 // 当前 WebView 底层是否为 iOS Safari —— 它不支持 beforeinstallprompt，需要引导用户走分享菜单
 export function isIosSafari(): boolean {
   if (typeof window === 'undefined') return false

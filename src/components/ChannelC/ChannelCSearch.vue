@@ -20,7 +20,7 @@ const router = useRouter()
 const route = useRoute()
 const { isOfficialVersionB, officialLink, lobbyContent } = useOfficialWebsite()
 const { isVersionD } = useChannelBottomMenu()
-const isChannelD = computed(() => !isOfficialVersionB.value && isVersionD.value)
+const isOfficial = computed(() => isOfficialVersionB.value && !isVersionD.value)
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const searchInput = ref<HTMLInputElement | null>(null)
 const dataReady = useChannelCDataReady()
@@ -31,7 +31,7 @@ const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
 const hasQuery = computed(() => Boolean(query.value.trim()))
-useRoomListPageActive(() => hasQuery.value && !lobbyContent.value)
+useRoomListPageActive(() => hasQuery.value && (isVersionD.value || !lobbyContent.value))
 const cards = computed(() => {
   void multiLanguageTemplateVersion.value
   const locale = getLocale()
@@ -100,9 +100,9 @@ onBeforeUnmount(() => clearInterval(clock))
           :cards="cards"
           :now="now"
           :label="t('club_join_2')"
-          :desktop-icon-url="isOfficialVersionB ? officialLink?.desktop_icon : club?.safari_icon_url"
-          :official="isOfficialVersionB"
-          :version-d="isChannelD"
+          :desktop-icon-url="isOfficial ? officialLink?.desktop_icon : club?.safari_icon_url"
+          :official="isOfficial"
+          :version-d="isVersionD"
           :joining-id="joiningId"
           @join="joinRoom"
           @open="openMatch"

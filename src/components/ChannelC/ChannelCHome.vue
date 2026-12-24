@@ -53,7 +53,7 @@ const props = withDefaults(
 const route = useRoute()
 const router = useRouter()
 const { officialLink, lobbyContent } = useOfficialWebsite()
-const { isVersionD } = useChannelBottomMenu()
+const { isVersionD, showVersionDMatchTab } = useChannelBottomMenu()
 const isChannelD = computed(() => !props.official && isVersionD.value)
 const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
@@ -82,9 +82,12 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
   }
   if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
 }
-const isVersionDHomeMatches = computed(() => isChannelD.value && section.value === 'home')
+const isVersionDHomeMatches = computed(
+  () => isChannelD.value && !showVersionDMatchTab.value && section.value === 'home',
+)
 useRoomListPageActive(
-  () => !lobbyContent.value && section.value !== 'mtt' && !isVersionDHomeMatches.value,
+  () => (isChannelD.value || !lobbyContent.value) &&
+    section.value !== 'mtt' && !isVersionDHomeMatches.value,
 )
 useChannelCVersionRouting()
 const dataReady = useChannelCDataReady(toRef(props, 'ready'))

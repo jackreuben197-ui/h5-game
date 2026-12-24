@@ -16,7 +16,12 @@ import { setLocale, t } from '@/i18n'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { forwardGlobalConfigToCocos } from '@/bridge/sync/h5BusinessSync'
 import { syncPartnerModeToCocos } from '@/bridge/sync/partnerSync'
-import { normalizePartnerFeatures, safePartnerUrl, resolvePartnerReturnUrl } from './partnerPolicy'
+import {
+  normalizePartnerBottomNavCount,
+  normalizePartnerFeatures,
+  resolvePartnerReturnUrl,
+  safePartnerUrl,
+} from './partnerPolicy'
 export { handlePartnerFeatureAction } from './partnerFeatures'
 import router from '@/router'
 import { suspendExperienceSessionInitialization } from '@/session/experienceSession'
@@ -159,6 +164,7 @@ export async function fetchPartnerH5Features(options: {
   const gameStore = useGameStore(pinia)
   const token = gameStore.sessionToken
   const partnerId = gameStore.partnerId
+  const clubId = gameStore.partnerClubId
   const revision = ++featureRequestRevision
   featureController?.abort()
   const controller = new AbortController()
@@ -175,6 +181,7 @@ export async function fetchPartnerH5Features(options: {
     const response = await fetch(`${origin}/open/v1/h5/features?${qs}`, {
       method: 'GET',
       credentials: 'omit',
+      cache: 'no-store',
       signal: controller.signal,
     })
     if (!response.ok) throw new Error('partner features unavailable')
@@ -189,11 +196,13 @@ export async function fetchPartnerH5Features(options: {
       controller.signal.aborted ||
       revision !== featureRequestRevision ||
       token !== gameStore.sessionToken ||
-      partnerId !== gameStore.partnerId
+      partnerId !== gameStore.partnerId ||
+      clubId !== gameStore.partnerClubId
     )
       throw new Error('partner feature session superseded')
     const rules = normalizePartnerFeatures(body.data.feature_map ?? body.data.features ?? [])
     gameStore.setPartnerFeatures(rules)
+    gameStore.partnerBottomNavCount = normalizePartnerBottomNavCount(body.data.bottom_nav_count)
     return rules
   } finally {
     clearTimeout(timeout)

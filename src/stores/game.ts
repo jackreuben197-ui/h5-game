@@ -6,6 +6,7 @@ import type { PartnerUiFlags } from '@/api/user'
 import {
   normalizePartnerFeatures,
   resolvePartnerFeature,
+  type PartnerBottomNavCount,
   type PartnerFeatureRule,
 } from '@/session/partnerPolicy'
 export type { PartnerFeatureRule } from '@/session/partnerPolicy'
@@ -41,6 +42,7 @@ interface GameState {
   partnerContainer: 'browser' | 'webview' | 'pwa'
   partnerUiFlags: PartnerUiFlags
   partnerFeatureMap: Record<string, PartnerFeatureRule>
+  partnerBottomNavCount: PartnerBottomNavCount | undefined
 }
 
 export const useGameStore = defineStore('h5-game-store', {
@@ -77,6 +79,7 @@ export const useGameStore = defineStore('h5-game-store', {
         hide_lobby: false,
       },
       partnerFeatureMap: {},
+      partnerBottomNavCount: undefined,
     }),
     getters: {
     isRealUser: (state): boolean => Boolean(state.sessionToken.trim()) && !state.isGuestAccount,
@@ -215,6 +218,7 @@ export const useGameStore = defineStore('h5-game-store', {
         uiFlags: PartnerUiFlags
       }): void {
       this.partnerFeatureMap = {}
+      this.partnerBottomNavCount = undefined
       this.partnerSessionToken = this.sessionToken
         this.partnerId = payload.partnerId
         this.partnerUserId = payload.partnerUserId
@@ -250,6 +254,7 @@ export const useGameStore = defineStore('h5-game-store', {
           hide_lobby: false,
         }
         this.partnerFeatureMap = {}
+        this.partnerBottomNavCount = undefined
       },
     },
     persist: {

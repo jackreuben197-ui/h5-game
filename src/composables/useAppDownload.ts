@@ -7,14 +7,14 @@ import { t } from '@/i18n'
 import { isPartnerVersionD } from '@/session/partnerParams'
 import { useGameStore } from '@/stores/game'
 import { recordDebugEvent } from '@/utils/debugCapture'
-import { isStandaloneDisplay } from '@/utils/environment'
+import { isAndroid, isStandaloneDisplay } from '@/utils/environment'
 import { installIosWebClip, isIos, isIosNativeSafari } from '@/utils/iosWebClip'
 
 const isDownloading = ref(false)
 
 /**
  * 官网版本、俱乐部版本共用的常态化下载入口能力：
- * - API 版本（第三方对接）与通过主屏幕快捷方式（standalone）进入的用户不展示入口。
+ * - API 版本（第三方对接）、主屏幕快捷方式（standalone）及 Android 设备不展示入口。
  * - 点击后沿用现有 H5 下载弹窗的下载流程。
  */
 export function useAppDownload() {
@@ -23,6 +23,7 @@ export function useAppDownload() {
 
   const canShowDownloadEntry = computed(
     () =>
+      !isAndroid() &&
       !isStandaloneDisplay() &&
       !isPartnerVersionD(gameStore) &&
       !gameStore.isPartnerTableOnlyMode &&

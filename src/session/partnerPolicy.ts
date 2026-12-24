@@ -6,6 +6,12 @@ export interface PartnerFeatureRule {
   label?: string
 }
 
+export type PartnerBottomNavCount = 3 | 4 | null
+
+export function normalizePartnerBottomNavCount(value: unknown): PartnerBottomNavCount {
+  return value === 3 || value === 4 ? value : null
+}
+
 export interface PartnerPolicyState {
   partnerId: number
   partnerSessionToken?: string

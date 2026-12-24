@@ -45,7 +45,8 @@ const isChannelPackage = computed(() => {
   void appConfigStore.globalConfig
   return isChannelPackageHost()
 })
-const { isVersionB: isChannelMenuVersionB, isVersionD, isVersionCOrD } = useChannelBottomMenu()
+const { isVersionB: isChannelMenuVersionB, isVersionD, isVersionCOrD, showVersionDMatchTab } =
+  useChannelBottomMenu()
 const { isOfficialVersionB, lobbyContent } = useOfficialWebsite()
 
 const noticeScrollRef = ref<HTMLElement | null>(null)
@@ -207,12 +208,16 @@ const requestedHomeSection = computed<'mtt' | 'poker' | null>(() => {
     : route.query.section
   return rawSection === 'mtt' || rawSection === 'poker' ? rawSection : null
 })
-watch([isVersionCOrD, isVersionD, requestedHomeSection], ([versionCOrD, versionD, section]) => {
-  if (versionCOrD && section) {
-    if (versionD && section === 'mtt') return
-    void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
-  }
-}, { immediate: true })
+watch(
+  [isVersionCOrD, isVersionD, showVersionDMatchTab, requestedHomeSection],
+  ([versionCOrD, versionD, showMatchTab, section]) => {
+    if (versionCOrD && section) {
+      if (versionD && section === 'mtt' && !showMatchTab) return
+      void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
+    }
+  },
+  { immediate: true },
+)
 
 // 渠道包在首页信息区下按 A/B 与可见列表决定内容；官方包始终使用专区豆腐块布局。
 const homeContentModeRaw = computed<HomeContentMode>(() => {
@@ -558,7 +563,7 @@ async function bootstrapHomeContent(): Promise<void> {
   // 本地可能保留已被 pagehide/logout 释放的体验 token。牌桌与赛事无论是否已有
   // token，都必须等会话校验完成后再请求，不能让 contrast/rooms 携带旧 token 抢跑。
   const loadHomeLists = async (): Promise<void> => {
-    if (lobbyContent.value) return
+    if (lobbyContent.value && !gameStore.isPartnerUser) return
     await Promise.allSettled([
       roomListStore.bootstrapRoomList(),
       mttListStore.bootstrapMttList(),

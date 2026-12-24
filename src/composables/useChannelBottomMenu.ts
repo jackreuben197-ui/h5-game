@@ -49,6 +49,7 @@ export function useChannelBottomMenu() {
 
   // 第三方对接会话统一使用版本 D，优先级高于后台 h5_menu 配置。
   const isVersionD = computed(() => isPartnerVersionD(gameStore))
+  const showVersionDMatchTab = computed(() => isVersionD.value && gameStore.partnerBottomNavCount === 4)
 
   // 俱乐部数据尚未到达时先保持默认版本 A，避免首屏导航闪变。
   const isVersionB = computed(
@@ -100,6 +101,7 @@ export function useChannelBottomMenu() {
     isVersionC,
     isVersionD,
     isVersionCOrD,
+    showVersionDMatchTab,
     hasPoker,
     hasMtt,
     hasMiniGame,

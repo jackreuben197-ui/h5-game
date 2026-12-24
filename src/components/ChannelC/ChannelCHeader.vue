@@ -230,7 +230,7 @@ function openLobbyRecharge() {
   </div>
   <HomeBannerSwiper
     v-if="!official"
-    variant="c"
+    :variant="versionD ? 'd' : 'c'"
     :show-theme-switch="!showQuickRow && !versionD"
     :banners="banners"
     :alt="clubName || 'Banner'"

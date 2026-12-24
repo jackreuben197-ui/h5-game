@@ -82,7 +82,10 @@ function handleAction(action: ChannelCAction | 'news' | 'shop') {
   }
   if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
 }
-useRoomListPageActive(() => !lobbyContent.value && section.value !== 'mtt')
+const isVersionDHomeMatches = computed(() => isChannelD.value && section.value === 'home')
+useRoomListPageActive(
+  () => !lobbyContent.value && section.value !== 'mtt' && !isVersionDHomeMatches.value,
+)
 useChannelCVersionRouting()
 const dataReady = useChannelCDataReady(toRef(props, 'ready'))
 const contentReady = computed(() => dataReady.value && !lobbyMatchesLoading.value)
@@ -90,7 +93,9 @@ const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerIm
 const roomStore = useRoomListStore()
 const root = ref<HTMLElement | null>(null)
 const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
-const persistFilters = computed(() => section.value !== 'home' && !props.official)
+const persistFilters = computed(
+  () => (section.value !== 'home' || isVersionDHomeMatches.value) && !props.official,
+)
 const {
   pokerFilter,
   blindFilter,
@@ -107,21 +112,25 @@ let clock: ReturnType<typeof setInterval> | undefined
 
 const tournamentName = computed(() => t(visibleMatches.value[0]?.name || 'MTT'))
 const cards = computed(() =>
-  buildChannelCFeed(
-    section.value === 'poker' ? filteredRooms.value : visibleRooms.value,
-    section.value === 'mtt' ? filteredMatches.value : visibleMatches.value,
-    section.value,
-    now.value,
-    tournamentSeries.value,
-  ),
+  isVersionDHomeMatches.value
+    ? buildChannelCFeed([], filteredMatches.value, 'mtt', now.value, tournamentSeries.value)
+    : buildChannelCFeed(
+        section.value === 'poker' ? filteredRooms.value : visibleRooms.value,
+        section.value === 'mtt' ? filteredMatches.value : visibleMatches.value,
+        section.value,
+        now.value,
+        tournamentSeries.value,
+      ),
 )
 const listLabel = computed(() =>
   t(
-    section.value === 'home'
-      ? 'UIChannelC_Recommendations'
-      : section.value === 'poker'
-        ? 'UIChannelC_AllTables'
-        : 'UIChannelC_AllMatches',
+    isVersionDHomeMatches.value
+      ? 'UIChannelC_AllMatches'
+      : section.value === 'home'
+        ? 'UIChannelC_Recommendations'
+        : section.value === 'poker'
+          ? 'UIChannelC_AllTables'
+          : 'UIChannelC_AllMatches',
   ),
 )
 const { joiningId, joinRoom, openMatch } = useChannelCNavigation(saveScroll)
@@ -256,12 +265,12 @@ watch(
       </button>
     </div>
     <ChannelCFilters
-      v-if="section !== 'home'"
+      v-if="section !== 'home' || isVersionDHomeMatches"
       v-model:poker="pokerFilter"
       v-model:blind="blindFilter"
       v-model:mtt="mttFilter"
       v-model:tournament="tournamentFilter"
-      :section="section"
+      :section="isVersionDHomeMatches ? 'mtt' : section === 'poker' ? 'poker' : 'mtt'"
       :blinds="blinds"
       :tournament-types="tournamentTypes"
     />
@@ -280,8 +289,18 @@ watch(
     />
     <div v-else class="c-empty">
       <van-icon name="search" size="32" />
-      <p>{{ t(isOfficialLobbyEmpty ? 'adaptation10086' : section === 'home' ? 'UIChannelC_NoRecommendations' : 'UIChannelC_NoResults') }}</p>
-      <button v-if="section !== 'home'" type="button" @click="resetFilters">
+      <p>
+        {{
+          t(
+            isOfficialLobbyEmpty
+              ? 'adaptation10086'
+              : section === 'home' && !isVersionDHomeMatches
+                ? 'UIChannelC_NoRecommendations'
+                : 'UIChannelC_NoResults',
+          )
+        }}
+      </p>
+      <button v-if="section !== 'home' || isVersionDHomeMatches" type="button" @click="resetFilters">
         {{ t('UIChannelC_ResetFilters') }}
       </button>
     </div>

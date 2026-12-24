@@ -239,7 +239,13 @@ const actionText = computed(() =>
 .c-mtt-status,
 .c-mtt-format {
   @include version-d {
-    background: #15181f;
+    background: #07102b;
+  }
+}
+.c-mtt-status i {
+  @include version-d {
+    background: linear-gradient(180deg, #d9c1ff 0%, #9865ed 100%);
+    box-shadow: 0 0 3px rgba(182, 147, 255, 0.6);
   }
 }
 .c-mtt-details {
@@ -251,6 +257,11 @@ const actionText = computed(() =>
     background: linear-gradient(148deg, rgb(246, 245, 252) 0%, rgb(238, 238, 248) 100%);
   }
 }
+.c-mtt-name {
+  @include version-d-light {
+    color: #111116;
+  }
+}
 .c-prize,
 .c-mtt-time {
   @include theme-dark {
@@ -258,17 +269,21 @@ const actionText = computed(() =>
   }
 }
 .c-prize {
-  @include version-d {
-    color: #86878e;
+  @include version-d-light {
+    color: #111116;
+  }
+
+  @include version-d-dark {
+    color: #cfccd9;
   }
 }
 .c-mtt-time {
   @include version-d-dark {
-    color: #bbc3cd;
+    color: #cfccd9;
   }
 
   @include version-d-light {
-    color: #69717b;
+    color: #515059;
   }
 }
 .c-prize b {
@@ -276,8 +291,12 @@ const actionText = computed(() =>
     color: #ffd1aa;
   }
 
-  @include version-d {
-    color: #e78632;
+  @include version-d-light {
+    color: #111116;
+  }
+
+  @include version-d-dark {
+    color: #f6f6f7;
   }
 }
 .c-mtt-action {

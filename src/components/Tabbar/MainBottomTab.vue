@@ -108,12 +108,6 @@ const candidateTabs = computed<TabItem[]>(() => {
         icon: 'pokerC',
       },
       {
-        key: 'mtt',
-        label: t('UITabbarMatch'),
-        path: '/channel/matches',
-        icon: 'mtt',
-      },
-      {
         key: 'mine',
         label: t('UIMine_title'),
         path: '/mine',

@@ -132,6 +132,17 @@ textarea,
 // 恢复 Safari 的文档滚动。牌桌在同一路由切换可见性，进入牌桌时恢复原布局。
 html[data-zone-document-scroll]:not([data-cocos-active='1'], [data-tg-mini-app='1'], [data-partner-container='webview'], [data-partner-container='pwa']) {
   --zone-document-scroll: 1;
+  --zone-background-image: url('@/assets/images/main_bg.webp');
+  --zone-background-size: max(100%, 46.2lvh) auto;
+  --zone-header-color: #c487a8;
+  --zone-bottom-color: #62658b;
+  --h5-shell-bg-color: var(--zone-bottom-color);
+
+  &[data-theme='light'] {
+    --zone-background-image: url('@/assets/images/main_bg_light.png');
+    --zone-header-color: #e0ecf7;
+    --zone-bottom-color: #f3f4f6;
+  }
 
   &,
   body {
@@ -144,12 +155,34 @@ html[data-zone-document-scroll]:not([data-cocos-active='1'], [data-tg-mini-app='
     min-height: 100dvh;
     margin-top: 0;
     transform: none;
+    background-color: var(--zone-bottom-color);
   }
 
   #app {
     position: relative;
     inset: auto;
     min-height: 100dvh;
+    background-color: var(--zone-bottom-color);
+
+    // 以视口绘制原专区背景，避免长列表把底图拉长或在 Safari 回弹时露出黑底。
+    &::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      max-width: var(--app-frame-max-width);
+      margin-inline: auto;
+      pointer-events: none;
+      background: var(--zone-background-image) center top / var(--zone-background-size) no-repeat;
+    }
+
+    .zone-document-page {
+      background: transparent;
+
+      > .bg-overlay {
+        position: fixed;
+      }
+    }
 
     .zone-document-page,
     .zone-document-stage {
@@ -169,7 +202,7 @@ html[data-zone-document-scroll]:not([data-cocos-active='1'], [data-tg-mini-app='
       position: sticky;
       z-index: 3;
       flex-shrink: 0;
-      background-color: var(--c-page);
+      background: var(--zone-header-color) var(--zone-background-image) center top / var(--zone-background-size) no-repeat;
     }
 
     .zone-document-header {
@@ -180,6 +213,7 @@ html[data-zone-document-scroll]:not([data-cocos-active='1'], [data-tg-mini-app='
 
     .zone-document-filters {
       top: var(--zone-header-height, 0px);
+      background-position-y: calc(-1 * var(--zone-header-height, 0px));
     }
   }
 

@@ -37,13 +37,17 @@ type CmsBannerScope =
 // 不读取持久化旧图；无图时的默认图由各版本视图处理。
 const runtimeBanners = new Map<string, LobbyBanner[]>()
 const pendingBanners = new Map<string, Promise<LobbyBanner[] | null>>()
-type LobbyBannerVariant = 'ab' | 'c'
+type LobbyBannerVariant = 'ab' | 'c' | 'd'
 
 function getDisplayScene(): 1 | 2 {
   return isTelegramMiniAppEnv() ? DISPLAY_SCENE_TELEGRAM : DISPLAY_SCENE_H5
 }
 
 function bannerImageUrl(item: MiscBannerListBannerInfo, variant: LobbyBannerVariant): string {
+  // API 版本仅读取 image_url_api，过滤掉为空的记录，避免与 A/B 或 C 串用。
+  if (variant === 'd') {
+    return typeof item.image_url_api === 'string' ? item.image_url_api.trim() : ''
+  }
   if (variant === 'c' && typeof item.image_url_c === 'string') {
     const compactUrl = item.image_url_c.trim()
     if (compactUrl) return compactUrl
@@ -211,7 +215,11 @@ export function useLobbyBannerImages() {
     initialIsChannelPackage,
     Number(initialClub?.club_id) || 0,
     gameStore.isRealUser,
-    isPartnerVersionD(gameStore) || resolveChannelMenu(initialClub) === 3 ? 'c' : 'ab',
+    isPartnerVersionD(gameStore)
+      ? 'd'
+      : resolveChannelMenu(initialClub) === 3
+        ? 'c'
+        : 'ab',
   )
   const banners = ref<LobbyBanner[]>([...(runtimeBanners.get(initialRuntimeKey) || [])])
   let revision = 0
@@ -234,9 +242,12 @@ export function useLobbyBannerImages() {
     const channelClub = isChannelPackage ? await userInfoStore.ensureChannelDefaultClub() : null
     const channelClubId = Number(channelClub?.club_id) || 0
     const hasChannelClub = channelClubId > 0
-    // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu（第三方版本 D 与版本 C 均使用 compact C 图）。
-    const variant =
-      isPartnerVersionD(gameStore) || resolveChannelMenu(channelClub) === 3 ? 'c' : 'ab'
+    // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu（API 版本仅使用独立大厅图 image_url_api）。
+    const variant: LobbyBannerVariant = isPartnerVersionD(gameStore)
+      ? 'd'
+      : resolveChannelMenu(channelClub) === 3
+        ? 'c'
+        : 'ab'
     const runtimeKey = createRuntimeBannerKey(
       lang,
       displayScene,

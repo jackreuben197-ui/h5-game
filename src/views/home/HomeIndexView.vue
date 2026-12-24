@@ -207,8 +207,9 @@ const requestedHomeSection = computed<'mtt' | 'poker' | null>(() => {
     : route.query.section
   return rawSection === 'mtt' || rawSection === 'poker' ? rawSection : null
 })
-watch([isVersionCOrD, requestedHomeSection], ([versionCOrD, section]) => {
+watch([isVersionCOrD, isVersionD, requestedHomeSection], ([versionCOrD, versionD, section]) => {
   if (versionCOrD && section) {
+    if (versionD && section === 'mtt') return
     void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
   }
 }, { immediate: true })

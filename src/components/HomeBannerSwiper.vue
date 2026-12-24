@@ -11,7 +11,7 @@ const props = withDefaults(
   defineProps<{
     banners: LobbyBanner[]
     refresh: RefreshLobbyBanner
-    variant?: 'ab' | 'c'
+    variant?: 'ab' | 'c' | 'd'
     showThemeSwitch?: boolean
     alt?: string
     fallback?: string
@@ -20,8 +20,20 @@ const props = withDefaults(
 )
 
 const compact = computed(() => props.variant === 'c')
+const apiLarge = computed(() => props.variant === 'd')
+const containerClass = computed(() =>
+  apiLarge.value
+    ? 'home-banner--api-d'
+    : compact.value
+      ? 'home-banner--compact'
+      : 'home-banner',
+)
 const imageClass = computed(() =>
-  compact.value ? 'home-banner__img--compact' : 'home-banner__img',
+  apiLarge.value
+    ? 'home-banner__img--api-d'
+    : compact.value
+      ? 'home-banner__img--compact'
+      : 'home-banner__img',
 )
 const cachedImages = useCachedImages(() => props.banners.map((banner) => banner.imageUrl))
 const isSwipeEnabled = computed(() => cachedImages.value.length > 1)
@@ -75,7 +87,7 @@ function guardBannerClick(event: MouseEvent) {
 </script>
 
 <template>
-  <div :class="compact ? 'home-banner--compact' : 'home-banner'">
+  <div :class="containerClass">
     <van-swipe
       v-if="isSwipeEnabled"
       ref="swipe"
@@ -137,7 +149,8 @@ function guardBannerClick(event: MouseEvent) {
 @use '@/styles/mixins' as *;
 
 .home-banner,
-.home-banner--compact {
+.home-banner--compact,
+.home-banner--api-d {
   position: relative;
   width: 100%;
   overflow: hidden;
@@ -155,6 +168,12 @@ function guardBannerClick(event: MouseEvent) {
   border-radius: 0.282rem;
 }
 
+.home-banner--api-d {
+  aspect-ratio: 372 / 236;
+  margin: 0.1rem 0 0.205rem;
+  border-radius: 0.256rem;
+}
+
 .home-banner__swipe {
   width: 100%;
   height: 100%;
@@ -162,7 +181,8 @@ function guardBannerClick(event: MouseEvent) {
 }
 
 .home-banner__img,
-.home-banner__img--compact {
+.home-banner__img--compact,
+.home-banner__img--api-d {
   width: 100%;
   height: 100%;
 }
@@ -178,6 +198,17 @@ function guardBannerClick(event: MouseEvent) {
     border: 1px solid #69beff;
     @include version-d {
       border-color: transparent;
+    }
+  }
+}
+
+.home-banner__img--api-d {
+  border-radius: 0.256rem;
+
+  :deep(.lobby-banner-image__art) {
+    border: 1px solid #7455d8;
+    @include theme-dark {
+      border-color: rgba(188, 164, 255, 0.45);
     }
   }
 }

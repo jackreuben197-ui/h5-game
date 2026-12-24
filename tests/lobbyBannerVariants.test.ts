@@ -6,7 +6,7 @@ import { effectScope } from 'vue'
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const stateUrl = moduleUrl(`
   import { reactive } from "${import.meta.resolve('vue')}";
-  export const state = reactive({ clubId: 1, h5Menu: 3, cachedMenu: null, channel: true, realUser: false, telegram: false, cms: [], scene: [], calls: [], cmsGate: null });
+  export const state = reactive({ clubId: 1, h5Menu: 3, cachedMenu: null, channel: true, realUser: false, partnerUser: false, telegram: false, cms: [], scene: [], calls: [], cmsGate: null });
 `)
 const dependencies = new Map([
   [
@@ -35,7 +35,7 @@ const dependencies = new Map([
     '@/stores/game',
     moduleUrl(`
     import { state } from '${stateUrl}';
-    export const useGameStore = () => ({ get isRealUser() { return state.realUser; } });
+    export const useGameStore = () => ({ get isRealUser() { return state.realUser; }, get isPartnerUser() { return state.partnerUser; } });
   `),
   ],
   [
@@ -315,6 +315,29 @@ test('a late public response cannot replace the authenticated banner', async (t)
   await guestLoad
   assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['current-member.png'])
   assert.deepEqual(state.calls.map(([source]) => source), ['cms', 'scene'])
+})
+
+test('API version D reads only image_url_api and drops records without it', async (t) => {
+  state.clubId = 111
+  state.channel = true
+  state.h5Menu = 3
+  state.realUser = true
+  state.partnerUser = true
+  state.calls = []
+  state.scene = [
+    banner(111, { image_url: 'ab.png', image_url_c: 'c.png', image_url_api: 'api-d.png' }),
+    banner(111, { image_url: 'ab-only.png', image_url_c: 'c-only.png', image_url_api: '   ' }),
+    banner(111, { image_url: 'ab-missing.png', image_url_c: 'c-missing.png' }),
+  ]
+  t.after(() => {
+    state.partnerUser = false
+  })
+  const d = mountBanners(t)
+  await d.fetchLobbyBannerImages()
+  assert.deepEqual(
+    d.banners.value.map((item) => item.imageUrl),
+    ['api-d.png'],
+  )
 })
 
 test('the official package can show the platform traditional Chinese configuration', async (t) => {

@@ -125,6 +125,10 @@ const mttOptions = [
   white-space: nowrap;
   cursor: pointer;
 
+  @include version-d {
+    flex: 1 0 auto;
+  }
+
   @include version-d-dark {
     background: #373448;
     color: #fff;

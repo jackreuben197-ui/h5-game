@@ -17,10 +17,20 @@ export function useChannelCVersionRouting() {
     'channel-c-poker': 'game-list',
     'channel-c-mtt': 'match-index',
   }
+  const dRouting: Record<string, string> = {
+    'game-list': 'channel-c-poker',
+    'match-index': 'lobby',
+    'channel-c-mtt': 'lobby',
+  }
   watch(
     [isVersionCOrD, isVersionD, () => user.channelDefaultClub, () => route.name],
     ([versionCOrD, versionD, club, name]) => {
-      if (!versionD && !club) return
+      if (versionD) {
+        const target = dRouting[String(name)]
+        if (target) void router.replace({ name: target, query: route.query })
+        return
+      }
+      if (!club) return
       const target = (versionCOrD ? legacyToC : cToLegacy)[String(name)]
       if (target) void router.replace({ name: target, query: route.query })
     },

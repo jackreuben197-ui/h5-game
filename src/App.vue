@@ -6,6 +6,7 @@ import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
+import GlobalDownloadFloat from '@/components/GlobalDownloadFloat/GlobalDownloadFloat.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
 
 const gameStore = useGameStore()
@@ -55,6 +56,7 @@ const GlobalRechargeRewardPopup = defineAsyncComponent(
 <template>
   <div class="h5-route-host" :class="{ 'h5-route-host--table-auth': isCocosTableAuthOverlay }">
     <RouterView />
+    <GlobalDownloadFloat />
   </div>
   <LoginModal />
   <GlobalBridgeDialogHost />

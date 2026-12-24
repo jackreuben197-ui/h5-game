@@ -1,4 +1,6 @@
+import { readonly, ref, type Ref } from 'vue'
 import { postMiscH5DisplayApi } from '@/api/misc'
+import type { MiscH5DisplayDownloadApp } from '@/api/models/misc'
 import { openBridgePanel } from '@/bridge/channels/panelChannel'
 import { subscribeCocosMessages } from '@/bridge/core/cocosBridgeChannel'
 import StorageKey from '@/constants/storageKey'
@@ -13,6 +15,48 @@ import { useGameStore } from '@/stores/game'
 import { peekPartnerLaunchParams, isPartnerBootstrapInProgress } from '@/session/partnerParams'
 
 const log = createLogger('[h5-display]')
+
+const dailyH5DisplayPending = ref(false)
+const downloadAppCache = new Map<boolean, MiscH5DisplayDownloadApp | null>()
+const downloadAppInflight = new Map<boolean, Promise<MiscH5DisplayDownloadApp | null>>()
+
+export function useDailyH5DisplayPending(): Readonly<Ref<boolean>> {
+  return readonly(dailyH5DisplayPending)
+}
+
+export function getCachedH5DownloadApp(): MiscH5DisplayDownloadApp | null {
+  return downloadAppCache.get(isChannelPackageHost()) ?? null
+}
+
+export async function ensureH5DownloadApp(): Promise<MiscH5DisplayDownloadApp | null> {
+  const isClubEntry = isChannelPackageHost()
+  if (downloadAppCache.has(isClubEntry)) {
+    return downloadAppCache.get(isClubEntry) ?? null
+  }
+  const existing = downloadAppInflight.get(isClubEntry)
+  if (existing) {
+    return existing
+  }
+  const task = (async () => {
+    try {
+      const response = await postMiscH5DisplayApi()
+      if (Number(response.code) !== 0) {
+        return null
+      }
+      const filtered = filterH5DisplayByScope(response.data, isClubEntry)
+      const data = filtered.download_app ?? null
+      downloadAppCache.set(isClubEntry, data)
+      return data
+    } catch (error) {
+      log.warn('load download_app config failed:', error)
+      return null
+    } finally {
+      downloadAppInflight.delete(isClubEntry)
+    }
+  })()
+  downloadAppInflight.set(isClubEntry, task)
+  return task
+}
 
 function shouldSuppressDailyH5DisplayPanel(): boolean {
   if (isPartnerBootstrapInProgress() || peekPartnerLaunchParams()) return true
@@ -41,34 +85,41 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     return
   }
 
-  const response = await postMiscH5DisplayApi()
-  if (Number(response.code) !== 0) {
-    return
-  }
+  dailyH5DisplayPending.value = true
+  try {
+    const response = await postMiscH5DisplayApi()
+    if (Number(response.code) !== 0) {
+      return
+    }
 
-  const {
-    download_app: downloadApp,
-    popup_notices: popupNotices = [],
-    find_us: findUs,
-  } = filterH5DisplayByScope(response.data, isClubEntry)
+    const {
+      download_app: downloadApp,
+      popup_notices: popupNotices = [],
+      find_us: findUs,
+    } = filterH5DisplayByScope(response.data, isClubEntry)
 
-  // 三类数据全为空时不弹窗，但仍标记当天避免重复请求。
-  if (!downloadApp && popupNotices.length === 0 && !findUs) {
+    downloadAppCache.set(isClubEntry, downloadApp ?? null)
+
+    // 三类数据全为空时不弹窗，但仍标记当天避免重复请求。
+    if (!downloadApp && popupNotices.length === 0 && !findUs) {
+      localStore.setItem(lastShownKey, today)
+      return
+    }
+
+    openBridgePanel({
+      panelType: 'notification',
+      title: '',
+      props: {
+        download_app: downloadApp ?? undefined,
+        popup_notices: popupNotices,
+        find_us: findUs ?? undefined,
+      },
+    })
+
     localStore.setItem(lastShownKey, today)
-    return
+  } finally {
+    dailyH5DisplayPending.value = false
   }
-
-  openBridgePanel({
-    panelType: 'notification',
-    title: '',
-    props: {
-      download_app: downloadApp ?? undefined,
-      popup_notices: popupNotices,
-      find_us: findUs ?? undefined,
-    },
-  })
-
-  localStore.setItem(lastShownKey, today)
 }
 
 function runTrigger(reason: string): void {

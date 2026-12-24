@@ -215,12 +215,17 @@ router.beforeEach(async (to, from) => {
   const versionD = isPartnerVersionD(gameStore)
   if ((isChannelPackage || versionD) && sectionRoutes.includes(String(to.name))) {
     const club = useUserInfoStore(pinia).channelDefaultClub
-    const versionCOrD = versionD || resolveChannelMenu(club) === 3
-    if (versionD || club) {
-      if (versionCOrD && to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
-      if (versionCOrD && to.name === 'match-index') return { name: 'channel-c-mtt', query: to.query }
-      if (!versionCOrD && to.name === 'channel-c-poker') return { name: 'game-list', query: to.query }
-      if (!versionCOrD && to.name === 'channel-c-mtt') return { name: 'match-index', query: to.query }
+    if (versionD) {
+      if (to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
+      if (to.name === 'match-index' || to.name === 'channel-c-mtt') {
+        return { name: 'lobby', query: to.query }
+      }
+    } else if (club) {
+      const versionC = resolveChannelMenu(club) === 3
+      if (versionC && to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
+      if (versionC && to.name === 'match-index') return { name: 'channel-c-mtt', query: to.query }
+      if (!versionC && to.name === 'channel-c-poker') return { name: 'game-list', query: to.query }
+      if (!versionC && to.name === 'channel-c-mtt') return { name: 'match-index', query: to.query }
     }
   }
   log.info('beforeEach', {

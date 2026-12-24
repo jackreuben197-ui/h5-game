@@ -248,7 +248,7 @@ function openLobbyRecharge() {
     </div>
     <ChannelCThemeSwitch />
   </div>
-  <div v-if="!official" class="c-banner-wrap">
+  <div v-if="!official" class="c-banner-wrap" :class="{ 'c-banner-wrap--d': versionD }">
     <CasinoPromoBanner
       class="c-banner"
       :banners="banners"
@@ -559,6 +559,25 @@ function openLobbyRecharge() {
 }
 .casino-promo-banner-container.c-banner {
   margin: 0;
+}
+.c-banner-wrap--d {
+  margin-bottom: 0.205rem;
+
+  .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
+    aspect-ratio: 372 / 96;
+    border: 0;
+    border-radius: 0.256rem;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      border: 1px solid #9aff00;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+  }
 }
 .c-banner-theme-switch {
   position: absolute;

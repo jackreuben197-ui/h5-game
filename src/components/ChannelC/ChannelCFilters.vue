@@ -13,6 +13,7 @@ const props = defineProps<{
   section: 'poker' | 'mtt'
   blinds: number[]
   tournamentTypes: ChannelCFilterOption<number>[]
+  versionD?: boolean
 }>()
 const poker = defineModel<PokerFilter[]>('poker', { required: true })
 const blind = defineModel<number[]>('blind', { required: true })
@@ -32,6 +33,21 @@ const mttOptions = [
   { value: 'hunter', label: 'MTT_List_Huntergame' },
   { value: 'snowball', label: 'UIChannelC_SnowballMatches' },
 ] as const
+
+function reveal(event: Event) {
+  if (!props.versionD) return
+  const button = event.currentTarget as HTMLElement | null
+  const box = button?.parentElement
+  if (!button || !box) return
+  const area = box.getBoundingClientRect()
+  const rect = button.getBoundingClientRect()
+  const inset = rect.height * 0.2
+  if (rect.left < area.left) {
+    box.scrollBy({ left: rect.left - area.left - inset, behavior: 'smooth' })
+  } else if (rect.right > area.right) {
+    box.scrollBy({ left: rect.right - area.right + inset, behavior: 'smooth' })
+  }
+}
 </script>
 
 <template>
@@ -50,7 +66,7 @@ const mttOptions = [
           class="c-filter"
           :class="{ selected: blind.includes(value) }"
           :aria-pressed="blind.includes(value)"
-          @click="blind = toggleFilterValue(blind, value)"
+          @click="(blind = toggleFilterValue(blind, value)), reveal($event)"
         >
           {{ formatRoomBlind(value) }}
         </button>
@@ -70,7 +86,7 @@ const mttOptions = [
           class="c-filter"
           :class="{ selected: mtt.includes(option.value) }"
           :aria-pressed="mtt.includes(option.value)"
-          @click="mtt = toggleFilterValue(mtt, option.value)"
+          @click="(mtt = toggleFilterValue(mtt, option.value)), reveal($event)"
         >
           {{ t(option.label) }}
         </button>
@@ -125,48 +141,78 @@ const mttOptions = [
   cursor: pointer;
 
   @include version-d {
-    height: 0.641rem;
-    padding-block: 0;
-    border-radius: 0.321rem;
+    position: relative;
+    flex: none;
+    min-width: 1.333rem;
+    height: 0.821rem;
+    padding: 0 0.308rem;
+    border-radius: 0.256rem;
     color: #fff;
+    font-family: var(--c-d-font);
+    font-size: 0.346rem;
     font-weight: 500;
+    line-height: 0.462rem;
   }
 
   @include version-d-dark {
-    background: linear-gradient(180deg, rgba(38, 38, 43, 0.52) 0%, rgba(27, 28, 33, 0.52) 100%);
+    background: linear-gradient(180deg, #202125 0%, #1b1c21 100%);
     box-shadow: inset 0 0 0 0.6px rgba(181, 181, 185, 0.4);
   }
 
   @include version-d-light {
-    background: linear-gradient(180deg, #2d2d2d 0%, #222 100%);
+    background: linear-gradient(180deg, #2d2d2d 0%, #292a2a 50%, #242425 100%);
   }
 }
 .c-filter-row--poker .c-filter {
   padding-inline: 0.108rem;
+
+  @include version-d {
+    padding-inline: 0.308rem;
+  }
 }
 .c-filter.selected {
   background: #02cfbb;
   color: #fff;
 
   @include version-d {
-    background: linear-gradient(180deg, #90ff00 0%, #83f600 100%);
+    background: linear-gradient(180deg, #91ff0e 0%, #89fa0d 50%, #83f607 100%);
     box-shadow: none;
     color: #101108;
-    font-weight: 700;
+    font-family: var(--c-d-font-strong);
+    font-weight: var(--c-d-strong);
   }
 
   @include version-d-dark {
-    background: linear-gradient(180deg, #91fb24 0%, #7df415 100%);
+    background: linear-gradient(180deg, #8bfd22 0%, #83f81c 50%, #7df318 100%);
   }
 }
-.c-filter-row--poker {
+.c-filter-row {
   @include version-d {
-    padding-bottom: 0.205rem;
+    gap: 0.154rem;
+    padding: 0.154rem 0.154rem 0.205rem;
+  }
+}
+.c-filter-options {
+  @include version-d {
+    gap: 0.154rem;
+    margin-block: -0.154rem;
+    padding-block: 0.154rem;
+  }
+}
+.c-filter::after {
+  @include version-d {
+    content: '';
+    position: absolute;
+    inset: -0.154rem 0;
   }
 }
 @media (min-width: 600px) {
   .c-filter-row {
     padding-inline: var(--c-page-gutter, 0.333rem);
+
+    @include version-d {
+      padding-inline: var(--c-page-gutter, 0.333rem);
+    }
   }
   .c-filter,
   .c-filter-row--poker .c-filter {

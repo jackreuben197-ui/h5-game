@@ -424,6 +424,7 @@ watch(
       'channel-c-page--club-management': section === 'home' && clubManagement,
       'channel-c-page--mtt': section === 'mtt',
       'channel-c-page--poker': section === 'poker',
+      'channel-c-page--home': section === 'home',
     }"
   >
     <ChannelCHeader
@@ -483,6 +484,7 @@ watch(
       :section="section"
       :blinds="blinds"
       :tournament-types="tournamentTypes"
+      :version-d="isChannelD"
     />
     <Transition
       name="c-content"
@@ -601,6 +603,13 @@ watch(
       --c-page-gutter: 0.154rem;
       --c-waterfall-column-gap: 0.103rem;
       --c-waterfall-row-gap: 0.154rem;
+    }
+  }
+  .channel-c-page--home .c-waterfall {
+    @include version-d {
+      --c-waterfall-column-gap: 0.103rem;
+      --c-waterfall-row-gap: 0.154rem;
+      margin-inline: calc(0.154rem - var(--c-page-gutter, 0.256rem));
     }
   }
 }

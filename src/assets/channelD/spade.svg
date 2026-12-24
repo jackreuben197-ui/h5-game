@@ -1,0 +1,16 @@
+<svg width="19.37" height="20.33" viewBox="0 0 19.37 20.33" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_0_4)">
+<path d="M9.685 1.685C7.46278 5.82158 1.685 7.06256 1.685 11.6128C1.685 14.9221 5.24056 16.5767 8.79611 14.0948C8.79611 16.163 8.35167 17.404 6.57389 18.645H12.7961C11.0183 17.404 10.5739 16.163 10.5739 14.0948C14.1294 16.5767 17.685 14.9221 17.685 11.6128C17.685 7.06256 11.9072 5.82158 9.685 1.685Z" stroke-width="1.17" stroke-linejoin="round" stroke="#ADF91F"/>
+</g>
+<defs>
+<filter id="filter0_d_0_4" x="-5.96046e-08" y="-5.96046e-08" width="19.37" height="20.33" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset/>
+<feGaussianBlur stdDeviation="0.55"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.52 0 0 0 0 1 0 0 0 0 0.02 0 0 0 0.26 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_0_4"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_0_4" result="shape"/>
+</filter>
+</defs>
+</svg>

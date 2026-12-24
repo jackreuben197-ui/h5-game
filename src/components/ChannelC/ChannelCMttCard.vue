@@ -232,14 +232,80 @@ const actionText = computed(() =>
     color: #fff;
   }
 
+  @include version-d {
+    font-family: var(--c-d-font);
+  }
+
   @include version-d-dark {
-    background: #1d1c22;
-    color: #f6f6f7;
+    border-radius: 5px;
+    background: linear-gradient(
+      180deg,
+      rgb(26, 27, 32) 0%,
+      rgb(24, 25, 30) 13%,
+      rgb(25, 26, 31) 38%,
+      rgb(24, 25, 30) 69%,
+      rgb(23, 24, 30) 79%,
+      rgb(23, 24, 30) 100%
+    );
+    box-shadow: 0 1px 3px rgba(6, 6, 11, 0.18);
+    color: #ffffff;
   }
 
   @include version-d-light {
-    background: #faf9f3;
-    color: #17191e;
+    border-radius: 8px;
+    background: linear-gradient(
+      180deg,
+      rgb(246, 243, 237) 0%,
+      rgb(231, 230, 219) 13%,
+      rgb(232, 231, 220) 38%,
+      rgb(233, 232, 220) 69%,
+      rgb(235, 233, 224) 79%,
+      rgb(235, 233, 224) 100%
+    );
+    box-shadow: 0 2px 4px rgba(88, 71, 53, 0.29);
+    color: #0d0e13;
+  }
+}
+.c-mtt-details {
+  @include version-d-dark {
+    background: linear-gradient(180deg, #1d1d22 0%, #1e1e23 50%, #1e1e23 100%);
+  }
+
+  @include version-d-light {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 254, 255, 0) 0%,
+        rgba(255, 254, 255, 0) 66%,
+        rgba(255, 254, 255, 0.018) 85%,
+        rgba(255, 254, 255, 0.09) 94.5%,
+        rgba(255, 254, 255, 0.21) 100%
+      ),
+      linear-gradient(
+        90deg,
+        rgba(255, 254, 255, 0.169) 0%,
+        rgba(255, 254, 255, 0.106) 0.8%,
+        rgba(255, 254, 255, 0.068) 1.6%,
+        rgba(255, 254, 255, 0.046) 2.9%,
+        rgba(255, 254, 255, 0.03) 4.9%,
+        rgba(255, 254, 255, 0) 9.2%,
+        rgba(255, 254, 255, 0) 91.4%,
+        rgba(255, 254, 255, 0.022) 95.8%,
+        rgba(255, 254, 255, 0.047) 97.7%,
+        rgba(255, 254, 255, 0.117) 99.2%,
+        rgba(255, 254, 255, 0.177) 100%
+      ),
+      linear-gradient(180deg, #f6f4ee 0%, #ecebe2 55%, #efede5 82%, #efede5 92%, #f1efe9 100%);
+  }
+}
+.c-mtt-name {
+  @include version-d {
+    font-family: var(--c-d-font-strong);
+    font-weight: var(--c-d-strong);
+  }
+
+  @include version-d-dark {
+    text-shadow: 0 0.48px 0.85px rgba(0, 0, 0, 0.63);
   }
 }
 .c-mtt-status,
@@ -285,10 +351,27 @@ const actionText = computed(() =>
 }
 .c-mtt-action {
   @include version-d {
-    background: var(--c-d-btn-bg);
-    color: var(--c-d-btn-text);
+    font-family: var(--c-d-font-strong);
     font-size: 0.282rem;
-    font-weight: 700;
+    font-weight: var(--c-d-strong);
+  }
+
+  @include version-d-dark {
+    background: linear-gradient(
+      180deg,
+      #90ff28 0%,
+      #82f81b 10%,
+      #81f919 50%,
+      #82f91a 92%,
+      #75eb15 100%
+    );
+    box-shadow: 0 0.65px 1px rgba(0, 0, 0, 0.65);
+    color: #030602;
+  }
+
+  @include version-d-light {
+    background: linear-gradient(180deg, #94ff0e 0%, #89fb09 50%, #82f800 100%);
+    color: #101010;
   }
 }
 </style>

@@ -20,8 +20,7 @@ import videoLight from '@/assets/channelD/video-lime-light.svg'
 import videoDark from '@/assets/channelD/video-lime-dark.svg'
 import tableLight from '@/assets/channelD/table-light.png'
 import tableDark from '@/assets/channelD/table-dark.png'
-import spadeLight from '@/assets/channelD/spade-outline-light.svg'
-import spadeDark from '@/assets/channelD/spade-outline-dark.svg'
+import spadeIcon from '@/assets/channelD/spade.svg'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -141,7 +140,6 @@ const emptySeatSrc = computed(() => (isDark.value ? emptySeatDark : emptySeatLig
 const micSrc = computed(() => (isDark.value ? micDark : micLight))
 const videoSrc = computed(() => (isDark.value ? videoDark : videoLight))
 const tableSrc = computed(() => (isDark.value ? tableDark : tableLight))
-const spadeSrc = computed(() => (isDark.value ? spadeDark : spadeLight))
 const nameFontReady = ref(false)
 
 onMounted(() => {
@@ -179,7 +177,7 @@ function fallbackAvatar(event: Event) {
       </span>
 
       <div class="d-table-center">
-        <img class="d-table-spade" :src="spadeSrc" alt="" aria-hidden="true" />
+        <img class="d-table-spade" :src="spadeIcon" alt="" aria-hidden="true" />
         <strong
           v-fit-text
           class="d-table-mode"
@@ -238,11 +236,12 @@ function fallbackAvatar(event: Event) {
       <div class="d-room-row">
         <div class="d-room-meta">
           <p v-fit-text class="d-room-sub">
-            {{ playerCount }}/{{ seatCount }} | {{ modeLabel }} | {{ elapsedTimeText }}
+            {{ playerCount }}/{{ seatCount }}<span class="d-room-sep">|</span>{{ modeLabel
+            }}<span class="d-room-sep">|</span>{{ elapsedTimeText }}
           </p>
           <p v-fit-text class="d-room-stakes">
-            <span>{{ t('adaptation20006') }}{{ blinds }}</span>
-            <span>{{ t('MTT_xq_buy') }}{{ buyIn }}</span>
+            <span>{{ t('adaptation20006') }}<span class="d-stake-value">{{ blinds }}</span></span>
+            <span>{{ t('MTT_xq_buy') }}<span class="d-stake-value">{{ buyIn }}</span></span>
           </p>
         </div>
         <button type="button" class="d-join" :disabled="joining" @click.stop="$emit('join', room)">
@@ -275,21 +274,54 @@ function fallbackAvatar(event: Event) {
 .d-poker-card {
   position: relative;
   overflow: hidden;
-  border-radius: 0.205rem;
+  border-radius: 5px;
   background: linear-gradient(
     180deg,
-    rgb(31, 30, 36) 0%,
-    rgb(30, 29, 35) 14%,
-    rgb(29, 28, 34) 65%,
-    rgb(29, 28, 34) 88%,
-    rgb(28, 27, 33) 100%
+    rgb(26, 27, 32) 0%,
+    rgb(24, 25, 30) 13%,
+    rgb(25, 26, 31) 38%,
+    rgb(24, 25, 30) 69%,
+    rgb(23, 24, 30) 79%,
+    rgb(23, 24, 30) 100%
   );
-  box-shadow: 0 1px 4px rgba(5, 5, 8, 0.12);
+  box-shadow: 0 1px 3px rgba(6, 6, 11, 0.18);
+  font-family: var(--c-d-font);
   cursor: pointer;
 
   @include theme-light-own {
-    background: #f0efe8;
-    box-shadow: 0 1.8px 5px rgba(89, 69, 49, 0.22);
+    border-radius: 8px;
+    background:
+      linear-gradient(
+        180deg,
+        rgba(255, 254, 255, 0.103) 0%,
+        rgba(255, 254, 255, 0.005) 0.5%,
+        rgba(255, 254, 255, 0) 1.4%,
+        rgba(255, 254, 255, 0) 100%
+      ),
+      linear-gradient(
+        90deg,
+        rgba(255, 254, 255, 0.245) 0%,
+        rgba(255, 254, 255, 0.154) 0.8%,
+        rgba(255, 254, 255, 0.098) 1.6%,
+        rgba(255, 254, 255, 0.067) 2.9%,
+        rgba(255, 254, 255, 0.043) 4.9%,
+        rgba(255, 254, 255, 0) 9.2%,
+        rgba(255, 254, 255, 0) 91.4%,
+        rgba(255, 254, 255, 0.032) 95.8%,
+        rgba(255, 254, 255, 0.068) 97.7%,
+        rgba(255, 254, 255, 0.17) 99.2%,
+        rgba(255, 254, 255, 0.257) 100%
+      ),
+      linear-gradient(
+        180deg,
+        rgb(246, 243, 237) 0%,
+        rgb(231, 230, 219) 13%,
+        rgb(232, 231, 220) 38%,
+        rgb(233, 232, 220) 69%,
+        rgb(235, 233, 224) 79%,
+        rgb(235, 233, 224) 100%
+      );
+    box-shadow: 0 2px 4px rgba(88, 71, 53, 0.29);
   }
 }
 
@@ -298,33 +330,6 @@ function fallbackAvatar(event: Event) {
   width: 100%;
   aspect-ratio: 187 / 264;
   overflow: hidden;
-  background: linear-gradient(
-    180deg,
-    rgb(26, 26, 32) 0%,
-    rgb(26, 27, 31) 2.8%,
-    rgb(25, 27, 31) 9.4%,
-    rgb(25, 26, 31) 19%,
-    rgb(26, 27, 32) 39%,
-    rgb(25, 25, 32) 84%,
-    rgb(25, 26, 32) 91.5%,
-    rgb(24, 25, 31) 96.2%,
-    rgb(24, 25, 31) 100%
-  );
-
-  @include theme-light-own {
-    background: linear-gradient(
-      180deg,
-      rgb(243, 242, 237) 0%,
-      rgb(245, 244, 236) 2.8%,
-      rgb(236, 235, 225) 9.4%,
-      rgb(233, 232, 220) 19%,
-      rgb(234, 233, 222) 39%,
-      rgb(235, 234, 222) 84%,
-      rgb(234, 234, 222) 91.5%,
-      rgb(231, 229, 220) 96.2%,
-      rgb(237, 236, 227) 100%
-    );
-  }
 }
 
 .d-table-image {
@@ -340,7 +345,7 @@ function fallbackAvatar(event: Event) {
 .d-status-dot {
   position: absolute;
   z-index: 3;
-  top: 0.282rem;
+  top: 0.256rem;
   left: 0.231rem;
   width: 0.18rem;
   height: 0.18rem;
@@ -361,15 +366,16 @@ function fallbackAvatar(event: Event) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #f8fafc;
-  font-size: 0.282rem;
-  font-weight: 500;
-  line-height: 1.2;
+  color: #ffffff;
+  font-family: var(--c-d-font-strong);
+  font-size: 0.287rem;
+  font-weight: var(--c-d-strong);
+  line-height: 0.359rem;
+  text-shadow: 0 0.48px 0.85px rgba(0, 0, 0, 0.63);
 
   @include theme-light-own {
-    color: #111116;
-    font-size: 0.295rem;
-    font-weight: 700;
+    color: #0d0e13;
+    text-shadow: none;
   }
 }
 
@@ -378,8 +384,8 @@ function fallbackAvatar(event: Event) {
   z-index: 3;
   top: 0.154rem;
   right: 0.18rem;
-  width: 0.41rem;
-  height: 0.41rem;
+  width: 0.436rem;
+  height: 0.436rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -408,15 +414,14 @@ function fallbackAvatar(event: Event) {
   display: block;
   flex: none;
   width: auto;
-  height: 0.51rem;
-  margin-top: 0.17rem;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.62));
+  height: 0.552rem;
+  margin-top: 0.15rem;
 }
 
 .d-table-mode {
   max-width: 82%;
   margin-top: -0.021rem;
-  padding-inline: 0.12em;
+  padding: 0 0.19em 0 0.05em;
   color: #ffffff;
   font-family: 'Ubuntu derivative D2', var(--font-family-sans);
   font-size: 0.59rem;
@@ -435,12 +440,19 @@ function fallbackAvatar(event: Event) {
   font-size: 0.595rem;
 
   :root[data-locale='cn'] &,
-  :root[data-locale='zh'] &,
+  :root[data-locale='zh'] & {
+    padding-inline: 0.12em;
+    font-family: 'Noto Sans SC D2', var(--font-family-sans);
+    font-size: 0.449rem;
+    font-style: normal;
+  }
+
   :root[data-locale='ja'] &,
   :root[data-locale='ko'] &,
   :root[data-locale='th'] &,
   :root[data-locale='hi'] &,
   :root[data-locale='vi'] & {
+    padding-inline: 0.12em;
     font-family: var(--font-family-sans);
     font-style: normal;
   }
@@ -515,33 +527,42 @@ function fallbackAvatar(event: Event) {
 .d-seat {
   position: absolute;
   z-index: 2;
-  width: 19.25%;
   aspect-ratio: 1;
   box-sizing: border-box;
-  border-radius: 50%;
-  overflow: hidden;
   transform: translate(-50%, -50%);
 
   img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     display: block;
   }
 }
 
 .d-seat--player {
+  width: 19.25%;
+  overflow: hidden;
   border: 1.069px solid rgba(255, 255, 255, 0.93);
+  border-radius: 50%;
   box-shadow:
     0 0.563px 1.125px rgba(0, 0, 0, 0.26),
     0 2.25px 3.375px rgba(0, 0, 0, 0.55);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 
 .d-seat--empty {
-  border: 0.755px solid rgba(255, 255, 255, 0.24);
-  box-shadow:
-    0 0.581px 1.161px rgba(0, 0, 0, 0.26),
-    0 2.323px 3.484px rgba(0, 0, 0, 0.28);
+  width: 18.72%;
+
+  img {
+    position: absolute;
+    left: -8.571%;
+    top: -2.857%;
+    width: 117.143%;
+    height: 117.143%;
+    max-width: none;
+  }
 }
 
 .d-room-description {
@@ -568,16 +589,35 @@ function fallbackAvatar(event: Event) {
 
 .d-room-details {
   height: 1.41rem;
-  padding: 0.077rem 0.154rem 0 0.205rem;
+  padding: 0.128rem 0.18rem 0 0.256rem;
   overflow: hidden;
-  background:
-    url('@/assets/channelD/info-dark.png') center / 100% 100% no-repeat,
-    linear-gradient(180deg, rgb(30, 29, 35) 0%, rgb(29, 29, 35) 50%, rgb(30, 30, 36) 100%);
+  background: linear-gradient(180deg, #1d1d22 0%, #1e1e23 50%, #1e1e23 100%);
 
   @include theme-light-own {
     background:
-      url('@/assets/channelD/info-light.png') center / 100% 100% no-repeat,
-      linear-gradient(180deg, rgb(243, 241, 235) 0%, rgb(238, 236, 229) 53%, rgb(244, 242, 237) 100%);
+      linear-gradient(
+        180deg,
+        rgba(255, 254, 255, 0) 0%,
+        rgba(255, 254, 255, 0) 66%,
+        rgba(255, 254, 255, 0.018) 85%,
+        rgba(255, 254, 255, 0.09) 94.5%,
+        rgba(255, 254, 255, 0.21) 100%
+      ),
+      linear-gradient(
+        90deg,
+        rgba(255, 254, 255, 0.169) 0%,
+        rgba(255, 254, 255, 0.106) 0.8%,
+        rgba(255, 254, 255, 0.068) 1.6%,
+        rgba(255, 254, 255, 0.046) 2.9%,
+        rgba(255, 254, 255, 0.03) 4.9%,
+        rgba(255, 254, 255, 0) 9.2%,
+        rgba(255, 254, 255, 0) 91.4%,
+        rgba(255, 254, 255, 0.022) 95.8%,
+        rgba(255, 254, 255, 0.047) 97.7%,
+        rgba(255, 254, 255, 0.117) 99.2%,
+        rgba(255, 254, 255, 0.177) 100%
+      ),
+      linear-gradient(180deg, #f6f4ee 0%, #ecebe2 55%, #efede5 82%, #efede5 92%, #f1efe9 100%);
   }
 }
 
@@ -587,14 +627,15 @@ function fallbackAvatar(event: Event) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: #ffffff;
-  font-size: 0.333rem;
-  font-weight: 500;
-  line-height: 1.2;
+  font-family: var(--c-d-font-strong);
+  font-size: 0.323rem;
+  font-weight: var(--c-d-strong);
+  line-height: 0.41rem;
+  text-shadow: 0 0.48px 0.85px rgba(0, 0, 0, 0.63);
 
   @include theme-light-own {
-    color: #101015;
-    font-size: 0.346rem;
-    font-weight: 700;
+    color: #0d0e13;
+    text-shadow: none;
   }
 }
 
@@ -602,7 +643,7 @@ function fallbackAvatar(event: Event) {
   display: flex;
   align-items: flex-start;
   gap: 0.1rem;
-  margin-top: 0.072rem;
+  margin-top: 0.026rem;
 }
 
 .d-room-meta {
@@ -615,68 +656,79 @@ function fallbackAvatar(event: Event) {
   margin: 0;
   overflow: hidden;
   white-space: nowrap;
-  color: #c9c5c6;
-  font-size: 0.272rem;
+  color: #c3c1c2;
+  font-size: 0.279rem;
   font-weight: 400;
-  line-height: 0.3264rem;
+  line-height: 0.359rem;
+  text-shadow: 0 0.48px 0.85px rgba(0, 0, 0, 0.63);
 
   @include theme-light-own {
-    color: #414147;
+    color: #34363b;
+    text-shadow: none;
+  }
+}
+
+.d-room-sep {
+  margin-inline: 0.45em;
+
+  :root[data-locale='cn'] &,
+  :root[data-locale='zh'] &,
+  :root[data-locale='ja'] & {
+    margin-inline: 0.28em;
   }
 }
 
 .d-room-stakes {
   display: flex;
   align-items: center;
-  gap: 0.882em;
-  margin-top: 0.138rem;
+  gap: 1em;
+  margin-top: 0.105rem;
+  font-size: 0.274rem;
+}
+
+.d-stake-value {
+  margin-left: 0.25em;
+
+  :root[data-locale='cn'] &,
+  :root[data-locale='zh'] &,
+  :root[data-locale='ja'] & {
+    margin-left: 0;
+  }
 }
 
 .d-join {
   flex: none;
   min-width: 1.026rem;
-  height: 0.564rem;
-  padding: 0 0.218rem;
+  height: 0.526rem;
+  margin-top: 0.09rem;
+  padding: 0 0.128rem;
   border: 0;
-  border-radius: 0.231rem;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(124, 246, 20, 0.22) 0%,
-      rgba(133, 253, 25, 0.08) 50%,
-      rgba(136, 252, 25, 0.2) 100%
-    ),
-    linear-gradient(
-      90deg,
-      rgb(129, 248, 35) 0%,
-      rgb(131, 249, 27) 25%,
-      rgb(132, 249, 26) 50%,
-      rgb(128, 248, 28) 75%,
-      rgb(124, 247, 24) 100%
-    );
-  color: #101010;
-  font-size: 0.295rem;
-  font-weight: 700;
+  border-radius: 0.195rem;
+  background: linear-gradient(
+    180deg,
+    #90ff28 0%,
+    #82f81b 10%,
+    #81f919 50%,
+    #82f91a 92%,
+    #75eb15 100%
+  );
+  box-shadow: 0 0.65px 1px rgba(0, 0, 0, 0.65);
+  color: #030602;
+  font-family: var(--c-d-font-strong);
+  font-size: 0.249rem;
+  font-weight: var(--c-d-strong);
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
 
   @include theme-light-own {
-    background:
-      linear-gradient(
-        180deg,
-        rgba(145, 255, 16, 0.18) 0%,
-        rgba(139, 255, 5, 0.02) 50%,
-        rgba(127, 243, 0, 0.32) 100%
-      ),
-      linear-gradient(
-        90deg,
-        rgb(139, 250, 7) 0%,
-        rgb(139, 251, 10) 25%,
-        rgb(144, 252, 12) 50%,
-        rgb(136, 250, 8) 75%,
-        rgb(135, 250, 4) 100%
-      );
+    height: 0.564rem;
+    margin-top: 0.064rem;
+    border-radius: 0.256rem;
+    background: linear-gradient(180deg, #94ff0e 0%, #89fb09 50%, #82f800 100%);
+    box-shadow: none;
+    color: #101010;
+    font-size: 0.272rem;
   }
 
   &:disabled {

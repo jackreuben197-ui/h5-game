@@ -113,20 +113,24 @@ function selectAll() {
   cursor: pointer;
 
   @include version-d {
-    height: 0.641rem;
-    padding-block: 0;
-    border-radius: 0.321rem;
+    flex: none;
+    height: 0.821rem;
+    padding: 0 0.308rem;
+    border-radius: 0.256rem;
     color: #fff;
+    font-family: var(--c-d-font);
+    font-size: 0.346rem;
     font-weight: 500;
+    line-height: 0.462rem;
   }
 
   @include version-d-dark {
-    background: linear-gradient(180deg, rgba(38, 38, 43, 0.52) 0%, rgba(27, 28, 33, 0.52) 100%);
+    background: linear-gradient(180deg, #202125 0%, #1b1c21 100%);
     box-shadow: inset 0 0 0 0.6px rgba(181, 181, 185, 0.4);
   }
 
   @include version-d-light {
-    background: linear-gradient(180deg, #2d2d2d 0%, #222 100%);
+    background: linear-gradient(180deg, #2d2d2d 0%, #292a2a 50%, #242425 100%);
   }
 
   span {
@@ -139,14 +143,15 @@ function selectAll() {
     color: #fff;
 
     @include version-d {
-      background: linear-gradient(180deg, #90ff00 0%, #83f600 100%);
+      background: linear-gradient(180deg, #91ff0e 0%, #89fa0d 50%, #83f607 100%);
       box-shadow: none;
       color: #101108;
-      font-weight: 700;
+      font-family: var(--c-d-font-strong);
+      font-weight: var(--c-d-strong);
     }
 
     @include version-d-dark {
-      background: linear-gradient(180deg, #91fb24 0%, #7df415 100%);
+      background: linear-gradient(180deg, #8bfd22 0%, #83f81c 50%, #7df318 100%);
     }
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { showFailToast, showLoadingToast, showSuccessToast, showToast } from 'vant'
+import { showFailToast, showSuccessToast, showToast } from 'vant'
 import { t, textI18n } from '@/i18n'
 import {
   canPromptInstall,
@@ -8,9 +8,7 @@ import {
   showAddToHomeScreenPrompt,
 } from '@/utils/environment'
 import {
-  installIosWebClip,
   isIos,
-  isIosNativeSafari,
 } from '@/utils/iosWebClip'
 import AppInstallGuide from '@/components/AppInstallGuide.vue'
 import addHomeGuide from '@/assets/images/add_home_guide.jpg'
@@ -19,7 +17,7 @@ import { sanitizeRichHtml } from '@/utils/safeHtml'
 import { isChannelPackageHost, isPrivateDomainMode } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { useWebAppBranding } from '@/composables/useWebAppBranding'
-import { recordDebugEvent } from '@/utils/debugCapture'
+import { useAppDownload } from '@/composables/useAppDownload'
 import { isExternalLinkIframeModeEnabled, openExternalLinkFrame } from '@/utils/externalLinkFrame'
 import type {
   MiscH5DisplayDownloadApp as DownloadAppData,
@@ -32,7 +30,8 @@ const props = defineProps<{
   emitPanelEvent: (event: string, payload?: unknown) => void
   closePanel: (reason?: string, payload?: unknown) => void
 }>()
-const { branding, prepareWebClip } = useWebAppBranding()
+const { branding } = useWebAppBranding()
+const { isDownloading, triggerAppDownload } = useAppDownload()
 
 // ==================== 类型定义（对齐 /api/misc/h5/display 返回结构） ====================
 interface PopupNoticeItem extends MiscH5DisplayPopupNotice {
@@ -265,7 +264,6 @@ const SHOW_DOWNLOAD_APP_BUTTON = true
 
 const installGuideMode = ref<'shortcut' | 'profile'>('shortcut')
 const showInstallGuide = ref(false)
-const isDownloading = ref(false)
 
 function openInstallGuide(mode: 'shortcut' | 'profile'): void {
   installGuideMode.value = mode
@@ -275,46 +273,7 @@ function openInstallGuide(mode: 'shortcut' | 'profile'): void {
 async function onDownload(): Promise<void> {
   if (isDownloading.value) return
   props.emitPanelEvent('primaryAction', currentStep.value)
-
-  if (!isIos()) {
-    const url = downloadAppData.value.download_url
-    if (url) window.open(url, '_blank', 'noopener,noreferrer')
-    else showFailToast(t('UILanding_Not'))
-    return
-  }
-
-  if (!isIosNativeSafari()) {
-    showToast({
-      message: 'iOS ' + t('UILanding_Text24') + ' Safari ' + t('UILanding_Again') +
-        '“' + t('UIGuildDownloadFightData_Tip17') + 'APP”',
-      duration: 4000,
-    })
-    return
-  }
-
-  isDownloading.value = true
-  const loadingToast = showLoadingToast({ message: t('UILanding_Text18') + '…', duration: 0 })
-  try {
-    recordDebugEvent('[web-clip]', 'resolve-app-config')
-    const appConfig = await prepareWebClip()
-    recordDebugEvent('[web-clip]', 'app-config-ready', { hasCustomIcon: appConfig.hasCustomIcon })
-    await installIosWebClip({
-      label: appConfig.label,
-      url: appConfig.url,
-      iconUrl: appConfig.iconUrl,
-    })
-    loadingToast.close()
-    // 是否允许下载及是否完成安装由 iOS 确认，前端不提前提示成功。
-  } catch (err) {
-    loadingToast.close()
-    console.error('[web-clip] install failed:', err)
-    showFailToast(
-      t('UILanding_Fail') + '，' + t(err instanceof Error && err.name === 'TimeoutError'
-        ? 'adaptation10126' : 'UILanding_Text23'),
-    )
-  } finally {
-    isDownloading.value = false
-  }
+  await triggerAppDownload(downloadAppData.value)
 }
 
 async function onSecondaryAction(): Promise<void> {

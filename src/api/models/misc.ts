@@ -298,6 +298,7 @@ export interface MiscBannerLobbyData {
 
 export interface MiscBannerLobbyBannerInfo {
     image_url_c?: string; // 版本 C 大厅 Banner
+    image_url_api?: string; // API 版本大厅 Banner
     display_scene?: 1 | 2;
 
     resource_type?: number; // 资源类型：1 图片，2 视频
@@ -339,6 +340,7 @@ export interface MiscBannerListBannerInfo {
     club_id?: number; //归属俱乐部id,0为平台(默认俱乐部)配置
     image_url: string; //Banner图片连接
     image_url_c?: string; //版本 C 大厅 Banner 图片链接
+    image_url_api?: string; //API 版本大厅 Banner 图片链接
     redirect_url: string; //跳转连接
     association_type?: 0 | 1 | 2; // 0 不关联，1 比赛模板，2 海报
     template_id?: number | string;

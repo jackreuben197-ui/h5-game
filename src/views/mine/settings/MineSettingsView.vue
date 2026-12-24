@@ -19,12 +19,14 @@ import GameDialog from '@/components/Dialog/GameDialog.vue'
 import { SUPPORTED_LOCALES_OPTIONS, getLocale, t } from '@/i18n'
 import { requireRealUser } from '@/session/realUserGate'
 import { logoutCurrentSession } from '@/session/experienceSession'
+import { isPartnerVersionD } from '@/session/partnerParams'
 import { useGameStore } from '@/stores/game'
 
 const title = computed(() => t('UIMine_btn_setting'))
 
 const router = useRouter()
 const gameStore = useGameStore()
+const isVersionD = computed(() => isPartnerVersionD(gameStore))
 // 主容器背景图：全页面共用一张底图。
 const backgroundStyle = computed(() => ({
   backgroundImage: `url(${mainBgUrl})`,
@@ -54,7 +56,7 @@ function languageLabel(): string {
 }
 
 const sectionTop = computed<SettingItem[]>(() => [
-  ...(gameStore.isRealUser
+  ...(gameStore.isRealUser && !isVersionD.value
     ? [{ key: 'logout', label: t('UIMine_Setting114'), icon: icLogout }]
     : []),
   {
@@ -169,7 +171,7 @@ function onLogoutCancel(): void {
     <HeaderBack :title="title" />
 
     <div class="content-wrap">
-      <section class="glass-card section-card">
+      <section v-if="sectionTop.length" class="glass-card section-card">
         <button
           v-for="item in sectionTop"
           :key="item.key"
@@ -188,7 +190,7 @@ function onLogoutCancel(): void {
         </button>
       </section>
 
-      <section class="glass-card section-card">
+      <section v-if="sectionMiddle.length" class="glass-card section-card">
         <button
           v-for="item in sectionMiddle"
           :key="item.key"
@@ -219,7 +221,7 @@ function onLogoutCancel(): void {
         </button>
       </section>
 
-      <section class="glass-card section-card">
+      <section v-if="sectionBottom.length" class="glass-card section-card">
         <button
           v-for="item in sectionBottom"
           :key="item.key"

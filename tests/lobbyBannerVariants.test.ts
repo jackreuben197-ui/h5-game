@@ -6,7 +6,7 @@ import { effectScope } from 'vue'
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const stateUrl = moduleUrl(`
   import { reactive } from "${import.meta.resolve('vue')}";
-  export const state = reactive({ clubId: 1, h5Menu: 3, cachedMenu: null, channel: true, realUser: false, telegram: false, cms: [], scene: [], calls: [], cmsGate: null });
+  export const state = reactive({ clubId: 1, h5Menu: 3, cachedMenu: null, channel: true, realUser: false, partnerUser: false, partnerClubId: 0, language: "zh_CN", telegram: false, cms: [], scene: [], calls: [], cmsGate: null });
 `)
 const dependencies = new Map([
   [
@@ -35,7 +35,11 @@ const dependencies = new Map([
     '@/stores/game',
     moduleUrl(`
     import { state } from '${stateUrl}';
-    export const useGameStore = () => ({ get isRealUser() { return state.realUser; } });
+    export const useGameStore = () => ({
+      get isRealUser() { return state.realUser; },
+      get isPartnerUser() { return state.partnerUser; },
+      get partnerClubId() { return state.partnerClubId; },
+    });
   `),
   ],
   [
@@ -51,7 +55,7 @@ const dependencies = new Map([
   [
     '@/i18n',
     moduleUrl(
-      `export const getLocale = () => 'cn'; export const toServerLang = () => 'zh_CN'; export const FALLBACK_SERVER_LANG = 'en_US';`,
+      `import { state } from '${stateUrl}'; export const getLocale = () => 'cn'; export const toServerLang = () => state.language; export const FALLBACK_SERVER_LANG = 'en_US';`,
     ),
   ],
   [
@@ -317,6 +321,48 @@ test('a late public response cannot replace the authenticated banner', async (t)
   await guestLoad
   assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['current-member.png'])
   assert.deepEqual(state.calls.map(([source]) => source), ['cms', 'scene'])
+})
+
+test('API version D requests the authenticated merchant club and renders only its active API images', async (t) => {
+  state.clubId = 999
+  state.channel = false
+  state.h5Menu = 3
+  state.realUser = true
+  state.partnerUser = true
+  state.partnerClubId = 111
+  state.calls = []
+  state.scene = [
+    banner(111, { id: 306, image_url_api: 'api-d.png', association_type: 1, template_id: 16 }),
+    banner(111, { image_url: 'ab-only.png', image_url_c: 'c-only.png', image_url_api: '   ' }),
+    banner(111, { image_url: 'ab-missing.png', image_url_c: 'c-missing.png' }),
+    banner(111, { status: 2, image_url_api: 'inactive.png' }),
+    banner(111, { lang: 'en_US', image_url_api: 'en.png' }),
+    banner(999, { image_url_api: 'wrong-club.png' }),
+    banner(0, { image_url_api: 'platform.png' }),
+  ]
+  const d = mountBanners(t)
+  t.after(() => {
+    state.channel = true
+    state.partnerUser = false
+    state.partnerClubId = 0
+    state.language = 'zh_CN'
+  })
+  await d.fetchLobbyBannerImages()
+  assert.deepEqual(
+    d.banners.value.map((item) => item.imageUrl),
+    ['api-d.png'],
+  )
+  assert.deepEqual(d.banners.value[0]?.association, { type: 'mtt', templateId: '16' })
+  assert.equal(state.calls[0]?.[1].club_id, 111)
+  state.language = 'en_US'
+  await new Promise<void>((resolve) => setImmediate(resolve))
+  assert.deepEqual(d.banners.value.map((item) => item.imageUrl), ['en.png'])
+  assert.equal(state.calls[1]?.[1].lang, 'en_US')
+  state.scene = []
+  state.cms = [banner(0, { image_url_api: 'platform-fallback.png' })]
+  await d.fetchLobbyBannerImages()
+  assert.deepEqual(d.banners.value, [])
+  assert.deepEqual(state.calls.map(([source]) => source), ['scene', 'scene', 'scene'])
 })
 
 test('the official package can show the platform traditional Chinese configuration', async (t) => {

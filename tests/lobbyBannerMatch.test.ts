@@ -7,7 +7,7 @@ import {
 } from '../src/utils/mttDetailHandoff.ts'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
-const stateUrl = moduleUrl('export const state = { matches: [] };')
+const stateUrl = moduleUrl('export const state = { matches: [], partnerClubId: 0 };')
 const mocks = new Map([
   ['@/api/roomcenter', moduleUrl(`
     import { state } from '${stateUrl}';
@@ -25,8 +25,8 @@ const mocks = new Map([
   ['@/composables/usePlatformDiamondVisibility', moduleUrl('export const usePlatformDiamondVisibility = () => ({ value: false });')],
   ['@/session/experienceSession', moduleUrl('export const ensureExperienceSessionReady = async () => true;')],
   ['@/stores/appConfig', moduleUrl('export const useAppConfigStore = () => ({ clubDisplayPlatformMtt: false });')],
-  ['@/stores/game', moduleUrl('export const useGameStore = () => ({ sessionToken: "session" });')],
-  ['@/stores/userInfo', moduleUrl('export const useUserInfoStore = () => ({ channelDefaultClub: { club_id: 7, tribe_id: 11 } });')],
+  ['@/stores/game', moduleUrl(`import { state } from '${stateUrl}'; export const useGameStore = () => ({ sessionToken: 'session', isPartnerUser: state.partnerClubId > 0, partnerClubId: state.partnerClubId });`)],
+  ['@/stores/userInfo', moduleUrl('export const useUserInfoStore = () => ({ channelDefaultClub: { club_id: 7, tribe_id: 11 }, partnerClub: { club_id: 8, tribe_id: 22 } });')],
 ])
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -106,4 +106,16 @@ test('the detail selected by a banner is only reused once for the same match and
   const discard = stageMttDetailForNavigation(match)
   discard()
   assert.equal(takeMttDetailForNavigation(42, 'current'), undefined)
+})
+
+test('API banner associations resolve tournaments inside the ticket-bound club', async (t) => {
+  state.partnerClubId = 8
+  t.after(() => { state.partnerClubId = 0 })
+  state.matches = [
+    { match_id: 7, start_time: Date.now() + 1000, origin_type: 2, relate_tribe_club_list: [{ tribe_id: 11 }], detailTemplate: 42, status: 0, state: 1 },
+    { match_id: 8, start_time: Date.now() + 2000, origin_type: 2, relate_tribe_club_list: [{ tribe_id: 22 }], detailTemplate: 42, status: 0, state: 1 },
+  ]
+  const resolve = useLobbyBannerMatch()
+  assert.equal(await resolve(7, '42'), undefined)
+  assert.equal((await resolve(8, '42'))?.id, 8)
 })

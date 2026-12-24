@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 
 const fixture = `data:text/javascript,${encodeURIComponent(`
-  export const state = { ticketCalls: 0, syncCalls: 0, roomCalls: 0, enters: [], returns: [], bridge: [], listeners: new Set(),
+  export const state = { ticketCalls: 0, syncCalls: 0, roomCalls: 0, enters: [], returns: [], bridge: [], requests: [], listeners: new Set(),
     identity: { userInfoSynced:true, userClubSynced:true, websocketRequired:true, websocketSynced:true },
     configReady:true, wsPort:1234, rooms:[{rid:501,club_id:49,room_type:1,name:'Fixture'}],
     fetchTask:null, ticketTask:null, syncTask:null, response:null };
@@ -179,6 +179,7 @@ test.beforeEach(() => {
   state.wsPort = 1234
   state.rooms = [{ rid: 501, club_id: 49, room_type: 1, name: 'Fixture' }]
   state.fetchTask = null
+  state.requests = []
   state.ticketTask = null
   state.syncTask = null
   state.response = {
@@ -197,13 +198,36 @@ test.beforeEach(() => {
       ui_flags: {},
     },
   }
-  globalThis.fetch = (async () =>
-    state.fetchTask
+  globalThis.fetch = (async (url: string, options: RequestInit) => {
+    state.requests.push({ url, options })
+    return state.fetchTask
       ? await state.fetchTask
       : {
           ok: true,
           json: async () => ({ code: 0, data: { partner_id: 1, features: [] } }),
-        }) as typeof fetch
+        }
+  }) as typeof fetch
+})
+
+test('the public merchant feature response supplies the session bottom navigation count', async () => {
+  state.fetchTask = Promise.resolve({
+    ok: true,
+    json: async () => ({ code: 0, data: { partner_id: 1, bottom_nav_count: 4, features: [] } }),
+  })
+  assert.ok(await session.bootstrapPartnerSession())
+  assert.equal(game.partnerBottomNavCount, 4)
+  const [{ url, options }] = state.requests
+  assert.equal(url, 'https://test2.awanptest.com/open/v1/h5/features?partner_id=1')
+  assert.equal(options.method, 'GET')
+  assert.equal(options.credentials, 'omit')
+  for (const [value, expected] of [[3, 3], [null, null], [5, null]]) {
+    state.fetchTask = Promise.resolve({
+      ok: true,
+      json: async () => ({ code: 0, data: { partner_id: 1, bottom_nav_count: value } }),
+    })
+    await session.fetchPartnerH5Features({ partnerId: 1 })
+    assert.equal(game.partnerBottomNavCount, expected)
+  }
 })
 
 test('failed identity initialization never enters; retry reuses the issued token without consuming the ticket twice', async () => {
@@ -271,15 +295,17 @@ test('a late feature response cannot change a replacement account or enter its o
   game.sessionToken = 'ordinary'
   game.partnerId = 0
   game.partnerFeatureMap = { custom: { key: 'custom', action: 'show' } }
+  game.partnerBottomNavCount = 3
   resolve({
     ok: true,
     json: async () => ({
       code: 0,
-      data: { partner_id: 1, features: [{ key: 'shop', action: 'hide' }] },
+      data: { partner_id: 1, bottom_nav_count: 4, features: [{ key: 'shop', action: 'hide' }] },
     }),
   })
   await task
   assert.deepEqual(game.partnerFeatureMap, { custom: { key: 'custom', action: 'show' } })
+  assert.equal(game.partnerBottomNavCount, 3)
   assert.equal(state.enters.length, 0)
   assert.deepEqual(state.returns, [])
 })

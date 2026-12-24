@@ -13,7 +13,7 @@ import {
   watch,
   type CSSProperties,
 } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { showFailToast } from 'vant'
 import { enterTable } from '@/bridge/core'
 import type { EnterTablePayload } from '@bridge-protocol'
@@ -48,6 +48,7 @@ import { useChannelCVersionRouting } from '@/composables/useChannelCVersionRouti
 import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { requireRealUser } from '@/session/realUserGate'
 import { ensureExperienceSession, ensureExperienceSessionReady } from '@/session/experienceSession'
+import { getZoneDocumentScroller, useZoneStickyHeader } from '@/utils/zoneDocumentScroll'
 
 interface Props {
   embedded?: boolean
@@ -107,6 +108,9 @@ const activeTab = ref<GameTypeTabName>(
 const expandedMap = reactive<Record<string, boolean>>({})
 const pageRef = ref<HTMLElement | null>(null)
 const groupListRef = ref<HTMLElement | null>(null)
+const zoneHeader = useZoneStickyHeader()
+const usesDocumentScroll = !props.embedded && Boolean(getZoneDocumentScroller())
+let scrollRestored = false
 const pageStyle = computed<CSSProperties>(() => ({
   '--tab-bg': `url(${tabBg})`,
 }))
@@ -174,6 +178,10 @@ const groupedRecords = computed<RoomGroupViewModel[]>(() => {
 })
 
 onMounted(() => {
+  if (usesDocumentScroll) {
+    window.addEventListener('h5:visibility-change', restoreVisibleDocumentScroll)
+    void restoreScrollPosition()
+  }
   if (!props.embedded && isChannelPackage.value) {
     void fetchLobbyBannerImages().catch((error) => {
       console.warn('[poker-list] fetch lobby banner failed:', error)
@@ -185,7 +193,7 @@ onMounted(() => {
     })
     .finally(() => {
       bootstrapRoomList()
-      void restoreScrollPosition()
+      if (!usesDocumentScroll || !scrollRestored) void restoreScrollPosition()
     })
 })
 
@@ -194,16 +202,32 @@ onActivated(() => {
 })
 
 onDeactivated(saveScrollPosition)
-onBeforeUnmount(saveScrollPosition)
+onBeforeRouteLeave(() => {
+  if (usesDocumentScroll && getZoneDocumentScroller()) saveScrollPosition()
+})
+onBeforeUnmount(() => {
+  if (usesDocumentScroll) {
+    window.removeEventListener('h5:visibility-change', restoreVisibleDocumentScroll)
+  } else {
+    saveScrollPosition()
+  }
+})
 
-function getScrollContainer(): HTMLElement | null {
+function getScrollContainer(): Element | null {
+  if (usesDocumentScroll) return getZoneDocumentScroller()
   if (!props.embedded) return resolveScrollHost(groupListRef.value)
   return pageRef.value?.closest<HTMLElement>('.main-layout-content') || null
 }
 
+function restoreVisibleDocumentScroll(): void {
+  if (getZoneDocumentScroller()) void restoreScrollPosition()
+}
+
 function saveScrollPosition(): void {
   const container = getScrollContainer()
-  if (container) roomListStore.saveScrollPosition(props.scrollKey, container.scrollTop)
+  if (container && (!usesDocumentScroll || scrollRestored)) {
+    roomListStore.saveScrollPosition(props.scrollKey, container.scrollTop)
+  }
 }
 
 async function restoreScrollPosition(): Promise<void> {
@@ -212,9 +236,19 @@ async function restoreScrollPosition(): Promise<void> {
   if (!container) return
   const scrollTop = roomListStore.getScrollPosition(props.scrollKey)
   requestAnimationFrame(() => {
+    if (!pageRef.value || getScrollContainer() !== container) return
     container.scrollTop = scrollTop
+    scrollRestored = scrollTop === 0 || container.scrollTop >= scrollTop - 1 || groupedRecords.value.length > 0
   })
 }
+
+watch(
+  groupedRecords,
+  () => {
+    if (usesDocumentScroll && !scrollRestored) void restoreScrollPosition()
+  },
+  { flush: 'post' },
+)
 
 // 进入页面先用缓存秒开，再静默刷新最新数据。
 function bootstrapRoomList(): void {
@@ -405,40 +439,43 @@ function handleOpenCustomerService(): void {
     :class="{
       'room-list-page--embedded': props.embedded,
       'room-list-page--channel-menu-b': isChannelMenuVersionB && !props.embedded,
+      'zone-document-page': !props.embedded,
     }"
     :style="pageStyle"
   >
     <div v-if="!props.embedded" class="bg-overlay"></div>
 
-    <div class="room-list-stage">
-      <HomeTopBar v-if="isChannelMenuVersionB && !props.embedded" standalone sticky hide-invite />
-      <HeaderBack
-        v-else-if="!props.embedded"
-        :title="t('UIHomePokerArea')"
-        show-back
-        extra-padding
-        @back="handleBack"
-      >
-        <template #right>
-          <div class="action-wrap">
-            <TopActionButton
-              v-partner-feature="'recharge'"
-              :name="t('UIGuildFund_RechargeText')"
-              :icon="walletIcon"
-              icon-alt="wallet"
-              @click="handleRecharge"
-            />
-            <TopActionButton
-              v-partner-feature="'customer_service'"
-              v-if="selectedClub?.support_im_rid"
-              :name="t('UIMineMain01')"
-              :icon="serviceIcon"
-              icon-alt="service"
-              @click="handleOpenCustomerService"
-            />
-          </div>
-        </template>
-      </HeaderBack>
+    <div class="room-list-stage" :class="{ 'zone-document-stage': !props.embedded }">
+      <div v-if="!props.embedded" ref="zoneHeader" class="zone-document-header">
+        <HomeTopBar v-if="isChannelMenuVersionB" standalone sticky hide-invite />
+        <HeaderBack
+          v-else
+          :title="t('UIHomePokerArea')"
+          show-back
+          extra-padding
+          @back="handleBack"
+        >
+          <template #right>
+            <div class="action-wrap">
+              <TopActionButton
+                v-partner-feature="'recharge'"
+                :name="t('UIGuildFund_RechargeText')"
+                :icon="walletIcon"
+                icon-alt="wallet"
+                @click="handleRecharge"
+              />
+              <TopActionButton
+                v-partner-feature="'customer_service'"
+                v-if="selectedClub?.support_im_rid"
+                :name="t('UIMineMain01')"
+                :icon="serviceIcon"
+                icon-alt="service"
+                @click="handleOpenCustomerService"
+              />
+            </div>
+          </template>
+        </HeaderBack>
+      </div>
       <template v-if="isChannelPackage && isChannelMenuVersionB && !props.embedded">
         <div class="channel-club-banner">
           <HomeBannerSwiper :banners="banners" :refresh="refreshLobbyBanner" />
@@ -447,7 +484,13 @@ function handleOpenCustomerService(): void {
         <ChannelClubInfoPanel class="channel-club-info" />
       </template>
       <ClubZoneQuickActions v-else-if="isChannelPackage && !props.embedded" />
-      <div class="game-type-row" :class="{ 'game-type-row--invite': showTabsInvite }">
+      <div
+        class="game-type-row"
+        :class="{
+          'game-type-row--invite': showTabsInvite,
+          'zone-document-filters': !props.embedded,
+        }"
+      >
         <GameTypeTabbar
           v-model="activeTab"
           class="game-type-row__tabs"
@@ -462,7 +505,7 @@ function handleOpenCustomerService(): void {
         <ChannelClubInviteButton v-if="showTabsInvite" inline class="game-type-row__invite" />
       </div>
 
-      <section ref="groupListRef" class="group-list">
+      <section ref="groupListRef" class="group-list" :class="{ 'zone-document-list': !props.embedded }">
         <PokerTableGroupCard
           v-for="group in groupedRecords"
           :key="group.groupKey"
@@ -625,6 +668,7 @@ html[data-main-layout='content'] .game-type-row--invite {
 }
 
 .room-list-page--channel-menu-b .group-list {
+  --zone-list-bottom-space: 2.8rem;
   flex: 1 0 auto;
   overflow: visible;
   padding-bottom: calc(env(safe-area-inset-bottom) + 2.8rem);

@@ -125,7 +125,7 @@ const appConfigStore = useAppConfigStore()
 const gameStore = useGameStore()
 const gameLaunchStore = useGameLaunchStore()
 const { visibleRooms, visibleMatches } = useLobbyFeed()
-const { isChannelPackage, isVersionB, isVersionC, isVersionD, isVersionCOrD } =
+const { isChannelPackage, isVersionB, isVersionC, isVersionD, isVersionCOrD, showVersionDMatchTab } =
   useChannelBottomMenu()
 const isOfficialNewHome = computed(
   () => !isChannelPackage.value && appConfigStore.h5HomeVersion === 1,
@@ -490,9 +490,10 @@ const requestedHomeSection = computed<'mtt' | 'poker' | null>(() => {
   return rawSection === 'mtt' || rawSection === 'poker' ? rawSection : null
 })
 watch(
-  [isVersionCOrD, requestedHomeSection],
-  ([versionCOrD, section]) => {
+  [isVersionCOrD, isVersionD, showVersionDMatchTab, requestedHomeSection],
+  ([versionCOrD, versionD, showMatchTab, section]) => {
     if (versionCOrD && section) {
+      if (versionD && section === 'mtt' && !showMatchTab) return
       void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
     }
   },
@@ -963,7 +964,7 @@ async function bootstrapHomeContent(): Promise<void> {
   // 本地可能保留已被 pagehide/logout 释放的体验 token。牌桌与赛事无论是否已有
   // token，都必须等会话校验完成后再请求，不能让 contrast/rooms 携带旧 token 抢跑。
   const loadHomeLists = async (): Promise<void> => {
-    if (lobbyContent.value) return
+    if (lobbyContent.value && !gameStore.isPartnerUser) return
     await Promise.allSettled([
       roomListStore.bootstrapRoomList(),
       mttListStore.bootstrapMttList(),

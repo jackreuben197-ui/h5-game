@@ -30,7 +30,7 @@ export function useChannelCDataReady(externalReady?: Ref<boolean | undefined>) {
       if (game.isRealUser && game.sessionToken) {
         await ensureSessionConfig(game.sessionToken)
       }
-      if (!lobbyContent.value) {
+      if (game.isPartnerUser || !lobbyContent.value) {
         await Promise.all([
           useRoomListStore().bootstrapRoomList(),
           useMttListStore().bootstrapMttList(),

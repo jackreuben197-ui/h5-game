@@ -11,6 +11,7 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
     lobbyLink: null,
     lobby: { result: undefined, loadingKey: '' },
     diamond: undefined,
+    game: { isPartnerUser: false, partnerClubId: 0 },
     app: { globalConfig: {}, clubDisplayPlatformMtt: true },
     rooms: { records: [] },
     mtts: { records: [], mttIdMetaMap: {}, seriesList: [] },
@@ -18,6 +19,7 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
     casino: { gameRecords: [] },
   });
   export const useAppConfigStore = () => state.app;
+  export const useGameStore = () => state.game;
   export const useRoomListStore = () => state.rooms;
   export const useMttListStore = () => state.mtts;
   export const useOfficialLobbyMttStore = () => ({ get result() { return state.lobby.result }, get loadingKey() { return state.lobby.loadingKey }, scopeKey: link => link ? String(link.lobby_wallet_tribe_id) : '', refresh() {} });
@@ -35,6 +37,7 @@ const aliases = new Map([
 ])
 for (const name of [
   'stores/appConfig',
+  'stores/game',
   'stores/roomList',
   'stores/mttList',
   'stores/userInfo',
@@ -96,6 +99,8 @@ function setRoomsAndMatches(records: RoomRecord[]): void {
 }
 
 test.beforeEach(() => {
+  state.game.isPartnerUser = false
+  state.game.partnerClubId = 0
   state.channel = false
   state.officialB = false
   state.lobbyLink = null
@@ -106,6 +111,19 @@ test.beforeEach(() => {
   state.user.currentClub = clubs[0]
   state.user.channelDefaultClub = null
   setRoomsAndMatches([])
+})
+
+test('the API version matches page uses the ticket-bound club on an official host', () => {
+  state.game.isPartnerUser = true
+  state.game.partnerClubId = 20
+  state.officialB = true
+  state.lobbyLink = { lobby_wallet_tribe_id: 100 }
+  state.user.channelDefaultClub = clubs[0]
+  state.user.partnerClub = clubs[1]
+  setRoomsAndMatches([room(101, 100), room(201, 200)])
+  const feed = useChannelCFeed()
+  assert.equal(feed.clubId.value, 20)
+  assert.deepEqual(feed.visibleMatches.value.map(({ match_id }) => match_id), [201])
 })
 
 test('official zones aggregate joined alliances even when the selected alliance has no games', () => {

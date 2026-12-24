@@ -99,6 +99,15 @@ async function renderMineIndex(options: {
       }
       if (name === '@/session/realUserGate') return { requireRealUser: () => true }
       if (name === '@/session/partnerFeatures') return { handlePartnerFeatureAction: () => false }
+      if (name === '@/composables/useAppDownload') {
+        return {
+          useAppDownload: () => ({
+            canShowDownloadEntry: vue.ref(false),
+            preloadDownloadAppData: () => {},
+            triggerAppDownload: async () => {},
+          }),
+        }
+      }
       if (name.startsWith('@/assets/')) return name
       throw new Error(`Unexpected import: ${name}`)
     },

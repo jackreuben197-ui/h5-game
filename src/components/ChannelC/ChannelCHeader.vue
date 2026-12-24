@@ -248,11 +248,15 @@ function openLobbyRecharge() {
     </div>
     <ChannelCThemeSwitch />
   </div>
-  <div v-if="!official" class="c-banner-wrap" :class="{ 'c-banner-wrap--d': versionD }">
+  <div
+    v-if="!official && (!versionD || banners.length > 0)"
+    class="c-banner-wrap"
+    :class="{ 'c-banner-wrap--d': versionD }"
+  >
     <CasinoPromoBanner
       class="c-banner"
       :banners="banners"
-      :fallback-image="defaultBanner"
+      :fallback-image="versionD ? '' : defaultBanner"
       :loaded="bannerLoaded"
       :refresh="refreshBanner"
     />
@@ -564,7 +568,7 @@ function openLobbyRecharge() {
   margin-bottom: 0.205rem;
 
   .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
-    aspect-ratio: 372 / 96;
+    aspect-ratio: 372 / 236;
     border: 0;
     border-radius: 0.256rem;
 

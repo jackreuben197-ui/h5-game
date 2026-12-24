@@ -122,6 +122,15 @@ export const useUserInfoStore = defineStore('h5-userInfo-store', {
     currentJoinedClub(): ClubInfo | null {
       return this.currentClub
     },
+    partnerClub(state): ClubInfo | null {
+      const game = useGameStore()
+      if (!game.isPartnerUser || !(game.partnerClubId > 0)) return null
+      const id = normalizeClubId(game.partnerClubId)
+      return (
+        state.clubList.find((club) => normalizeClubId(club.club_id) === id) ??
+        (normalizeClubId(state.channelDefaultClub?.club_id) === id ? state.channelDefaultClub : null)
+      )
+    },
     currentClub(state): ClubInfo | null {
       if (!state.currentClubId) {
         return null

@@ -9,6 +9,7 @@ import GameLaunchFallbackModal from '@/components/Dialog/GameLaunchFallbackModal
 import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
+import GlobalDownloadFloat from '@/components/GlobalDownloadFloat/GlobalDownloadFloat.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
 import MainLayoutView from '@/views/main/MainLayoutView.vue'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
@@ -77,6 +78,7 @@ const GlobalRechargeRewardPopup = defineAsyncComponent(
         <component :is="standaloneTab ? MainLayoutView : Component" v-if="Component" />
       </KeepAlive>
     </RouterView>
+    <GlobalDownloadFloat />
   </div>
   <LoginModal />
   <GlobalBridgeDialogHost />

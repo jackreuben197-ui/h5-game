@@ -45,6 +45,7 @@ const {
   isVersionC,
   isVersionD,
   isVersionCOrD,
+  showVersionDMatchTab,
   hasPoker,
   hasMtt,
 } = useChannelBottomMenu()
@@ -89,12 +90,9 @@ const candidateTabs = computed<TabItem[]>(() => {
         path: '/channel/tables',
         icon: 'pokerC',
       },
-      {
-        key: 'mtt',
-        label: t('UITabbarMatch'),
-        path: '/channel/matches',
-        icon: 'mtt',
-      },
+      ...(showVersionDMatchTab.value
+        ? [{ key: 'mtt', label: t('UITabbarMatch'), path: '/channel/matches', icon: 'mtt' } as const]
+        : []),
       {
         key: 'mine',
         label: t('UIMine_title'),

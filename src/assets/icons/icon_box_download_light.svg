@@ -1,0 +1,43 @@
+<svg width="183" height="183" viewBox="0 0 183 183" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="dlLightClip">
+      <rect x="0" y="0" width="183" height="183" rx="57" />
+    </clipPath>
+    <linearGradient id="dlLightArrowGrad" x1="91.5" y1="38" x2="91.5" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#69E4FF" />
+      <stop offset="55%" stop-color="#1EB6FF" />
+      <stop offset="100%" stop-color="#0E82F2" />
+    </linearGradient>
+    <linearGradient id="dlLightTrayGrad" x1="91.5" y1="100" x2="91.5" y2="146" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#48CCFF" />
+      <stop offset="100%" stop-color="#0E7AE8" />
+    </linearGradient>
+    <filter id="dlLightShadow" x="24" y="28" width="135" height="135" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="2" dy="8" stdDeviation="6" flood-color="#0A3B7A" flood-opacity="0.16" />
+    </filter>
+  </defs>
+  <g clip-path="url(#dlLightClip)">
+    <rect x="0" y="0" width="183" height="183" rx="57" fill="#FFFFFF" />
+    <!-- 与其他浅色「我的」图标一致的左下角淡蓝灰放大剪影底纹 -->
+    <g transform="translate(-32 22) scale(1.18)">
+      <path
+        d="M91.5 40C97.8513 40 103 45.1487 103 51.5V86.2L116.2 73.6C120.7 69.3 127.8 69.5 132.1 74C136.4 78.5 136.2 85.6 131.7 89.9L99.2 120.9C94.9 125 88.1 125 83.8 120.9L51.3 89.9C46.8 85.6 46.6 78.5 50.9 74C55.2 69.5 62.3 69.3 66.8 73.6L80 86.2V51.5C80 45.1487 85.1487 40 91.5 40Z"
+        fill="#EFF2FB"
+      />
+      <path
+        d="M44 110C44 104.477 48.4772 100 54 100C59.5228 100 64 104.477 64 110V119C64 121.761 66.2386 124 69 124H114C116.761 124 119 121.761 119 119V110C119 104.477 123.477 100 129 100C134.523 100 139 104.477 139 110V122C139 134.15 129.15 144 117 144H66C53.8497 144 44 134.15 44 122V110Z"
+        fill="#EFF2FB"
+      />
+    </g>
+    <g filter="url(#dlLightShadow)">
+      <path
+        d="M91.5 40C97.8513 40 103 45.1487 103 51.5V86.2L116.2 73.6C120.7 69.3 127.8 69.5 132.1 74C136.4 78.5 136.2 85.6 131.7 89.9L99.2 120.9C94.9 125 88.1 125 83.8 120.9L51.3 89.9C46.8 85.6 46.6 78.5 50.9 74C55.2 69.5 62.3 69.3 66.8 73.6L80 86.2V51.5C80 45.1487 85.1487 40 91.5 40Z"
+        fill="url(#dlLightArrowGrad)"
+      />
+      <path
+        d="M44 110C44 104.477 48.4772 100 54 100C59.5228 100 64 104.477 64 110V119C64 121.761 66.2386 124 69 124H114C116.761 124 119 121.761 119 119V110C119 104.477 123.477 100 129 100C134.523 100 139 104.477 139 110V122C139 134.15 129.15 144 117 144H66C53.8497 144 44 134.15 44 122V110Z"
+        fill="url(#dlLightTrayGrad)"
+      />
+    </g>
+  </g>
+</svg>

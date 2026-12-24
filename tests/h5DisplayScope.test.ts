@@ -81,6 +81,16 @@ function createPanel(panelProps: Record<string, unknown>, isClubEntry: boolean) 
           }),
         }
       }
+      if (name === '@/composables/useAppDownload') {
+        return {
+          useAppDownload: () => ({
+            canShowDownloadEntry: vue.ref(true),
+            isDownloading: vue.ref(false),
+            preloadDownloadAppData() {},
+            triggerAppDownload: async () => {},
+          }),
+        }
+      }
       if (name.startsWith('@/') || name === 'vant') return {}
       throw new Error(`Unexpected import: ${name}`)
     },

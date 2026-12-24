@@ -572,9 +572,10 @@
         }
 
         function resetBrowserScroll() {
-          if (window.scrollX !== 0 || window.scrollY !== 0) {
-            window.scrollTo(0, 0)
-          }
+          if (window.scrollX === 0 && window.scrollY === 0) return
+          // Safari 专区由文档滚动，弹出或收起键盘时保留当前列表位置。
+          if (getCssPixel('--zone-document-scroll') === 1) return
+          window.scrollTo(0, 0)
         }
 
         function updateKeyboardLayout() {

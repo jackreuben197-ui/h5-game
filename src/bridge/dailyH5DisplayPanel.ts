@@ -1,3 +1,4 @@
+import { readonly, ref, type Ref } from 'vue'
 import { postMiscH5DisplayApi } from '@/api/misc'
 import type {
   MiscH5DisplayDownloadApp,
@@ -47,6 +48,52 @@ function isTelegramClubEntry(): boolean {
   return true
 }
 
+const dailyH5DisplayPending = ref(false)
+const downloadAppCache = new Map<boolean, MiscH5DisplayDownloadApp | null>()
+const downloadAppInflight = new Map<boolean, Promise<MiscH5DisplayDownloadApp | null>>()
+
+export function useDailyH5DisplayPending(): Readonly<Ref<boolean>> {
+  return readonly(dailyH5DisplayPending)
+}
+
+function isClubDisplayEntry(): boolean {
+  return isChannelPackageHost() || isPrivateDomainMode()
+}
+
+export function getCachedH5DownloadApp(): MiscH5DisplayDownloadApp | null {
+  return downloadAppCache.get(isClubDisplayEntry()) ?? null
+}
+
+export async function ensureH5DownloadApp(): Promise<MiscH5DisplayDownloadApp | null> {
+  const isClubEntry = isClubDisplayEntry()
+  if (downloadAppCache.has(isClubEntry)) {
+    return downloadAppCache.get(isClubEntry) ?? null
+  }
+  const existing = downloadAppInflight.get(isClubEntry)
+  if (existing) {
+    return existing
+  }
+  const task = (async () => {
+    try {
+      const response = await postMiscH5DisplayApi()
+      if (Number(response.code) !== 0) {
+        return null
+      }
+      const filtered = filterH5DisplayByScope(response.data, isClubEntry)
+      const data = filtered.download_app ?? null
+      downloadAppCache.set(isClubEntry, data)
+      return data
+    } catch (error) {
+      log.warn('load download_app config failed:', error)
+      return null
+    } finally {
+      downloadAppInflight.delete(isClubEntry)
+    }
+  })()
+  downloadAppInflight.set(isClubEntry, task)
+  return task
+}
+
 function shouldSuppressDailyH5DisplayPanel(): boolean {
   if (isPartnerBootstrapInProgress() || peekPartnerLaunchParams()) return true
   const gameStore = useGameStore(pinia)
@@ -68,7 +115,7 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     return
   }
 
-  const isClubEntry = isChannelPackageHost() || isPrivateDomainMode()
+  const isClubEntry = isClubDisplayEntry()
   // 同一域名可通过不同链接进入官网或俱乐部，分别记录当天展示状态。
   const lastShownKey = isClubEntry
     ? `${StorageKey.H5_DISPLAY_LAST_SHOWN_DATE}_CLUB`
@@ -79,41 +126,48 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
     return
   }
 
-  const response = await postMiscH5DisplayApi()
-  if (Number(response.code) !== 0) {
-    return
-  }
+  dailyH5DisplayPending.value = true
+  try {
+    const response = await postMiscH5DisplayApi()
+    if (Number(response.code) !== 0) {
+      return
+    }
 
-  const {
-    download_app: downloadApp,
-    popup_notices: popupNotices = [],
-    find_us: findUs,
-  } = filterH5DisplayByScope(response.data, isClubEntry)
+    const {
+      download_app: downloadApp,
+      popup_notices: popupNotices = [],
+      find_us: findUs,
+    } = filterH5DisplayByScope(response.data, isClubEntry)
 
-  // 三类数据全为空时不弹窗，但仍标记当天避免重复请求。
-  if (!downloadApp && popupNotices.length === 0 && !findUs) {
+    downloadAppCache.set(isClubEntry, downloadApp ?? null)
+
+    // 三类数据全为空时不弹窗，但仍标记当天避免重复请求。
+    if (!downloadApp && popupNotices.length === 0 && !findUs) {
+      localStore.setItem(lastShownKey, today)
+      return
+    }
+
+    // 若处于俱乐部 Splash 启动或加载状态，等待 Splash 完全关闭且主页内容渲染完毕后再弹出引导
+    if (isClubSplashActive()) {
+      await waitForClubSplashDismiss()
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    }
+
+    openBridgePanel({
+      panelType: 'notification',
+      title: '',
+      props: {
+        download_app: downloadApp ?? undefined,
+        popup_notices: popupNotices,
+        find_us: findUs ?? undefined,
+        isClub: isClubEntry,
+      },
+    })
+
     localStore.setItem(lastShownKey, today)
-    return
+  } finally {
+    dailyH5DisplayPending.value = false
   }
-
-  // 若处于俱乐部 Splash 启动或加载状态，等待 Splash 完全关闭且主页内容渲染完毕后再弹出引导
-  if (isClubSplashActive()) {
-    await waitForClubSplashDismiss()
-    await new Promise((resolve) => setTimeout(resolve, 400))
-  }
-
-  openBridgePanel({
-    panelType: 'notification',
-    title: '',
-    props: {
-      download_app: downloadApp ?? undefined,
-      popup_notices: popupNotices,
-      find_us: findUs ?? undefined,
-      isClub: isClubEntry,
-    },
-  })
-
-  localStore.setItem(lastShownKey, today)
 }
 
 function runTrigger(reason: string): void {

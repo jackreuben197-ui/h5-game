@@ -15,6 +15,9 @@
 
 公开功能配置通过同源 `/open/v1/h5/features` 或配置的 OpenAPI origin 读取；本地 Vite 的 `/open` 代理与 `/api` 使用同一代理目标。旧 CC 宿主需要补齐上述明确离桌 reason；本轮消息与限制适配对象是 MX。
 
+- API 版从 `GET /open/v1/h5/features?partner_id=…` 的 `data.bottom_nav_count` 读取导航项数。`3` 或 `null` 使用主页、牌桌、我的，比赛放在主页。`4` 加回独立的比赛页 `/channel/matches`。该字段随商户登录会话读取，刷新页面重新获取。
+- API 版大厅通过 `POST /api/misc/banner/list` 读取票据登录绑定俱乐部的 H5 场景 Banner。展示 `image_url_api`，三项和四项底栏的首页均使用 `372:236` 的大图比例，上传建议尺寸为 `1116 × 708 px`。关联继续使用 `association_type`、`template_id`、`template_name` 和 `poster_url`。空列表隐藏 Banner，其他俱乐部和平台记录不参与回退。
+
 ## 1. Cocos Bridge 与 WS 协作规范
 
 目录分层及 Dialog、Panel、WS 重连和持久化协议详见 [Bridge 参考](../../src/bridge/README.md)。

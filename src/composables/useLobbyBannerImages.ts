@@ -37,13 +37,17 @@ type CmsBannerScope =
 // 不读取持久化旧图；无图时的默认图由各版本视图处理。
 const runtimeBanners = new Map<string, LobbyBanner[]>()
 const pendingBanners = new Map<string, Promise<LobbyBanner[] | null>>()
-type LobbyBannerVariant = 'ab' | 'c'
+type LobbyBannerVariant = 'ab' | 'c' | 'd'
 
 function getDisplayScene(): 1 | 2 {
   return isTelegramMiniAppEnv() ? DISPLAY_SCENE_TELEGRAM : DISPLAY_SCENE_H5
 }
 
 function bannerImageUrl(item: MiscBannerListBannerInfo, variant: LobbyBannerVariant): string {
+  // API 版本仅读取 image_url_api，过滤掉为空的记录，避免与 A/B 或 C 串用。
+  if (variant === 'd') {
+    return typeof item.image_url_api === 'string' ? item.image_url_api.trim() : ''
+  }
   if (variant === 'c' && typeof item.image_url_c === 'string') {
     const compactUrl = item.image_url_c.trim()
     if (compactUrl) return compactUrl
@@ -157,7 +161,7 @@ function filterLobbyBanners(
 
 // 登录后走 /misc/banner/list（带 display_scene 区分 h5 / telegram + club_id），
 // 这里只接受目标俱乐部自己的配置；接口返回的平台数据不在这里采用，
-// 统一由调用方回落到 before-login CMS 的 club_id=0 配置。
+// A/B/C 的平台回退由调用方读取 before-login CMS 配置。
 async function fetchSceneBanners(
   lang: string,
   displayScene: 1 | 2,
@@ -186,7 +190,11 @@ async function fetchSceneBanners(
           item &&
           (item.status == null || Number(item.status) === BANNER_STATUS_ENABLED) &&
           matchesBannerScene(item, displayScene) &&
-          Number(item.club_id) === clubId,
+          Number(item.club_id) === clubId &&
+          (variant !== 'd' ||
+            ((!item.lang || item.lang === lang) &&
+              Number(item.banner_type ?? item.type ?? LOBBY_BANNER_TYPE) === LOBBY_BANNER_TYPE &&
+              Number(item.resource_type ?? 1) === 1)),
       )
       const banners = toLobbyBanners(visible, variant)
       if (banners.length) return banners
@@ -252,9 +260,9 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
   const initialClub = initialIsChannelPackage
     ? (userInfoStore.channelDefaultClub ?? userInfoStore.currentClub)
     : null
+  const isVersionD = () => isPartnerVersionD(gameStore)
   const resolveVariant = (club: typeof initialClub): LobbyBannerVariant =>
-    forcedVariant ??
-    (isPartnerVersionD(gameStore) || resolveChannelMenu(club) === 3 ? 'c' : 'ab')
+    forcedVariant ?? (resolveChannelMenu(club) === 3 ? 'c' : 'ab')
   const initialRuntimeKey = createRuntimeBannerKey(
     getLobbyBannerLang(),
     getDisplayScene(),
@@ -263,21 +271,57 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
     gameStore.isRealUser,
     resolveVariant(initialClub),
   )
-  const isBannerLoaded = ref<boolean>(runtimeBanners.has(initialRuntimeKey))
-  const banners = ref<LobbyBanner[]>([...(runtimeBanners.get(initialRuntimeKey) || [])])
+  const isBannerLoaded = ref<boolean>(!isVersionD() && runtimeBanners.has(initialRuntimeKey))
+  const banners = ref<LobbyBanner[]>(
+    isVersionD() ? [] : [...(runtimeBanners.get(initialRuntimeKey) || [])],
+  )
   let revision = 0
   let started = false
 
   watch(
-    () => gameStore.isRealUser,
-    () => {
-      if (started && isPrivateDomainMode()) void loadBanners('reload')
+    [
+      () => gameStore.isRealUser,
+      isVersionD,
+      () => gameStore.isPartnerUser,
+      () => gameStore.sessionToken,
+      () => gameStore.partnerId,
+      () => gameStore.partnerClubId,
+      getLobbyBannerLang,
+    ],
+    ([hasRealUser, versionD], [hadRealUser, wasVersionD]) => {
+      if (!started) return
+      if (versionD || wasVersionD) {
+        banners.value = []
+        isBannerLoaded.value = false
+        void loadBanners('reload')
+      } else if (hasRealUser !== hadRealUser && isPrivateDomainMode()) {
+        void loadBanners('reload')
+      }
     },
   )
 
   async function loadBanners(mode: 'reuse' | 'reload' | 'action'): Promise<LobbyBanner[] | null> {
     const request = mode === 'action' ? revision : ++revision
     const lang = getLobbyBannerLang()
+    if (isVersionD()) {
+      const { partnerId, partnerClubId, sessionToken } = gameStore
+      const clubId = Number(partnerClubId)
+      if (!gameStore.isPartnerUser || !(clubId > 0)) return null
+      const nextBanners = await fetchSceneBanners(lang, DISPLAY_SCENE_H5, clubId, 'd')
+      if (
+        request !== revision ||
+        !gameStore.isPartnerUser ||
+        gameStore.partnerId !== partnerId ||
+        gameStore.partnerClubId !== partnerClubId ||
+        gameStore.sessionToken !== sessionToken ||
+        lang !== getLobbyBannerLang()
+      ) return null
+      if (mode !== 'action') {
+        banners.value = nextBanners
+        isBannerLoaded.value = true
+      }
+      return nextBanners
+    }
     const hasRealUser = gameStore.isRealUser
     const displayScene = getDisplayScene()
 
@@ -298,6 +342,7 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
 
     const isCurrent = () =>
       (mode === 'action' || request === revision) &&
+      !isVersionD() &&
       lang === getLobbyBannerLang() &&
       (!isChannelPackage || gameStore.isRealUser === hasRealUser)
     if (!isCurrent()) return null

@@ -7,7 +7,7 @@ import iconDiamond from '@/assets/icons/icon_diamond.png'
 import iconAddDark from '@/assets/icons/icon_add.svg'
 import iconAddLight from '@/assets/icons/icon_add_light.svg'
 import { theme } from '@/utils/theme'
-import { t } from '@/i18n'
+import { getLocale, t } from '@/i18n'
 import iconBoxClubT from '@/assets/icons/icon_club_data.png'
 import iconBoxFriendT from '@/assets/icons/icon_box_friend_t.png'
 import iconBoxDiamond from '@/assets/icons/icon_box_diamond.png'
@@ -15,9 +15,11 @@ import iconBoxSave from '@/assets/icons/icon_box_save.png'
 import iconBoxBag from '@/assets/icons/icon_box_bag.png'
 import iconBoxComment from '@/assets/icons/icon_box_comment.png'
 import iconBoxSetting from '@/assets/icons/icon_box_setting.png'
+import iconBoxDownload from '@/assets/icons/icon_box_download_app.png'
 import iconShop from '@/assets/icons/icon_shop.png'
 import defaultAvatar from '@/assets/images/default_avatar.png'
 import ProfileCard from '@/components/ProfileCard/ProfileCard.vue'
+import { useAppDownload } from '@/composables/useAppDownload'
 import { isChannelDiamondFreeMode, isPrivateDomainMode } from '@/utils/channelPackage'
 import { requireRealUser } from '@/session/realUserGate'
 import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
@@ -26,6 +28,7 @@ const router = useRouter()
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = isPrivateDomainMode()
+const { canShowDownloadEntry, preloadDownloadAppData, triggerAppDownload } = useAppDownload()
 const hideDiamondElements = computed(
   () => isChannelDiamondFreeMode() || gameStore.isPartnerFeatureHidden('diamond'),
 )
@@ -34,22 +37,27 @@ interface BoxItem {
   key: string
   icon: string
   text: string
-  route: string
+  suffix?: string
+  route?: string
 }
 
-const boxList: BoxItem[] = [
+const boxList = computed<BoxItem[]>(() => [
   {
     key: 'club-career',
     icon: iconBoxClubT,
     text: isChannelPackage ? 'UIData_KrVdD5WqB' : 'PageMineClubCareer',
     route: '/mine/career/club',
   },
-  {
-    key: 'friends-career',
-    icon: iconBoxFriendT,
-    text: 'PageMineFriendTableCareer',
-    route: '/mine/career/friends',
-  },
+  ...(!isChannelPackage
+    ? [
+        {
+          key: 'friends-career',
+          icon: iconBoxFriendT,
+          text: 'PageMineFriendTableCareer',
+          route: '/mine/career/friends',
+        },
+      ]
+    : []),
   {
     key: 'my-bill',
     icon: iconBoxDiamond,
@@ -74,13 +82,36 @@ const boxList: BoxItem[] = [
     text: 'PageMineMessageBoard',
     route: '/mine/message-board',
   },
+  ...(canShowDownloadEntry.value
+    ? [
+        {
+          key: 'download-app',
+          icon: iconBoxDownload,
+          text: 'UIGuildDownloadFightData_Tip17',
+          suffix: ['cn', 'zh', 'ja'].includes(getLocale()) ? 'APP' : ' APP',
+        },
+      ]
+    : []),
   {
     key: 'settings',
     icon: iconBoxSetting,
     text: 'UIMine_btn_setting',
     route: '/mine/settings',
   },
-].filter((item) => !isChannelPackage || item.key !== 'friends-career')
+])
+
+function handleBoxClick(box: BoxItem): void {
+  if (box.key === 'download-app') {
+    void triggerAppDownload()
+    return
+  }
+  if (!box.route) return
+  goToNextPage(box.route)
+}
+
+onMounted(() => {
+  preloadDownloadAppData()
+})
 
 const iconAdd = computed(() => (theme.value === 'light' ? iconAddLight : iconAddDark))
 
@@ -171,11 +202,11 @@ const displayUser = computed(() => {
       </template>
     </ProfileCard>
     <div class="box-gallery">
-      <div v-for="box in boxList" :key="box.key" class="box-item" @click="goToNextPage(box.route)">
+      <div v-for="box in boxList" :key="box.key" class="box-item" @click="handleBoxClick(box)">
         <div class="img">
           <img :src="box.icon" :alt="box.text" />
         </div>
-        <div v-fit-text class="text">{{ t(box.text) }}</div>
+        <div v-fit-text class="text">{{ t(box.text) }}{{ box.suffix }}</div>
       </div>
     </div>
   </div>

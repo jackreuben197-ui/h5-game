@@ -97,14 +97,17 @@ test.beforeEach(() => {
 test('logout clears persisted partner identity and flags; renewal preserves the same account policy', () => {
   login()
   store.setPartnerFeatures([{ key: 'customer_service', action: 'hide' }])
+  store.partnerBottomNavCount = 4
   store.setSessionToken('renewed-token')
   assert.equal(store.partnerSessionToken, 'renewed-token')
   assert.equal(store.isPartnerFeatureHidden('customer_service'), true)
+  assert.equal(store.partnerBottomNavCount, 4)
   store.clearLogin()
   assert.equal(store.isPartnerUser, false)
   assert.equal(store.partnerSessionToken, '')
   assert.equal(store.partnerReturnUrl, '')
   assert.deepEqual(store.partnerFeatureMap, {})
+  assert.equal(store.partnerBottomNavCount, undefined)
   assert.equal(store.isPartnerFeatureHidden('recharge'), false)
 })
 

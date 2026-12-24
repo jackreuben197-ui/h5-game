@@ -11,7 +11,7 @@ import { useAppConfigStore } from '@/stores/appConfig'
 import { useWalletStore } from '@/stores/wallet'
 import { useLoginModalStore } from '@/stores/loginModal'
 import { useUserInfoStore } from '@/stores/userInfo'
-import { resolveChannelMenu } from '@/features/channelC/menu'
+import { resolveChannelMenu, resolvePartnerChannelRoute } from '@/features/channelC/menu'
 import { isPartnerVersionD } from '@/session/partnerParams'
 import { pinia } from '@/stores/pinia'
 import { createLogger } from '@/utils/logger'
@@ -26,6 +26,7 @@ import { ensureExperienceSession } from '@/session/experienceSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
 import { createOfficialChannelGuard } from '@/features/officialLink/navigation'
 import { getEntryLocation } from '@/utils/entryLocation'
+import { syncZoneDocumentScroll } from '@/utils/zoneDocumentScroll'
 import { clubRoutes } from './routes/club'
 import { mainRoute } from './routes/main'
 import { messageRoutes } from './routes/message'
@@ -159,6 +160,7 @@ const router = createRouter({
         guestPreview: true,
         tabKey: 'poker',
         desktopLayout: 'content',
+        zoneDocumentScroll: true,
       },
     },
     {
@@ -195,6 +197,7 @@ const router = createRouter({
         guestPreview: true,
         tabKey: 'mtt',
         desktopLayout: 'content',
+        zoneDocumentScroll: true,
       },
     },
     {
@@ -242,12 +245,15 @@ router.beforeEach(async (to, from) => {
   const versionD = isPartnerVersionD(gameStore)
   if ((isChannelPackage || versionD) && sectionRoutes.includes(String(to.name))) {
     const club = useUserInfoStore(pinia).channelDefaultClub
-    const versionCOrD = versionD || resolveChannelMenu(club) === 3
-    if (versionD || club) {
-      if (versionCOrD && to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
-      if (versionCOrD && to.name === 'match-index') return { name: 'channel-c-mtt', query: to.query }
-      if (!versionCOrD && to.name === 'channel-c-poker') return { name: 'game-list', query: to.query }
-      if (!versionCOrD && to.name === 'channel-c-mtt') return { name: 'match-index', query: to.query }
+    if (versionD) {
+      const target = resolvePartnerChannelRoute(to.name, gameStore.partnerBottomNavCount)
+      if (target) return { name: target, query: to.query }
+    } else if (club) {
+      const versionC = resolveChannelMenu(club) === 3
+      if (versionC && to.name === 'game-list') return { name: 'channel-c-poker', query: to.query }
+      if (versionC && to.name === 'match-index') return { name: 'channel-c-mtt', query: to.query }
+      if (!versionC && to.name === 'channel-c-poker') return { name: 'game-list', query: to.query }
+      if (!versionC && to.name === 'channel-c-mtt') return { name: 'match-index', query: to.query }
     }
   }
   log.info('beforeEach', {
@@ -342,6 +348,7 @@ router.afterEach((to, from, failure) => {
   // 导航确认后再切换布局，避免被取消或重定向的导航污染当前页面状态。
   // 这也是桌面布局的唯一运行时入口，不再在 index.html 维护第二份路径白名单。
   syncMainLayout(to.meta.desktopLayout, to.path)
+  syncZoneDocumentScroll(to.meta.zoneDocumentScroll === true)
 
   log.info('afterEach', {
     from: from.fullPath || '<init>',

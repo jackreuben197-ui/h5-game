@@ -1,4 +1,6 @@
 import { ref, watch } from 'vue'
+import { ENABLE_CRASH_DIAGNOSTICS } from './crashDiagnosticsFlag'
+import { createCrashDiagnostics } from './crashDiagnostics'
 import router from '@/router'
 import { pageCode, TableContext } from './tableContext'
 import { isTableActive, isTableRequested } from '@/bridge/channels/uiChannel'
@@ -48,6 +50,7 @@ function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[]
 export function setupTableDiagnostics(): () => void {
   const game = useGameStore(pinia)
   const controller = new AbortController()
+  const crash = ENABLE_CRASH_DIAGNOSTICS ? createCrashDiagnostics(logTableEvent, controller.signal) : undefined
   setupNetworkDiagnostics(controller.signal)
   const options = { signal: controller.signal, capture: true }
   let interval: ReturnType<typeof setInterval> | undefined
@@ -83,9 +86,16 @@ export function setupTableDiagnostics(): () => void {
   let lastPhase = -1
   let lastContext: number[] | undefined
   const storageTimer = setInterval(() => {
-    if (!document.hidden && !pageSuspended) sampleStorage(!!marker)
+    if (!document.hidden && !pageSuspended) {
+      sampleStorage(!!marker)
+      crash?.flushIO()
+    }
   }, 30000)
-  window.addEventListener('h5:diagnostic-snapshot', () => sampleStorage(!!marker), options)
+  window.addEventListener('h5:diagnostic-snapshot', () => {
+    sampleStorage(!!marker)
+    crash?.tick(true)
+    crash?.flushIO()
+  }, options)
   function checkpoint(clear = false) {
     if (!marker || (pageSuspended && !clear)) return
     const at = performance.now()
@@ -95,7 +105,7 @@ export function setupTableDiagnostics(): () => void {
     lastContext = clear ? undefined : snapshot
     lastCheckpoint = clear ? -Infinity : at
     lastPhase = health.phase
-    saveCheckpoint(marker, clear ? undefined : [...health.counters(elapsed(), hands), ...snapshot])
+    saveCheckpoint(marker, clear ? undefined : [...health.counters(elapsed(), hands), ...snapshot, ...(crash?.snapshot() ?? [])])
     checkpointMs = Math.max(checkpointMs, Math.round(performance.now() - at))
   }
 
@@ -126,6 +136,7 @@ export function setupTableDiagnostics(): () => void {
     const tick = () => {
       if (!marker || document.hidden || pageSuspended) return
       health.probe()
+      crash?.tick()
       checkpoint()
     }
     tick()
@@ -164,6 +175,7 @@ export function setupTableDiagnostics(): () => void {
     if (!marker && data.event !== 'dx.release' && data.event !== 'dx.load' && data.event !== 'dx.asset'
       && data.event !== 'dx.build' && !(['dx.scene', 'dx.resources'].includes(data.event) && data.values[0] >= 3)) return
     logTableEvent(data.event, ...data.values)
+    crash?.motion(data.event, data.values)
     if (marker && context.update(data.event, data.values)) checkpoint()
     const phase = phases.indexOf(data.event)
     const motion = motions.indexOf(data.event)
@@ -184,6 +196,7 @@ export function setupTableDiagnostics(): () => void {
     sampleStorage(!!marker)
     if (marker) {
       sample(3)
+      crash?.leave()
       // A lost connection does not imply a player was kicked or that DX left.
       logTableEvent('table.depart', context.leave || (old?.[0] !== id ? 6 : 0), context.link)
       logTableEvent('table.exit', elapsed(), hands)
@@ -192,7 +205,10 @@ export function setupTableDiagnostics(): () => void {
       monitor()
     }
     flushNetwork()
+    // Close the lobby window before table.enter so it cannot be attributed to gameplay.
+    if (active || old?.[0] !== id) crash?.flushIO()
     setDiagnosticAccount(id)
+    if (old?.[0] !== id) crash?.account(!!id)
     networkContext(old?.[0] !== id, !!id, active, resolveApiBaseUrl())
     if (old?.[0] !== id) {
       lastPage = 0
@@ -209,6 +225,7 @@ export function setupTableDiagnostics(): () => void {
     hands = 0
     started = performance.now()
     logTableEvent('table.enter')
+    crash?.enter()
     pageChanged()
     checkpoint()
     sample(0)
@@ -287,6 +304,7 @@ export function setupTableDiagnostics(): () => void {
     stopRoute()
     clearInterval(heartbeat)
     health.pause()
+    crash?.leave()
     controller.abort()
     checkpoint(true)
     clearInterval(interval)

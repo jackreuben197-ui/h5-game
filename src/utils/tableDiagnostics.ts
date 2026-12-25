@@ -1,4 +1,6 @@
 import { runDiagnosticTask } from './diagnosticWriter'
+import { countIO, StoreGroup } from './crashIO'
+import type { CrashEvent } from './crashDiagnostics'
 import { storageStats, takeStorageStats } from './lobbyStorage'
 import type { LogSnapshot } from './diagnosticStorage'
 export { DAY, MAX_AGE, updateDelivery, type Delivery, type LogSnapshot } from './diagnosticStorage'
@@ -15,7 +17,7 @@ export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.pa
   | 'dx.resources' | 'dx.scene' | 'dx.board' | 'dx.bet' | 'dx.fold' | 'dx.collect'
   | 'dx.cancel' | 'dx.asset' | 'dx.load' | 'dx.sound' | 'dx.build'
 type NetworkEvent = 'net.host' | 'api.sample' | 'api.issue' | 'ws.rtt' | 'ws.backlog' | 'ws.connect' | 'ws.high' | 'net.action' | 'net.render' | 'ui.pause'
-type EventName = DxEvent | NetworkEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
+type EventName = CrashEvent | DxEvent | NetworkEvent | 'stall' | 'table.interrupted' | 'boot' | 'table.enter' | 'table.exit' | 'deal' | 'winner' | 'clear'
   | 'table.context' | 'table.depart' | 'page.view'
   | 'scene.start' | 'scene.step' | 'scene.failed' | 'scene.script' | 'scene.bridge' | 'scene.blocked'
   | 'screen.fault' | 'screen.persistent' | 'screen.recovered' | 'screen.sample' | 'table.orphan' | 'table.last' | 'restart'
@@ -74,9 +76,13 @@ function flush(): void {
     storageStats.logBatches++
     storageStats.logRows += batch.length
     storageStats.logBytes += result.bytes
+    countIO(StoreGroup.Logs, result.bytes, performance.now() - start)
     storageStats.logMs = Math.max(storageStats.logMs, Math.round(performance.now() - start))
   }).catch(() => {
-    if (account === owner) failedRows += batch.filter(row => row.owner === account).length
+    if (account === owner) {
+      failedRows += batch.filter(row => row.owner === account).length
+      countIO(StoreGroup.Logs, 0, performance.now() - start, true)
+    }
     // Unavailable storage or quota failure must never block gameplay.
   }).finally(() => {
     if (account === owner) slowestWrite = Math.max(slowestWrite, Math.round(performance.now() - start))

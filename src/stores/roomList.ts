@@ -1,3 +1,4 @@
+import { countIO, StoreGroup } from '../utils/crashIO.ts'
 import { cancelLobbyJob, deferLobbyJob, lobbyPaused, storageStats } from '@/utils/lobbyStorage'
 import { shouldPauseSessionPreview } from '../session/previewSession.ts'
 import { roomCreatorPatch, roomDisplayPatch } from '@/utils/lobbyDisplayFields'
@@ -224,8 +225,13 @@ function flushPersist(scope: RoomListScope, list: List) {
       return [safeRid(r), JSON.parse(json)]
     })
     const ok = await commitRoomList(scope, meta, entries, () => current() && !lobbyPaused())
+      .catch(error => {
+        if (current()) countIO(StoreGroup.Rooms, 0, performance.now() - start, true)
+        throw error
+      })
     if (!current()) return
     if (!ok) return schedulePersist(scope, list)
+    countIO(StoreGroup.Rooms, bytes, performance.now() - start)
     changed.forEach(r => saved.add(r))
     committed = meta
     storageStats.batches++

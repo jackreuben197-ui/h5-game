@@ -1,4 +1,6 @@
 import { logTableEvent, MAX_AGE, updateDelivery } from './tableDiagnostics'
+import { StoreGroup, storeString } from './crashIO'
+import { ENABLE_CRASH_DIAGNOSTICS } from './crashDiagnosticsFlag'
 
 // Markers hold only numeric counters. The document nonce prevents one tab from
 // erasing another tab's live checkpoint. Keep both legacy formats readable.
@@ -8,23 +10,23 @@ const tabKey = (id: string) => 'h5-table-active:' + id
 const diskKey = (id: string, n: number) => prefix + id + ':' + n
 
 function numbers(raw: string | null): number[] | undefined {
-  if (!raw || raw.length > 300) return
+  if (!raw || raw.length > 420) return
   try {
     const a = JSON.parse(raw)
     if (Array.isArray(a) && a.every(n => Number.isSafeInteger(n) && n >= 0)) return a
   } catch { /* Unreadable marker. */ }
 }
 
-const withNonce = (a: number[]) => a.length === 12 || a.length === 22
+const withNonce = (a: number[]) => a.length === 12 || a.length === 22 || a.length === 32
 
 export function saveCheckpoint(id: string, counters?: number[]) {
   const raw = counters && JSON.stringify([Date.now(), ...counters, nonce])
   try {
-    if (raw) sessionStorage.setItem(tabKey(id), raw)
+    if (raw) storeString(sessionStorage, tabKey(id), raw, StoreGroup.TabGuard)
     else sessionStorage.removeItem(tabKey(id))
   } catch { /* Storage is optional. */ }
   try {
-    if (raw) localStorage.setItem(diskKey(id, nonce), raw)
+    if (raw) storeString(localStorage, diskKey(id, nonce), raw, StoreGroup.DiskGuard)
     else localStorage.removeItem(diskKey(id, nonce))
   } catch { /* Keep the tab marker if local storage is unavailable. */ }
 }
@@ -61,8 +63,9 @@ export function recoverTable(id: string, checking: (value: boolean) => void): ()
       if (!claimed) return
     } catch { /* Without IndexedDB retain best-effort local diagnostics. */ }
     if (!active) return
+    if (a.length === 32 && ENABLE_CRASH_DIAGNOSTICS) logTableEvent('cr.last', ...a.slice(21, 31))
     if (withNonce(a)) logTableEvent('table.last', ...a.slice(1, 11))
-    if (a.length === 22) logTableEvent('table.context', ...a.slice(11, 21))
+    if (a.length === 22 || a.length === 32) logTableEvent('table.context', ...a.slice(11, 21))
     if (sameTab || !a[3]) {
       logTableEvent(sameTab ? 'table.interrupted' : 'table.orphan', gap, a[1], a[2], a[3])
       if (!a[3]) recordRestart(id, sameTab ? 1 : 2)

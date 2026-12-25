@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  defineAsyncComponent,
   nextTick,
   onActivated,
   onBeforeUnmount,
@@ -14,7 +15,6 @@ import { t } from '@/i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { resolveOfficialLobbySection } from '@/features/officialLink/lobby'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
-import { useOfficialSupport } from '@/composables/useOfficialSupport'
 import type { ChannelCAction } from '@/features/channelC/rewards'
 import { useChannelCFeed } from '@/composables/useChannelCFeed'
 import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
@@ -32,9 +32,10 @@ import {
 } from '@/features/channelC/listState'
 import ChannelCHeader from './ChannelCHeader.vue'
 import ChannelCFilters from './ChannelCFilters.vue'
-import ChannelCOverlays from './ChannelCOverlays.vue'
 import ChannelCWaterfall from './ChannelCWaterfall.vue'
-import OfficialActivityDialog from '@/components/OfficialActivityDialog.vue'
+
+const ChannelCOverlays = defineAsyncComponent(() => import('./ChannelCOverlays.vue'))
+const OfficialActivityDialog = defineAsyncComponent(() => import('@/components/OfficialActivityDialog.vue'))
 
 const props = withDefaults(
   defineProps<{
@@ -50,13 +51,14 @@ const props = withDefaults(
     official: false,
   },
 )
+defineEmits<{ ready: [] }>()
 const route = useRoute()
 const router = useRouter()
 const { officialLink, lobbyContent } = useOfficialWebsite()
 const { isVersionD, showVersionDMatchTab } = useChannelBottomMenu()
 const isChannelD = computed(() => !props.official && isVersionD.value)
-const { openOfficialSupport } = useOfficialSupport()
 const showActivity = ref(false)
+const channelAction = ref<{ key: ChannelCAction }>()
 const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
 const showOfficialTabs = computed(() => visibleRooms.value.length > 0 && visibleMatches.value.length > 0)
 const isOfficialLobbyEmpty = computed(() => props.official &&
@@ -73,14 +75,12 @@ const officialTabs = computed(() => [
 function changeSection(value: string) {
   void router.replace({ query: { ...route.query, section: value === 'home' ? undefined : value } })
 }
-function handleAction(action: ChannelCAction | 'news' | 'shop') {
+function handleAction(action: ChannelCAction) {
   if (props.official) {
     if (action === 'notice') showActivity.value = true
-    else if (action === 'shop') void router.push({ name: 'mine-shop' })
-    else if (action === 'support') void openOfficialSupport()
     return
   }
-  if (action !== 'news' && action !== 'shop') overlays.value?.open(action)
+  channelAction.value = { key: action }
 }
 const isVersionDHomeMatches = computed(
   () => isChannelD.value && !showVersionDMatchTab.value && section.value === 'home',
@@ -95,7 +95,6 @@ const contentReady = computed(() => dataReady.value && !lobbyMatchesLoading.valu
 const { banners, fetchLobbyBannerImages, refreshLobbyBanner } = useLobbyBannerImages()
 const roomStore = useRoomListStore()
 const root = ref<HTMLElement | null>(null)
-const overlays = ref<InstanceType<typeof ChannelCOverlays> | null>(null)
 const persistFilters = computed(
   () => (section.value !== 'home' || isVersionDHomeMatches.value) && !props.official,
 )
@@ -233,6 +232,7 @@ watch(
   section,
   (_next, previous) => {
     saveScroll(previous)
+    channelAction.value = undefined
     if (!props.official) resetFilters()
     lastScrollTop = 0
     void restoreScroll()
@@ -254,6 +254,7 @@ watch(
       :refresh-banner="refreshLobbyBanner"
       :club-name="club?.club_name || ''"
       @action="handleAction"
+      @ready="$emit('ready')"
     />
     <div v-if="official && showOfficialTabs && contentReady" class="official-sections" role="tablist" :aria-label="t('UILobby_Menu_menu_btn_lobby')">
       <button
@@ -307,10 +308,10 @@ watch(
         {{ t('UIChannelC_ResetFilters') }}
       </button>
     </div>
-    <OfficialActivityDialog v-if="official" v-model:show="showActivity" />
+    <OfficialActivityDialog v-if="official && showActivity" v-model:show="showActivity" />
     <ChannelCOverlays
-      v-if="section === 'home' && !official"
-      ref="overlays"
+      v-if="section === 'home' && !official && channelAction"
+      :action="channelAction"
       :club-id="clubId"
       :tribe-id="tribeId"
       :club-name="club?.club_name || ''"

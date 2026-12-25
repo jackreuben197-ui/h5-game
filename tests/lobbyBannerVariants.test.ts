@@ -159,11 +159,14 @@ test('authenticated A/B and C requests share the H5 scene and select their own i
   assert.equal(state.calls[1][1].display_scene, 1)
 })
 
-test('an empty scene banner falls through to the public C banner configuration', async (t) => {
+test('an empty scene banner falls through to the public configuration for the same club', async (t) => {
   state.clubId = 104
   state.realUser = true
   state.scene = [banner(104, { image_url: '', image_url_c: '' })]
-  state.cms = [banner(0, { image_url_c: 'fallback-c.png' })]
+  state.cms = [
+    banner(0, { image_url_c: 'platform-c.png' }),
+    banner(104, { image_url_c: 'fallback-c.png', lang: 'zh_TW' }),
+  ]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
   assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['fallback-c.png'])
@@ -177,10 +180,20 @@ test('missing artwork returns no remote URL for the view fallback and respects v
     banner(105, { lang: 'en_US' }),
     banner(105, { display_scene: 2 }),
     banner(105, { status: 2 }),
+    banner(0, { image_url_c: 'platform-c.png' }),
   ]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
   assert.deepEqual(c.banners.value.map((item) => item.imageUrl), [])
+})
+
+test('a private link without a resolved club skips platform banner requests', async (t) => {
+  state.clubId = 0
+  state.calls = []
+  const c = mountBanners(t)
+  await c.fetchLobbyBannerImages()
+  assert.deepEqual(c.banners.value, [])
+  assert.deepEqual(state.calls, [])
 })
 
 test('Telegram keeps the same scene for both image variants', async (t) => {

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { SwipeInstance } from 'vant'
-import { useCachedImages } from '@/utils/imageCache'
 import ThemeQuickSwitch from '@/components/ThemeQuickSwitch.vue'
 import LobbyBannerImage from '@/components/LobbyBannerImage.vue'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
@@ -35,9 +34,7 @@ const imageClass = computed(() =>
       ? 'home-banner__img--compact'
       : 'home-banner__img',
 )
-const cachedImages = useCachedImages(() => props.banners.map((banner) => banner.imageUrl))
-const isSwipeEnabled = computed(() => cachedImages.value.length > 1)
-const singleImage = computed(() => cachedImages.value[0] || props.fallback)
+const singleImage = computed(() => props.banners[0]?.imageUrl || props.fallback)
 const swipe = ref<SwipeInstance>()
 const mouseDrag = ref<{ id: number; x: number; y: number } | null>(null)
 const suppressClick = ref(false)
@@ -89,10 +86,11 @@ function guardBannerClick(event: MouseEvent) {
 <template>
   <div :class="containerClass">
     <van-swipe
-      v-if="isSwipeEnabled"
+      v-if="banners.length > 1"
       ref="swipe"
       class="home-banner__swipe"
       loop
+      lazy-render
       touchable
       :autoplay="mouseDrag ? 0 : 3000"
       @touchstart.capture="suppressClick = false"
@@ -109,7 +107,7 @@ function guardBannerClick(event: MouseEvent) {
       >
         <LobbyBannerImage
           :class="imageClass"
-          :src="cachedImages[index]!"
+          :src="banner.imageUrl"
           :banner="banner"
           :refresh="refresh"
           :alt="alt"
@@ -128,7 +126,7 @@ function guardBannerClick(event: MouseEvent) {
       </template>
     </van-swipe>
     <LobbyBannerImage
-      v-else
+      v-else-if="singleImage"
       :class="imageClass"
       :src="singleImage"
       :banner="banners[0]"

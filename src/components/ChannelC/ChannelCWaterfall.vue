@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import type { MttListRecord, RoomRecord } from '@/api/models/roomcenter'
 import { buildWaterfallColumns, type LobbyCard } from '@/features/channelC/model'
 import ChannelCPokerCard from './ChannelCPokerCard.vue'
-import ChannelDPokerCard from './ChannelDPokerCard.vue'
 import ChannelCMttCard from './ChannelCMttCard.vue'
+
+const ChannelDPokerCard = defineAsyncComponent(() => import('./ChannelDPokerCard.vue'))
 
 const props = defineProps<{
   cards: readonly LobbyCard[]

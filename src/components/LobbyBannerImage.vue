@@ -5,7 +5,6 @@ import { useLobbyBannerMatch } from '@/composables/useLobbyBannerMatch'
 import { t } from '@/i18n'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
 import { stageMttDetailForNavigation } from '@/utils/mttDetailHandoff'
-import { useCachedImage } from '@/utils/imageCache'
 
 const props = defineProps<{
   banner?: LobbyBanner
@@ -20,9 +19,9 @@ const resolveMatch = useLobbyBannerMatch()
 const busy = ref(false)
 const currentBanner = shallowRef(props.banner)
 const posterOpen = ref(false)
-const posterSrc = useCachedImage(() => {
+const posterSrc = computed(() => {
   const association = currentBanner.value?.association
-  return association?.type === 'poster' ? association.url : ''
+  return posterOpen.value && association?.type === 'poster' ? association.url : ''
 })
 const actionLabel = computed(() => {
   const association = currentBanner.value?.association

@@ -74,23 +74,12 @@
     height: clamp(18px, 1.67vw, 24px);
   }
 
-  html[data-main-layout='primary'] .home-page,
   html[data-main-layout='primary'] .official-friends-page,
   html[data-main-layout='primary'] .club-index {
     width: calc(100% - var(--main-page-gutter) * 2);
     max-width: var(--main-content-max);
     margin-right: auto;
     margin-left: auto;
-  }
-
-  // 首页
-  html[data-main-layout='primary'] .home-page {
-    display: block;
-    padding: 0 0 28px;
-  }
-
-  html[data-main-layout='primary'] .home-page .top-bar {
-    display: none;
   }
 
   // 首页桌面悬浮操作以居中的 1440 × 1024 舞台为参照：开桌按钮对齐底栏中心，
@@ -106,25 +95,11 @@
     pointer-events: none;
   }
 
-  html[data-main-layout='primary'] .home-page .create-table-btn {
-    position: absolute;
-    left: 50%;
-    bottom: 90px;
-    transform: translateX(-50%);
-    pointer-events: auto;
-  }
-
   html[data-main-layout='primary'] .main-layout--home .floating-menu-btn {
     position: absolute;
     right: var(--main-page-gutter);
     bottom: calc((var(--main-bottom-tab-height) - 0.86rem) / 2);
     pointer-events: auto;
-  }
-
-  html[data-main-layout='primary'] .home-header {
-    aspect-ratio: 1360 / 270;
-    border-radius: clamp(44px, 5.69vw, 82px);
-    background: #f5f5f5;
   }
 
   html[data-main-layout='primary'] .home-banner,
@@ -144,25 +119,6 @@
 
   html[data-main-layout='primary'] .home-banner__theme-switch {
     display: none;
-  }
-
-  html[data-main-layout='primary'] .notice-bar {
-    height: clamp(25px, 2.4306vw, 35px);
-    min-height: clamp(25px, 2.4306vw, 35px);
-    margin-top: clamp(6px, 0.625vw, 9px);
-    padding: 0 clamp(9px, 0.9028vw, 13px);
-    gap: clamp(5px, 0.4861vw, 7px);
-  }
-
-  html[data-main-layout='primary'] .notice-icon {
-    width: clamp(14px, 1.3194vw, 19px);
-    height: clamp(14px, 1.3194vw, 19px);
-  }
-
-  html[data-main-layout='primary'] .notice-label,
-  html[data-main-layout='primary'] .notice-item {
-    font-size: clamp(14px, 1.39vw, 20px);
-    line-height: clamp(25px, 2.4306vw, 35px);
   }
 
   html[data-main-layout='primary'] .club-panel {
@@ -225,96 +181,6 @@
   html[data-main-layout='primary'] .contact-label {
     max-width: 64px;
     font-size: clamp(9px, 0.83vw, 12px);
-  }
-
-  html[data-main-layout='primary'] .club-panel + .section-header {
-    margin-top: clamp(16px, 1.5278vw, 22px);
-  }
-
-  html[data-main-layout='primary'] .game-center-scroll + .section-header {
-    margin-top: clamp(16px, 1.5972vw, 23px);
-  }
-
-  html[data-main-layout='primary'] .section-header {
-    padding: 0;
-    line-height: 1;
-  }
-
-  html[data-main-layout='primary'] .section-header .section-title {
-    font-size: clamp(18px, 1.67vw, 24px);
-    line-height: 1.35;
-  }
-
-  html[data-main-layout='primary'] .game-center-scroll,
-  html[data-main-layout='primary'] .coming-soon-scroll {
-    margin-top: clamp(8px, 0.8333vw, 12px);
-    overflow: visible;
-  }
-
-  html[data-main-layout='primary'] .game-center-track,
-  html[data-main-layout='primary'] .coming-soon-track {
-    display: grid;
-    width: 100%;
-    padding: 0;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: clamp(12px, 1.39vw, 20px);
-  }
-
-  html[data-main-layout='primary'] .game-scroll-card,
-  html[data-main-layout='primary'] .coming-soon-scroll-card {
-    width: auto;
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 325 / 194;
-    border-radius: clamp(18px, 1.87vw, 27px);
-  }
-
-  html[data-main-layout='primary'] .game-scroll-card {
-    padding: clamp(12px, 1.32vw, 19px) clamp(10px, 1.11vw, 16px) clamp(9px, 0.9vw, 13px);
-  }
-
-  html[data-main-layout='primary'] .desktop-only-game-card {
-    display: flex;
-  }
-
-  html[data-main-layout='primary'] .zone-lg-bg {
-    inset: 0;
-    object-fit: cover;
-  }
-
-  html[data-main-layout='primary'] .zone-title {
-    margin-bottom: 5px;
-    font-size: clamp(14px, 1.53vw, 22px);
-  }
-
-  html[data-main-layout='primary'] .zone-desc,
-  html[data-main-layout='primary'] .zone-sub-desc,
-  html[data-main-layout='primary'] .online-text,
-  html[data-main-layout='primary'] .online-num {
-    font-size: clamp(10px, 0.9vw, 13px);
-  }
-
-  html[data-main-layout='primary'] .zone-mini-icon {
-    width: clamp(18px, 1.81vw, 26px);
-    height: clamp(18px, 1.81vw, 26px);
-  }
-
-  html[data-main-layout='primary'] .zone-online-bar {
-    height: clamp(20px, 1.74vw, 25px);
-    margin-top: 8px;
-    padding: 2px 10px;
-    gap: 5px;
-  }
-
-  html[data-main-layout='primary'] .online-icon {
-    width: 13px;
-    height: 13px;
-    margin-left: 4px;
-  }
-
-  html[data-main-layout='primary'] .coming-soon-text,
-  html[data-main-layout='primary'] .coming-soon-scroll-card__text {
-    font-size: clamp(15px, 1.53vw, 22px);
   }
 
   // 俱乐部
@@ -991,11 +857,6 @@
 
   html[data-main-layout='primary'] .main-layout-content {
     padding-bottom: 104px;
-  }
-
-  html[data-main-layout='primary'] .game-center-track,
-  html[data-main-layout='primary'] .coming-soon-track {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   html[data-main-layout='primary'] .club-index {

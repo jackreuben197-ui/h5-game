@@ -118,9 +118,8 @@ function filterLobbyBanners(
       !bannerImageUrl(item, variant)
     ) return false
     const clubId = Number(item.club_id)
-    return clubId === 0 ||
-      (scope.type === 'channel-club' && clubId === scope.clubId) ||
-      (scope.type === 'default-club' && clubId > 0)
+    if (scope.type === 'channel-club') return clubId === scope.clubId
+    return clubId === 0 || (scope.type === 'default-club' && clubId > 0)
   })
   const preferred = visible.filter((item) => item.lang === lang)
   const selected = preferred.length || lang !== 'zh_CN'
@@ -131,8 +130,7 @@ function filterLobbyBanners(
 }
 
 // 登录后走 /misc/banner/list（带 display_scene 区分 h5 / telegram + club_id），
-// 这里只接受目标俱乐部自己的配置；接口返回的平台数据不在这里采用，
-// A/B/C 的平台回退由调用方读取 before-login CMS 配置。
+// 这里只接受目标俱乐部自己的配置；A/B/C 可回退到该俱乐部的公开配置。
 async function fetchSceneBanners(
   lang: string,
   displayScene: 1 | 2,
@@ -206,7 +204,7 @@ async function fetchCmsBanners(
  * 首页/游客首页共用的顶部轮播图数据源：
  * 冷启动只接受本次服务端请求结果，不读取持久化旧图；同一 SPA 内复用已确认结果。
  * 渠道链接登录后优先请求 /misc/banner/list（按 h5/telegram 场景 + 渠道俱乐部配置），
- * 平台链接始终读取平台 banner；渠道俱乐部没有数据时也回落到平台 banner。
+ * 平台链接读取平台 banner，私域链接只读取当前俱乐部的 banner。
  */
 export function useLobbyBannerImages() {
   const gameStore = useGameStore()
@@ -274,7 +272,10 @@ export function useLobbyBannerImages() {
     const isChannelPackage = isChannelPackageHost()
     const channelClub = isChannelPackage ? await userInfoStore.ensureChannelDefaultClub() : null
     const channelClubId = Number(channelClub?.club_id) || 0
-    const hasChannelClub = channelClubId > 0
+    if (isChannelPackage && !(channelClubId > 0)) {
+      if (mode !== 'action' && request === revision) banners.value = []
+      return []
+    }
     // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu。
     const variant = resolveChannelMenu(channelClub) === 3 ? 'c' : 'ab'
     const runtimeKey = createRuntimeBannerKey(
@@ -290,6 +291,7 @@ export function useLobbyBannerImages() {
       (mode === 'action' || request === revision) &&
       !isVersionD() &&
       lang === getLobbyBannerLang() &&
+      isChannelPackageHost() === isChannelPackage &&
       (!isChannelPackage || gameStore.isRealUser === hasRealUser)
     if (!isCurrent()) return null
 
@@ -301,13 +303,13 @@ export function useLobbyBannerImages() {
       return runtimeCached
     }
     if (!pending) {
-      const cmsScope: CmsBannerScope = hasChannelClub
+      const cmsScope: CmsBannerScope = isChannelPackage
         ? { type: 'channel-club', clubId: channelClubId }
-        : !hasRealUser && !isChannelPackage && OFFICIAL_GUEST_BANNER_MODE === 'default-club'
+        : !hasRealUser && OFFICIAL_GUEST_BANNER_MODE === 'default-club'
           ? { type: 'default-club' }
           : { type: 'platform' }
       pending = (async () => {
-        const sceneBanners = hasRealUser && hasChannelClub
+        const sceneBanners = hasRealUser && isChannelPackage
           ? await fetchSceneBanners(lang, displayScene, channelClubId, variant)
           : []
         const loaded = sceneBanners.length

@@ -1,3 +1,5 @@
+import { isIos } from './iosWebClip.ts'
+
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
@@ -52,6 +54,17 @@ export function isTelegramMiniAppEnv(): boolean {
 export function isAndroid(): boolean {
   if (typeof window === 'undefined') return false
   return /Android/i.test(window.navigator.userAgent)
+}
+
+export function isDesktopBrowser(): boolean {
+  if (typeof window === 'undefined') return false
+  const { userAgent } = window.navigator
+  return (
+    /Windows|Macintosh|Linux|X11|CrOS/i.test(userAgent) &&
+    !/Mobile/i.test(userAgent) &&
+    !isAndroid() &&
+    !isIos()
+  )
 }
 
 // 当前 WebView 底层是否为 iOS Safari —— 它不支持 beforeinstallprompt，需要引导用户走分享菜单

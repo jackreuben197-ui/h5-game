@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
-import test from 'node:test'
+import test, { type TestContext } from 'node:test'
+import { setPartnerBootstrapInProgress } from '../src/session/partnerParams.ts'
 
 const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
-  export const useGameStore = () => ({ isPartnerTableOnlyMode: state.partnerTable, isPartnerFeatureHidden: () => state.hideDownload });
-  export const isPartnerBootstrapInProgress = () => false;
-  export const peekPartnerLaunchParams = () => null;
-  export const state = { partnerTable: false, hideDownload: false,
+  export const useGameStore = () => ({
+    isPartnerUser: state.isPartnerUser,
+    isPartnerTableOnlyMode: state.partnerTable,
+    isPartnerFeatureHidden: () => state.hideDownload,
+  });
+  export const useWebAppBranding = () => ({});
+  export const t = key => key;
+  export const state = { isPartnerUser: false, partnerTable: false, hideDownload: false,
     isClubEntry: false, today: '2026-12-04', storage: new Map(), calls: [], panels: [],
     response: { code: 0, data: {} },
   };
@@ -29,7 +34,8 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const mocked = new Set([
   '@/stores/game',
-  '@/session/partnerParams',
+  '@/composables/useWebAppBranding',
+  '@/i18n',
   '@/api/http',
   '@/utils/localStore',
   '@/utils/channelPackage',
@@ -49,10 +55,24 @@ const hooks = registerHooks({
   },
 })
 const { tryShowDailyH5DisplayPanel } = await import('../src/bridge/dailyH5DisplayPanel.ts')
+const { useAppDownload } = await import('../src/composables/useAppDownload.ts')
 const { state } = await import(fixtureUrl)
 hooks.deregister()
 
+const iPhoneUserAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile'
+
+function setBrowser(context: TestContext, userAgent: string, maxTouchPoints = 0, search = '') {
+  const navigator = { userAgent, maxTouchPoints }
+  context.mock.getter(globalThis, 'navigator', () => navigator)
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { navigator, location: { search, hash: '' } },
+  })
+  context.after(() => Reflect.deleteProperty(globalThis, 'window'))
+}
+
 test.beforeEach(() => {
+  state.isPartnerUser = false
   state.partnerTable = false
   state.hideDownload = false
   state.isClubEntry = false
@@ -149,3 +169,61 @@ test('partner table mode and download_app hide both suppress popup requests', as
   assert.deepEqual(state.calls, [])
   assert.deepEqual(state.panels, [])
 })
+
+test('API launches and active full-mode API sessions suppress all daily popups on mobile', async (context) => {
+  setBrowser(context, iPhoneUserAgent, 5, '?ticket=fixture')
+  await tryShowDailyH5DisplayPanel()
+
+  window.location.search = ''
+  setPartnerBootstrapInProgress(true)
+  context.after(() => setPartnerBootstrapInProgress(false))
+  await tryShowDailyH5DisplayPanel()
+
+  setPartnerBootstrapInProgress(false)
+  state.isPartnerUser = true
+  await tryShowDailyH5DisplayPanel()
+  assert.deepEqual(state.calls, [])
+  assert.deepEqual(state.panels, [])
+  assert.equal(state.storage.size, 0)
+})
+
+test('an API session that becomes active during the request prevents the popup', async () => {
+  state.response.data = { download_app: { id: 1 } }
+  const pending = tryShowDailyH5DisplayPanel()
+  state.isPartnerUser = true
+  await pending
+  assert.equal(state.calls.length, 1)
+  assert.deepEqual(state.panels, [])
+  assert.equal(state.storage.size, 0)
+})
+
+const macUserAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15'
+const browserCases = [
+  { name: 'Windows', userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', desktop: true },
+  { name: 'macOS', userAgent: macUserAgent, desktop: true },
+  { name: 'Linux', userAgent: 'Mozilla/5.0 (X11; Linux x86_64)', desktop: true },
+  { name: 'iPhone', userAgent: iPhoneUserAgent, desktop: false, touch: 5, download: true },
+  { name: 'iPadOS', userAgent: macUserAgent, desktop: false, touch: 5, download: true },
+  {
+    name: 'Android phone',
+    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Mobile Safari/537.36',
+    desktop: false,
+    touch: 5,
+  },
+  { name: 'Android tablet', userAgent: 'Mozilla/5.0 (Linux; Android 14)', desktop: false, touch: 5 },
+]
+
+for (const { name, userAgent, desktop, touch, download = false } of browserCases) {
+  test(`${name} respects the popup and download entry visibility rules`, async (context) => {
+    setBrowser(context, userAgent, touch)
+    state.response.data = {
+      download_app: { id: 1 },
+      popup_notices: [{ id: 2 }],
+      find_us: { id: 3 },
+    }
+    assert.equal(useAppDownload().canShowDownloadEntry.value, download)
+    await tryShowDailyH5DisplayPanel()
+    assert.equal(state.calls.length, desktop ? 0 : 1)
+    assert.equal(state.panels.length, desktop ? 0 : 1)
+  })
+}

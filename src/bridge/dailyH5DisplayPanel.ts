@@ -9,10 +9,11 @@ import { localStore } from '@/utils/localStore'
 import { createLogger } from '@/utils/logger'
 import { getLocalDateKey } from '@/utils/time'
 import { isChannelPackageHost } from '@/utils/channelPackage'
+import { isDesktopBrowser } from '@/utils/environment'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
 import { pinia } from '@/stores/pinia'
 import { useGameStore } from '@/stores/game'
-import { peekPartnerLaunchParams, isPartnerBootstrapInProgress } from '@/session/partnerParams'
+import { isPartnerVersionD } from '@/session/partnerParams'
 
 const log = createLogger('[h5-display]')
 
@@ -59,17 +60,17 @@ export async function ensureH5DownloadApp(): Promise<MiscH5DisplayDownloadApp | 
 }
 
 function shouldSuppressDailyH5DisplayPanel(): boolean {
-  if (isPartnerBootstrapInProgress() || peekPartnerLaunchParams()) return true
+  if (isDesktopBrowser()) return true
   const gameStore = useGameStore(pinia)
-  if (gameStore.isPartnerUser && gameStore.shouldSyncIdentity(gameStore.sessionToken)) return true
-  if (gameStore.isPartnerTableOnlyMode || gameStore.isPartnerFeatureHidden('download_app')) {
-    return true
-  }
-  return false
+  return (
+    isPartnerVersionD(gameStore) ||
+    gameStore.isPartnerTableOnlyMode ||
+    gameStore.isPartnerFeatureHidden('download_app')
+  )
 }
 
 // 每天首次进入 H5 自动弹出"H5 展示"通知面板：登录/未登录都触发，过 0 点后凭本地日期标记自动重置。
-// 第三方模式二（仅牌桌接入）或配置隐藏 download_app 时不弹出。
+// API 版本、电脑端或配置隐藏 download_app 时不弹出。
 export async function tryShowDailyH5DisplayPanel(): Promise<void> {
   if (shouldSuppressDailyH5DisplayPanel()) {
     return
@@ -88,7 +89,7 @@ export async function tryShowDailyH5DisplayPanel(): Promise<void> {
   dailyH5DisplayPending.value = true
   try {
     const response = await postMiscH5DisplayApi()
-    if (Number(response.code) !== 0) {
+    if (Number(response.code) !== 0 || shouldSuppressDailyH5DisplayPanel()) {
       return
     }
 

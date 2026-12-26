@@ -105,7 +105,7 @@ function matchesBannerScene(item: MiscBannerListBannerInfo, displayScene: 1 | 2)
 // 过滤出当前语言、当前场景、启用中的大厅 banner。
 // display_scene 由客户端过滤（登录前聚合接口不感知场景）；
 // 字段缺省、null 或 0 的旧 CMS 数据视为全场景可见。
-// 官方包只展示平台配置；渠道包游客精确匹配渠道俱乐部，未配置时回退平台配置。
+// 官方包只展示平台配置；渠道包只匹配当前渠道俱乐部，不回退平台配置。
 // Telegram 场景未单独配置时回退该范围的 H5 场景 banner（如 CMS 中只配置了 H5 图）。
 function filterLobbyBanners(
   records: MiscBannerListBannerInfo[],
@@ -149,8 +149,7 @@ function filterLobbyBanners(
       if (selected.length) break
     }
   }
-  if (!selected.length) {
-    // 渠道俱乐部未配置 banner 时回退平台配置，不能误用其他俱乐部的配置。
+  if (!selected.length && scope.type !== 'channel-club') {
     for (const scene of scenes) {
       selected = pick(scene, false)
       if (selected.length) break
@@ -160,8 +159,7 @@ function filterLobbyBanners(
 }
 
 // 登录后走 /misc/banner/list（带 display_scene 区分 h5 / telegram + club_id），
-// 这里只接受目标俱乐部自己的配置；接口返回的平台数据不在这里采用，
-// A/B/C 的平台回退由调用方读取 before-login CMS 配置。
+// 这里只接受目标俱乐部自己的配置；A/B/C 可回退到该俱乐部的公开配置。
 async function fetchSceneBanners(
   lang: string,
   displayScene: 1 | 2,
@@ -245,7 +243,7 @@ async function fetchCmsBanners(
  * 首页/游客首页共用的顶部轮播图数据源：
  * 冷启动只接受本次服务端请求结果，不读取持久化旧图；同一 SPA 内复用已确认结果。
  * 渠道链接登录后优先请求 /misc/banner/list（按 h5/telegram 场景 + 渠道俱乐部配置），
- * 平台链接始终读取平台 banner；渠道俱乐部没有数据时也回落到平台 banner。
+ * 平台链接读取平台 banner，私域链接只读取当前俱乐部的 banner。
  * 图片版本默认跟随渠道公开的 h5_menu，调用方可显式指定。
  */
 export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
@@ -328,7 +326,13 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
     const isChannelPackage = isPrivateDomainMode()
     const channelClub = isChannelPackage ? await userInfoStore.ensureChannelDefaultClub() : null
     const channelClubId = Math.floor(Number(channelClub?.club_id)) || 0
-    const hasChannelClub = channelClubId > 0
+    if (isChannelPackage && !(channelClubId > 0)) {
+      if (mode !== 'action' && request === revision) {
+        banners.value = []
+        isBannerLoaded.value = true
+      }
+      return []
+    }
     // /org/club/default 在游客态可用，图片版本跟随渠道公开的 h5_menu。
     const variant = resolveVariant(channelClub)
     const runtimeKey = createRuntimeBannerKey(
@@ -344,6 +348,7 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
       (mode === 'action' || request === revision) &&
       !isVersionD() &&
       lang === getLobbyBannerLang() &&
+      isPrivateDomainMode() === isChannelPackage &&
       (!isChannelPackage || gameStore.isRealUser === hasRealUser)
     if (!isCurrent()) return null
 
@@ -357,19 +362,19 @@ export function useLobbyBannerImages(forcedVariant?: LobbyBannerVariant): {
     }
     if (!pending) {
       // 渠道包调用 before-login CMS 时传渠道 club_id；官方包不传，只取平台配置。
-      const cmsScope: CmsBannerScope = hasChannelClub
+      const cmsScope: CmsBannerScope = isChannelPackage
         ? { type: 'channel-club', clubId: channelClubId }
-        : !hasRealUser && !isChannelPackage && OFFICIAL_GUEST_BANNER_MODE === 'default-club'
+        : !hasRealUser && OFFICIAL_GUEST_BANNER_MODE === 'default-club'
           ? { type: 'default-club' }
           : { type: 'platform' }
       pending = (async () => {
         // 只有渠道链接才请求俱乐部 banner。平台链接即使账号是俱乐部创始人，也只展示平台 banner。
         const sceneBanners =
-          hasRealUser && hasChannelClub
+          hasRealUser && isChannelPackage
             ? await fetchSceneBanners(lang, displayScene, channelClubId, variant)
             : []
         // 渠道未登录或登录接口无俱乐部 banner 时，传渠道 club_id 请求公开聚合接口；
-        // 返回后精确匹配该俱乐部，没有才回退平台 banner。
+        // 返回后精确匹配该俱乐部，没有则不展示。
         const loaded = sceneBanners.length
           ? sceneBanners
           : await fetchCmsBanners(lang, displayScene, cmsScope, variant)

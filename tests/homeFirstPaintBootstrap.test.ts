@@ -11,6 +11,10 @@ const homeSource = readFileSync(
   new URL('../src/views/home/HomeIndexView.vue', import.meta.url),
   'utf8',
 )
+const classicHomeSource = readFileSync(
+  new URL('../src/views/home/ClassicHomeView.vue', import.meta.url),
+  'utf8',
+)
 
 test('Vue mount is not gated by before-login config or channel landing requests', () => {
   assert.doesNotMatch(entrySource, /ensureGuestGlobalConfig|preparePlatformDomains/)
@@ -23,10 +27,13 @@ test('Vue mount is not gated by before-login config or channel landing requests'
   assert.match(entrySource, /mountH5App\(container\)/)
 })
 
-test('the A/B banner waits for the channel menu and skips the version C/D homepage', () => {
-  assert.match(homeSource, /channelClubReady\.then\(loadHomeBanners\)/)
-  assert.match(homeSource, /if \(isVersionCOrD\.value\) return\s+try \{\s+await fetchLobbyBannerImages\(\)/)
-  assert.match(homeSource, /initialBannersReady\.then\(loadHomeBanners\)/)
+test('the homepage picks an async layout after the channel menu resolves', () => {
+  assert.match(homeSource, /if \(!isChannelPackage\.value\) return true/)
+  assert.match(homeSource, /return userInfoStore\.isChannelDefaultClubResolved/)
+  assert.match(homeSource, /defineAsyncComponent\(\(\) => import\('\.\/ClassicHomeView\.vue'\)\)/)
+  assert.match(homeSource, /<ClassicHomeView\s+v-else-if="isHomeLayoutReady"/)
+  assert.doesNotMatch(homeSource, /home-default-sections/)
+  assert.match(classicHomeSource, /waitForH5FirstPaint\(\)\.then\(loadBanners\)/)
 })
 
 test('home defers session bootstrap until first paint and validates it before loading lists', () => {
@@ -43,8 +50,10 @@ test('home defers session bootstrap until first paint and validates it before lo
 })
 
 test('official zones render immediately while channel lists wait for resolved data', () => {
-  assert.match(homeSource, /if \(!isChannelPackage\.value\) \{\s*return 'zones'/)
-  assert.match(homeSource, /v-else-if="showOfficialHomeSections \|\| homeContentReady"/)
-  assert.match(homeSource, /v-if="homeContentReady && homeContentMode === 'mtt'"/)
-  assert.match(homeSource, /v-else-if="homeContentReady && homeContentMode === 'poker'"/)
+  assert.match(classicHomeSource, /if \(!isChannelPackage\.value\) \{\s*return 'zones'/)
+  assert.match(classicHomeSource, /v-else-if="showOfficialHomeSections \|\| ready"/)
+  assert.match(classicHomeSource, /v-if="ready && homeContentMode === 'mtt'"/)
+  assert.match(classicHomeSource, /v-else-if="ready && homeContentMode === 'poker'"/)
+  assert.match(classicHomeSource, /defineAsyncComponent\(\(\) => import\('\.\/ClassicHomeZones\.vue'\)\)/)
+  assert.doesNotMatch(classicHomeSource, /game_zone_poker_lg/)
 })

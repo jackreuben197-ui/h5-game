@@ -1,12 +1,20 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+} from 'vue'
 import type { ExtendGameRecord } from '@/api/casino'
 import type { MttListRecord, RoomRecord } from '@/api/models/roomcenter'
 import { buildWaterfallColumns, type LobbyCard } from '@/features/channelC/model'
 import ChannelCPokerCard from './ChannelCPokerCard.vue'
-import ChannelDPokerCard from './ChannelDPokerCard.vue'
 import ChannelCMttCard from './ChannelCMttCard.vue'
 import ChannelCGameCard from './ChannelCGameCard.vue'
+
+const ChannelDPokerCard = defineAsyncComponent(() => import('./ChannelDPokerCard.vue'))
 
 const props = defineProps<{
   cards: readonly LobbyCard[]

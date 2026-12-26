@@ -1,3 +1,5 @@
+import { StoreGroup, storeString } from './crashIO.ts'
+
 const KEY_PREFIX = 'dzpk_h5_'
 
 function clearPrefixedStorage(storage: Storage): void {
@@ -18,7 +20,8 @@ export const localStore = {
   // 统一写入 JSON 字符串，避免字符串/对象混存导致解析不一致。
   setItem(key: string, value: unknown): void {
     const safeValue = value === undefined ? null : value
-    window.localStorage.setItem(this.keyPre + key, JSON.stringify(safeValue))
+    storeString(window.localStorage, this.keyPre + key, JSON.stringify(safeValue),
+      key === 'MTT_LIST_CACHE' ? StoreGroup.Matches : StoreGroup.Settings)
   },
 
   getItem<T = unknown>(key: string, defaultValue: T | null = null): T | null {
@@ -65,6 +68,6 @@ export const dzpkPersistStorage: Storage = {
     window.localStorage.removeItem(KEY_PREFIX + key)
   },
   setItem(key: string, value: string): void {
-    window.localStorage.setItem(KEY_PREFIX + key, value)
+    storeString(window.localStorage, KEY_PREFIX + key, value, StoreGroup.Persisted)
   },
 }

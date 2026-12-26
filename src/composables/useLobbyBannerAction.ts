@@ -4,7 +4,6 @@ import { useLobbyBannerMatch } from '@/composables/useLobbyBannerMatch'
 import { t } from '@/i18n'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
 import { stageMttDetailForNavigation } from '@/utils/mttDetailHandoff'
-import { useCachedImage } from '@/utils/imageCache'
 
 /**
  * Banner 关联内容的打开逻辑：先刷新配置，再按关联类型展示海报或跳转比赛详情。
@@ -16,9 +15,9 @@ export function useLobbyBannerAction(refresh: () => RefreshLobbyBanner) {
   const busy = ref(false)
   const posterOpen = ref(false)
   const currentBanner = shallowRef<LobbyBanner | undefined>()
-  const posterSrc = useCachedImage(() => {
+  const posterSrc = computed(() => {
     const association = currentBanner.value?.association
-    return association?.type === 'poster' ? association.url : ''
+    return posterOpen.value && association?.type === 'poster' ? association.url : ''
   })
   const actionLabel = computed(() => {
     const association = currentBanner.value?.association

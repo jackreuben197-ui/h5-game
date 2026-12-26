@@ -1006,7 +1006,7 @@
           var channel = (new URLSearchParams(hashQuery).get('channel') || '').trim()
             || (url.searchParams.get('channel') || '').trim()
           var cached = JSON.parse(window.localStorage.getItem('dzpk_h5_OFFICIAL_STARTUP_BRAND') || 'null')
-          if (cached && cached.key === JSON.stringify([url.origin, channel]) && typeof cached.label === 'string') {
+          if (channel && cached && cached.key === JSON.stringify([url.origin, channel]) && typeof cached.label === 'string') {
             var icon = new URL(cached.iconUrl)
             if (icon.protocol === 'https:' || icon.protocol === 'http:') {
               var logo = screen.querySelector('.h5-startup-screen__logo')

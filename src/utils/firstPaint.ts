@@ -1,4 +1,8 @@
+import { ref, watch } from 'vue'
+import type { Router } from 'vue-router'
+
 let firstPaintPromise: Promise<void> | null = null
+const homeMounted = ref(false)
 
 /**
  * 等待 Vue 首屏至少完成一次绘制。
@@ -28,4 +32,27 @@ export function waitForH5FirstPaint(): Promise<void> {
   })
 
   return firstPaintPromise
+}
+
+export function markH5HomeMounted(): void {
+  homeMounted.value = true
+}
+
+/** 等待首个路由实际绘制。首页的渠道版本可能在路由就绪后才挂载。 */
+export async function waitForH5RoutePaint(router: Router): Promise<void> {
+  await router.isReady()
+  const screenMounted = () => router.currentRoute.value.name !== 'lobby' || homeMounted.value
+  if (!screenMounted()) {
+    await new Promise<void>((resolve) => {
+      const stop = watch(screenMounted, (mounted) => {
+        if (!mounted) return
+        stop()
+        resolve()
+      }, { flush: 'post' })
+    })
+  }
+
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()))
+  })
 }

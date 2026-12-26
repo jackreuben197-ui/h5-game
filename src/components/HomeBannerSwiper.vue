@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import type { SwipeInstance } from 'vant'
-import { useCachedImages } from '@/utils/imageCache'
 import ThemeQuickSwitch from '@/components/ThemeQuickSwitch.vue'
 import LobbyBannerImage from '@/components/LobbyBannerImage.vue'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
@@ -19,8 +18,7 @@ const props = withDefaults(
 
 // 首次服务端结果返回前保持空白占位，不展示默认图或持久化旧图；默认图由调用方决定。
 const displayBanners = computed(() => props.banners.filter((banner) => Boolean(banner.imageUrl?.trim())))
-const cachedImages = useCachedImages(() => displayBanners.value.map((banner) => banner.imageUrl))
-const isSwipeEnabled = computed(() => cachedImages.value.length > 1)
+const isSwipeEnabled = computed(() => displayBanners.value.length > 1)
 const swipe = ref<SwipeInstance>()
 const mouseDrag = ref<{ id: number; x: number; y: number } | null>(null)
 const suppressClick = ref(false)
@@ -70,7 +68,7 @@ function guardBannerClick(event: MouseEvent) {
 </script>
 
 <template>
-  <div class="home-banner" :class="{ 'is-loaded': cachedImages.length > 0 }">
+  <div class="home-banner" :class="{ 'is-loaded': displayBanners.length > 0 }">
     <Transition name="banner-fade" mode="out-in">
       <van-swipe
         v-if="isSwipeEnabled"
@@ -78,6 +76,7 @@ function guardBannerClick(event: MouseEvent) {
         ref="swipe"
         class="home-banner__swipe"
         loop
+        lazy-render
         touchable
         :autoplay="mouseDrag ? 0 : 3000"
         @touchstart.capture="suppressClick = false"
@@ -94,7 +93,7 @@ function guardBannerClick(event: MouseEvent) {
         >
           <LobbyBannerImage
             class="home-banner__img"
-            :src="cachedImages[index]!"
+            :src="banner.imageUrl"
             :banner="banner"
             :refresh="refresh"
             :alt="alt"
@@ -113,10 +112,10 @@ function guardBannerClick(event: MouseEvent) {
         </template>
       </van-swipe>
       <LobbyBannerImage
-        v-else-if="cachedImages.length === 1"
+        v-else-if="displayBanners.length === 1"
         key="single"
         class="home-banner__img"
-        :src="cachedImages[0]!"
+        :src="displayBanners[0]!.imageUrl"
         :banner="displayBanners[0]"
         :refresh="refresh"
         :alt="alt"

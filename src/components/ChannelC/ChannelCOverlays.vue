@@ -1,21 +1,23 @@
 <script setup lang="ts">
 import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue'
 import { requireRealUser } from '@/session/realUserGate'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelCActionVisible } from '@/features/channelC/activityEntries'
 import { useTribeRewardStore } from '@/stores/tribeReward'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
-import ClubNoticeDialog from '@/components/Club/ClubNoticeDialog.vue'
 import { useClubNoticePopup } from '@/composables/useClubNoticePopup'
 import { useDailyHandRewardRefresh } from '@/composables/useDailyHandRewardRefresh'
 import type { ChannelCAction, RewardKind } from '@/features/channelC/rewards'
-import ChannelCGameRewards from './ChannelCGameRewards.vue'
-import ChannelCRechargeRewards from './ChannelCRechargeRewards.vue'
-import ChannelCInviteRewards from './ChannelCInviteRewards.vue'
+
+const ClubNoticeDialog = defineAsyncComponent(() => import('@/components/Club/ClubNoticeDialog.vue'))
+const ChannelCGameRewards = defineAsyncComponent(() => import('./ChannelCGameRewards.vue'))
+const ChannelCRechargeRewards = defineAsyncComponent(() => import('./ChannelCRechargeRewards.vue'))
+const ChannelCInviteRewards = defineAsyncComponent(() => import('./ChannelCInviteRewards.vue'))
 
 const props = defineProps<{
+  action: { key: ChannelCAction }
   clubId: number
   tribeId: number
   clubName: string
@@ -23,6 +25,8 @@ const props = defineProps<{
   tournamentName: string
 }>()
 const active = ref<RewardKind | null>(null)
+const loadedRewards = reactive(new Set<RewardKind>())
+const noticeRequested = ref(false)
 const rewards = useTribeRewardStore()
 const game = useGameStore()
 const user = useUserInfoStore()
@@ -55,6 +59,7 @@ function open(action: ChannelCAction) {
     return
   if (!isChannelCActionVisible(action, user.channelDefaultClub)) return
   if (action === 'notice') {
+    noticeRequested.value = true
     void openNotice(props.clubId, props.announcement)
   } else if (action === 'support') {
     openGlobalCustomerServiceChat({
@@ -63,6 +68,7 @@ function open(action: ChannelCAction) {
       tribeId: props.tribeId,
     })
   } else if (requireRealUser(() => open(action))) {
+    loadedRewards.add(action)
     active.value = action
   }
 }
@@ -95,17 +101,19 @@ watch(
   () => loadRewards(true),
 )
 
-defineExpose({ open })
+watch(() => props.action, (action) => open(action.key), { immediate: true })
 </script>
 
 <template>
   <ClubNoticeDialog
+    v-if="noticeRequested"
     v-model:show="showNotice"
     :club-name="clubName"
     :notice="notices"
     :show-ignore="false"
   />
   <ChannelCGameRewards
+    v-if="loadedRewards.has('game')"
     v-model:show="showGame"
     :tournament-name="tournamentName"
     :groups="rewards.presentation.groups"
@@ -114,6 +122,7 @@ defineExpose({ open })
     @retry="loadRewards()"
   />
   <ChannelCRechargeRewards
+    v-if="loadedRewards.has('recharge')"
     v-model:show="showRecharge"
     :tournament-name="tournamentName"
     :data="rewards.presentation.recharge"
@@ -122,6 +131,7 @@ defineExpose({ open })
     @retry="loadRewards()"
   />
   <ChannelCInviteRewards
+    v-if="loadedRewards.has('invite')"
     v-model:show="showInvite"
     :data="rewards.presentation.invite"
     :loading="rewards.loading"

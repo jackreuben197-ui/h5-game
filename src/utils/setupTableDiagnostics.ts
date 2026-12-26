@@ -19,6 +19,8 @@ const errors = ['Error', 'TypeError', 'RangeError', 'ReferenceError', 'SyntaxErr
 const limits: Record<DxEvent, number[]> = {
   'dx.mode': [15], 'dx.special': [4, 3, 7, 3600000], 'dx.panels': [131071],
   'dx.entry': [3], 'dx.leave': [8, 255], 'dx.link': [2],
+  // Menu leave step and prompt kind. Only dx.leave changes the recorded departure reason.
+  'dx.leaveStep': [5, 6],
   'dx.deal': [3], 'dx.winner': [3], 'dx.clear': [3], 'dx.release': [1],
   'dx.resources': [4, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000],
   'dx.scene': [4, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535],
@@ -42,7 +44,7 @@ function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[]
     !bounds.every((max, i) => Number.isSafeInteger(values[i]) && values[i] >= 0 && values[i] <= max)) return false
   if (event === 'dx.perf') return values[0] > 0
   if (event === 'dx.special') return values[0] > 0 && values[1] > 0 && values[2] > 0
-  if (event === 'dx.entry' || event === 'dx.leave' || event === 'dx.link') return values[0] > 0
+  if (event === 'dx.entry' || event === 'dx.leave' || event === 'dx.leaveStep' || event === 'dx.link') return values[0] > 0
   if (event === 'dx.countdown') return values[0] > values[1]
   return true
 }

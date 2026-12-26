@@ -12,7 +12,7 @@ let session = ''
 let sequence = 0
 
 export type DxEvent = 'dx.deal' | 'dx.winner' | 'dx.clear' | 'dx.cards' | 'dx.payout' | 'dx.sample' | 'dx.release'
-  | 'dx.mode' | 'dx.special' | 'dx.panels' | 'dx.entry' | 'dx.leave' | 'dx.link'
+  | 'dx.mode' | 'dx.special' | 'dx.panels' | 'dx.entry' | 'dx.leave' | 'dx.leaveStep' | 'dx.link'
   | 'dx.perf' | 'dx.countdown'
   | 'dx.resources' | 'dx.scene' | 'dx.board' | 'dx.bet' | 'dx.fold' | 'dx.collect'
   | 'dx.cancel' | 'dx.asset' | 'dx.load' | 'dx.sound' | 'dx.build'

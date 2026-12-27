@@ -151,7 +151,7 @@ async function runPostAuthSync(
     try {
       const cached = await readClubListCache(gameStore.loginUserId)
       if (cached.length && !userInfoStore.clubList.length) {
-        userInfoStore.setClubList(cached)
+        userInfoStore.setClubList(cached, true)
         forwardUserClubToCocos({ code: 0, message: '', data: cached })
       }
     } catch (error) {

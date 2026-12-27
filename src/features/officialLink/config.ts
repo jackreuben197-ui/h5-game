@@ -1,4 +1,5 @@
 import type { OfficialLinkConfig } from '../../api/models/config'
+import { normalizeAppDownloadUrl } from '../../utils/appDownloadUrl.ts'
 
 export function readOfficialChannel(href: string): string {
   try {
@@ -82,6 +83,7 @@ export function normalizeOfficialLink(value: unknown): OfficialLinkConfig {
     desktop_name: typeof config.desktop_name === 'string' ? config.desktop_name.trim() : '',
     desktop_icon: imageUrl(config.desktop_icon),
     lobby_icon: config.version === 'B' ? imageUrl(config.lobby_icon) : '',
+    app_download_url: normalizeAppDownloadUrl(config.app_download_url),
     ...activity,
     club_id: positiveId(config.club_id),
     lobby_wallet_tribe_id: walletClubId ? positiveId(config.lobby_wallet_tribe_id) : 0,

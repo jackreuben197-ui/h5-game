@@ -18,6 +18,7 @@ import {
 import { createLogger } from '@/utils/logger'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 import { filterH5DisplayByScope } from '@/utils/h5DisplayScope'
+import { useAppDownload } from '@/composables/useAppDownload'
 import { useWebAppBranding } from '@/composables/useWebAppBranding'
 import { recordDebugEvent } from '@/utils/debugCapture'
 import { t } from '@/i18n'
@@ -29,6 +30,7 @@ const downloadApp = ref<MiscH5DisplayDownloadApp>({})
 const loading = ref(true)
 
 const { branding, prepareWebClip } = useWebAppBranding()
+const { downloadWithEntryConfig } = useAppDownload()
 const appName = computed(() => branding.value.label)
 const appTitle = computed(
   () => downloadApp.value.title || t('UILanding_Text8') + "，" + t('UILanding_Text9') + "，" + t('UILanding_Text10'),
@@ -57,13 +59,15 @@ const highlights = [
 ]
 
 // ==================== 下载 / 添加桌面（逻辑对齐 BridgeNotificationPanel 步骤1） ====================
-function onDownload(): void {
-  const url = downloadApp.value.download_url
-  if (url) {
-    window.open(url, '_blank')
-  } else {
-    showToast(t('UILanding_Not'))
-  }
+async function onDownload(): Promise<void> {
+  await downloadWithEntryConfig(() => {
+    const url = downloadApp.value.download_url
+    if (url) {
+      window.open(url, '_blank')
+    } else {
+      showToast(t('UILanding_Not'))
+    }
+  })
 }
 
 async function onAddToHomeScreen(): Promise<void> {

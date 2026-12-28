@@ -10,6 +10,8 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
     isPartnerFeatureHidden: () => state.hideDownload,
   });
   export const useWebAppBranding = () => ({});
+  export const useAppConfigStore = () => ({});
+  export const useUserInfoStore = () => ({});
   export const t = key => key;
   export const state = { isPartnerUser: false, partnerTable: false, hideDownload: false,
     isClubEntry: false, today: '2026-12-04', storage: new Map(), calls: [], panels: [],
@@ -27,6 +29,7 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
   export const isChannelPackageHost = () => state.isClubEntry;
   export const isPrivateDomainMode = () => state.isClubEntry;
   export const isTelegramClubContext = () => false;
+  export const parseInviteParamsFromLocation = () => ({ inviteCode: '' });
   export const getLocalDateKey = () => state.today;
   export const openBridgePanel = payload => state.panels.push(payload);
   export const subscribeCocosMessages = () => () => {};
@@ -36,6 +39,8 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
 `)}`
 const mocked = new Set([
   '@/stores/game',
+  '@/stores/appConfig',
+  '@/stores/userInfo',
   '@/composables/useWebAppBranding',
   '@/i18n',
   '@/api/http',

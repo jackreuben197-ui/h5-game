@@ -8,6 +8,7 @@ type LobbyAction = ChannelCAction | 'shop'
 
 defineProps<{
   official?: boolean
+  hideThemeSwitch?: boolean
   actions: readonly { key: LobbyAction; label: string; dark: string; light: string }[]
 }>()
 defineEmits<{ action: [action: LobbyAction] }>()
@@ -37,7 +38,7 @@ const { isDark } = useTheme()
       </button>
       <slot />
     </div>
-    <ChannelCThemeSwitch />
+    <ChannelCThemeSwitch v-if="!hideThemeSwitch" />
   </div>
 </template>
 
@@ -52,6 +53,7 @@ const { isDark } = useTheme()
 }
 .c-quick-actions {
   display: grid;
+  align-items: start;
   width: 6.7rem;
   min-width: 0;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -82,6 +84,7 @@ const { isDark } = useTheme()
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.103rem;
   padding: 0;
   border: 0;
@@ -116,6 +119,7 @@ const { isDark } = useTheme()
 .c-quick-icon {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 0.872rem;
   height: 0.872rem;
 

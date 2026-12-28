@@ -50,8 +50,15 @@ const mttListStore = useMttListStore()
 const casinoStore = useCasinoStore()
 const appConfigStore = useAppConfigStore()
 const gameStore = useGameStore()
-const { isChannelPackage, isVersionB, isVersionC, isVersionD, isVersionCOrD, showVersionDMatchTab } =
-  useChannelBottomMenu()
+const {
+  isChannelPackage,
+  isVersionB,
+  isVersionC,
+  isVersionD,
+  isVersionDNoBottomNav,
+  isVersionCOrD,
+  showVersionDMatchTab,
+} = useChannelBottomMenu()
 const isOfficialNewHome = computed(
   () => !isChannelPackage.value && appConfigStore.h5HomeVersion === 1,
 )
@@ -103,9 +110,10 @@ const requestedHomeSection = computed<'mtt' | 'poker' | null>(() => {
   return rawSection === 'mtt' || rawSection === 'poker' ? rawSection : null
 })
 watch(
-  [isVersionCOrD, isVersionD, showVersionDMatchTab, requestedHomeSection],
-  ([versionCOrD, versionD, showMatchTab, section]) => {
+  [isVersionCOrD, isVersionD, isVersionDNoBottomNav, showVersionDMatchTab, requestedHomeSection],
+  ([versionCOrD, versionD, noBottomNav, showMatchTab, section]) => {
     if (versionCOrD && section) {
+      if (noBottomNav) return
       if (versionD && section === 'mtt' && !showMatchTab) return
       void router.replace({ name: section === 'poker' ? 'channel-c-poker' : 'channel-c-mtt' })
     }

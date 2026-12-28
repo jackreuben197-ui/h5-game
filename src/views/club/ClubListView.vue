@@ -306,7 +306,7 @@ async function loadMyClubList(force = false): Promise<void> {
   if (!userInfoStore.clubList.length && userId) {
     const cached = await readClubListCache(userId)
     if (cached.length && !userInfoStore.clubList.length) {
-      userInfoStore.setClubList(cached)
+      userInfoStore.setClubList(cached, true)
     }
   }
 

@@ -29,7 +29,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   close: []
-  success: []
+  success: [orderNo: string]
   unfinishedOrder: []
 }>()
 
@@ -172,7 +172,7 @@ async function handleRegister() {
       paymentUrl.value = ((res.data as any).payment_url || (res.data as any).payUrl || (res.data as any).qrCode || '') as string
       step.value = 2
       startTimer()
-      emit('success')
+      emit('success', orderNo.value)
     } else if (res.code === 20066 || res.code === 90016) {
       emit('unfinishedOrder')
     } else {

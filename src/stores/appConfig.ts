@@ -46,6 +46,7 @@ import {
 interface AppConfigState {
   officialLink: OfficialLinkConfig
   officialLinkReady: boolean
+  officialLinkKey: string
   officialActivityKey: string
   globalConfig: GlobalConfigData | null
   platformDomainsReady: boolean
@@ -143,6 +144,7 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
   state: (): AppConfigState => ({
     officialLink: normalizeOfficialLink(null),
     officialLinkReady: !readOfficialChannel(getEntryLocation().href),
+    officialLinkKey: officialActivityCacheKey(getEntryLocation().href),
     officialActivityKey: '',
     globalConfig: null,
     platformDomainsReady: false,
@@ -230,7 +232,7 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
         await guestGlobalConfigPromise
         return this.ensureGuestGlobalConfig(forceRefresh, silent)
       }
-      if (this.globalConfig && this.officialLinkReady && !forceRefresh) {
+      if (this.globalConfig && this.officialLinkReady && this.officialLinkKey === key && !forceRefresh) {
         return true
       }
       if (!guestGlobalConfigPromise) {
@@ -247,6 +249,7 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
             const inner = response.data.data as Record<string, unknown> | undefined
             const officialLink = normalizeOfficialLink(response.data.official_link ?? inner?.official_link)
             this.officialLink = officialLink
+            this.officialLinkKey = key
             this.officialLinkReady = true
             this.officialActivityKey = key
             void writePublicCache(PUBLIC_STORE_OFFICIAL_ACTIVITY, normalizeOfficialActivity(officialLink), key)
@@ -307,12 +310,14 @@ export const useAppConfigStore = defineStore('h5-appConfig-store', {
         })
       return liveWinsRefreshPromise
     },
-    async ensurePlatformDomainsReady(): Promise<boolean> {
+    async ensurePlatformDomainsReady(silent = false): Promise<boolean> {
       // 本次会话以服务端列表为准，避免旧缓存误判新加入的平台域名。
-      if (!this.platformDomainsReady || !this.officialLinkReady) {
-        await this.ensureGuestGlobalConfig(true)
+      const isReady = () => this.platformDomainsReady && this.officialLinkReady &&
+        this.officialLinkKey === officialActivityCacheKey(getEntryLocation().href)
+      if (!isReady()) {
+        await this.ensureGuestGlobalConfig(true, silent)
       }
-      return this.platformDomainsReady && this.officialLinkReady
+      return isReady()
     },
     // 登录态下每个 token 会话至少确认一次服务端最新配置；并发调用共享同一请求。
     async ensureFreshGlobalConfig(sessionKey: string): Promise<boolean> {

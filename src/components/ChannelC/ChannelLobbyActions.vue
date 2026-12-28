@@ -34,6 +34,17 @@ const emit = defineEmits<{ action: [action: ChannelCAction] }>()
 const { isDark } = useTheme()
 const user = useUserInfoStore()
 const gameStore = useGameStore()
+const isApiV3 = computed(() => Boolean(props.versionD && gameStore.partnerBottomNavCount === 0))
+const activityClub = computed(() => {
+  if (!isApiV3.value) return user.channelDefaultClub
+  const candidates = [user.currentJoinedClub, user.currentClub, user.channelDefaultClub]
+  return (
+    candidates.find((club) => club && club.activity_entries) ??
+    user.currentJoinedClub ??
+    user.currentClub ??
+    user.channelDefaultClub
+  )
+})
 const actions: Array<{ key: ChannelCAction; label: string; dark: string; light: string }> = [
   { key: 'game', label: 'UIChannelC_GameRewardShort', dark: gameDark, light: gameLight },
   { key: 'notice', label: 'UIChannelC_Announcements', dark: noticeDark, light: noticeLight },
@@ -43,11 +54,13 @@ const actions: Array<{ key: ChannelCAction; label: string; dark: string; light: 
 ]
 
 const visibleActions = computed(() =>
-  props.versionD
+  props.versionD && !isApiV3.value
     ? []
     : actions.filter(
         (action) =>
-          isChannelCActionVisible(action.key, user.channelDefaultClub) &&
+          isChannelCActionVisible(action.key, activityClub.value, {
+            ignoreMenuCheck: isApiV3.value,
+          }) &&
           !gameStore.isPartnerFeatureHidden(
             action.key === 'support'
               ? 'customer_service'
@@ -59,8 +72,8 @@ const visibleActions = computed(() =>
 )
 const showShareInvite = computed(
   () =>
-    !props.versionD &&
-    isChannelCActionVisible('share', user.channelDefaultClub) &&
+    (!props.versionD || isApiV3.value) &&
+    isChannelCActionVisible('share', activityClub.value, { ignoreMenuCheck: isApiV3.value }) &&
     !gameStore.isPartnerFeatureHidden('invite'),
 )
 const showQuickRow = computed(() => visibleActions.value.length > 0 || showShareInvite.value)
@@ -74,6 +87,7 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
   <LobbyQuickActions
     v-if="showQuickRow"
     :actions="visibleActions"
+    :hide-theme-switch="isApiV3"
     @action="
       (action) => {
         if (action !== 'shop') emit('action', action)
@@ -86,7 +100,7 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
       :icon="isDark ? inviteShareDark : inviteShareLight"
     />
   </LobbyQuickActions>
-  <div v-if="showBanner" class="c-banner-wrap" :class="{ 'c-banner-wrap--d': versionD }">
+  <div v-if="showBanner" class="c-banner-wrap" :class="{ 'c-banner-wrap--d': versionD && !isApiV3 }">
     <CasinoPromoBanner
       class="c-banner"
       :banners="banners"

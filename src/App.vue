@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { peekPartnerLaunchParams } from '@/session/partnerParams'
-import { computed, defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { H5_LOGIN_CONTEXT } from '@bridge-protocol'
 import GlobalCsOrderFloat from '@/components/GlobalCsOrderFloat/GlobalCsOrderFloat.vue'
@@ -8,6 +8,9 @@ import TelegramClubJoinModal from '@/components/Dialog/TelegramClubJoinModal.vue
 import GameLaunchFallbackModal from '@/components/Dialog/GameLaunchFallbackModal.vue'
 import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
+import { refreshAccountBalances } from '@/session/balanceSync'
+import { setupForegroundSync, subscribeForegroundSync } from '@/session/foregroundSync'
+import { subscribeRechargeOrderSucceeded } from '@/features/rechargeReward/channel'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
 import GlobalDownloadFloat from '@/components/GlobalDownloadFloat/GlobalDownloadFloat.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
@@ -26,6 +29,19 @@ const keptAliveRouteViews = computed<string[]>(() => {
   const isWalletRoute =
     route.matched.length === 1 && (route.path === '/wallet' || route.path.startsWith('/wallet/'))
   return isMainLayoutRoute || isWalletRoute || standaloneTab.value ? ['MainLayoutView'] : []
+})
+
+const stopForegroundSync = setupForegroundSync()
+const stopBalanceRecovery = subscribeForegroundSync(({ reason }) =>
+  refreshAccountBalances(reason === 'ws-reconnected' || reason === 'online'),
+)
+const stopRechargeBalanceSync = subscribeRechargeOrderSucceeded(() => {
+  void refreshAccountBalances(true)
+})
+onBeforeUnmount(() => {
+  stopRechargeBalanceSync()
+  stopBalanceRecovery()
+  stopForegroundSync()
 })
 
 watch(

@@ -16,11 +16,15 @@ import iconBoxBag from '@/assets/icons/icon_box_bag.png'
 import iconBoxComment from '@/assets/icons/icon_box_comment.png'
 import iconBoxSetting from '@/assets/icons/icon_box_setting.png'
 import iconBoxDownload from '@/assets/icons/icon_box_download_app.png'
+import iconChip from '@/assets/icons/icon_chip_red.png'
 import iconShop from '@/assets/icons/icon_shop.png'
 import defaultAvatar from '@/assets/images/default_avatar.png'
+import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import ProfileCard from '@/components/ProfileCard/ProfileCard.vue'
 import { useAppDownload } from '@/composables/useAppDownload'
 import { isChannelDiamondFreeMode, isPrivateDomainMode } from '@/utils/channelPackage'
+import { formatUC } from '@/utils/roomVisibility'
 import { requireRealUser } from '@/session/realUserGate'
 import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 
@@ -28,6 +32,7 @@ const router = useRouter()
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = isPrivateDomainMode()
+const { isVersionDNoBottomNav } = useChannelBottomMenu()
 const { canShowDownloadEntry, preloadDownloadAppData, triggerAppDownload } = useAppDownload()
 const hideDiamondElements = computed(
   () => isChannelDiamondFreeMode() || gameStore.isPartnerFeatureHidden('diamond'),
@@ -141,12 +146,17 @@ onMounted(() => {
   }
 })
 
+function goBackHome(): void {
+  void router.push('/home')
+}
+
 const displayUser = computed(() => {
   if (!gameStore.isRealUser) {
     return {
       nickname: t('UIGuest_Text8'),
       userID: '-',
       avatar: defaultAvatar,
+      gold: 0,
       diamond: 0,
     }
   }
@@ -154,14 +164,40 @@ const displayUser = computed(() => {
     nickname: userInfoStore.userInfo?.user.nickname || gameStore.loginNickname || '-',
     userID: userInfoStore.userInfo?.user.un_id || gameStore.loginUserId || '-',
     avatar: userInfoStore.userInfo?.user.avatar || defaultAvatar,
+    gold: userInfoStore.clubList.reduce((sum, club) => sum + (Number(club.user_gold) || 0), 0),
     diamond: userInfoStore.userInfo?.user.diamonds ?? 0,
   }
 })
 </script>
 
 <template>
-  <div class="page-shell mine-page" :class="{ 'mine-page--channel': isChannelPackage }">
-    <div v-if="!isChannelPackage" class="title-bar main-primary-header">
+  <div
+    class="page-shell mine-page"
+    :class="{ 'mine-page--channel': isChannelPackage && !isVersionDNoBottomNav }"
+  >
+    <HeaderBack
+      v-if="isVersionDNoBottomNav"
+      :title="t('UIMine_title')"
+      extra-padding
+      @back="goBackHome"
+    >
+      <template v-if="!hideDiamondElements" #right>
+        <div
+          v-partner-feature="'shop'"
+          class="currency-info main-primary-currency"
+          @click="goToMineShop"
+        >
+          <div class="icon-diamond">
+            <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
+          </div>
+          <div class="num">{{ displayUser.diamond }}</div>
+          <div class="icon-recharge">
+            <img :src="iconAdd" :alt="t('UIMine_WalletAdd_EjPOTlsz')" />
+          </div>
+        </div>
+      </template>
+    </HeaderBack>
+    <div v-else-if="!isChannelPackage" class="title-bar main-primary-header">
       <div class="title">{{ t('UIMine_title') }}</div>
       <div
         v-partner-feature="'shop'"
@@ -186,14 +222,24 @@ const displayUser = computed(() => {
       :user-id="String(displayUser.userID)"
       @avatar-click="goToProfileEdit"
     >
-      <template v-if="!hideDiamondElements" #bottom>
+      <template v-if="!hideDiamondElements || isVersionDNoBottomNav" #bottom>
         <div class="left-board">
-          <div class="currency">
+          <div v-if="isVersionDNoBottomNav" class="currency">
+            <img class="icon-currency" :src="iconChip" alt="gold" />
+            <div class="num">{{ formatUC(displayUser.gold) }}</div>
+          </div>
+          <div v-if="!hideDiamondElements" class="currency">
             <img class="icon-currency" :src="iconDiamond" alt="diamond" />
             <div class="num">{{ displayUser.diamond.toLocaleString() }}</div>
           </div>
         </div>
-        <button v-partner-feature="'shop'" class="button" type="button" @click="goToMineShop">
+        <button
+          v-if="!hideDiamondElements"
+          v-partner-feature="'shop'"
+          class="button"
+          type="button"
+          @click="goToMineShop"
+        >
           <div v-fit-text="{ maxLines: 1 }" class="text">{{ t('UIHappyShop_ActivityShop') }}</div>
           <div class="round-icon">
             <img :src="iconShop" alt="我的商城" />
@@ -246,6 +292,10 @@ const displayUser = computed(() => {
         line-height: 120%;
         font-weight: 500;
         font-family: var(--font-family-SF);
+
+        @include version-d-light {
+          color: #fff;
+        }
       }
     }
   }

@@ -1,5 +1,4 @@
-import type { AxiosRequestConfig } from 'axios'
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   MessageRednumRequest,
@@ -83,14 +82,10 @@ export async function postMsgMessageTodoApi(
 // 对齐 cocos WebMsgMessageTodoAllInfo.API
 export async function postMsgMessageTodoAllInfoApi(
   payload: MsgMessageTodoAllInfoRequest = {} as MsgMessageTodoAllInfoRequest,
-  options: AxiosRequestConfig & { suppressBusinessToast?: boolean } = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<MsgMessageTodoAllInfoResponseData>> {
   const endpoint = '/msg/message/todo/all_info'
-  const response = await http.post<ApiResponse<MsgMessageTodoAllInfoResponseData>>(
-    endpoint,
-    payload,
-    options,
-  )
+  const response = await http.post<ApiResponse<MsgMessageTodoAllInfoResponseData>>(endpoint, payload, options)
   return response.data
 }
 

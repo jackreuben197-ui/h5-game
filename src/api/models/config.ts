@@ -205,6 +205,7 @@ export interface OfficialLinkConfig {
   desktop_name: string
   desktop_icon: string
   lobby_icon: string
+  app_download_url: string
   tribe_id: number
   club_id: number
   lobby_wallet_tribe_id: number

@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { useChannelClubAccess } from '@/composables/useChannelClubAccess'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
+import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { useGameStore } from '@/stores/game'
 import { t } from '@/i18n'
 import chipIcon from '@/assets/icons/icon_chip_red.png'
 
+const router = useRouter()
 const game = useGameStore()
 const { isChannelPackage, clubBalance } = useChannelClubAccess()
 
@@ -13,10 +17,36 @@ const balanceFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 })
 const balanceText = computed(() => balanceFormatter.format(clubBalance.value))
+const { isVersionD, isVersionDNoBottomNav } = useChannelBottomMenu()
+
+const visible = computed(() => (isChannelPackage.value || isVersionD.value) && game.isRealUser)
+const canRecharge = computed(
+  () => isVersionDNoBottomNav.value && !game.isPartnerFeatureHidden('recharge'),
+)
+
+function openRecharge(): void {
+  if (!canRecharge.value) return
+  if (handlePartnerFeatureAction('recharge')) return
+  void router.push('/wallet')
+}
 </script>
 
 <template>
-  <div v-if="isChannelPackage && game.isRealUser" class="club-balance">
+  <button
+    v-if="visible && canRecharge"
+    type="button"
+    class="club-balance club-balance--rechargeable"
+    :aria-label="`${t('Wallet_BalanceLabel')} ${balanceText} ${t('UIGuildFund_RechargeText')}`"
+    @click="openRecharge"
+  >
+    <span class="club-balance__label">
+      <img :src="chipIcon" alt="" aria-hidden="true" />
+      <span>{{ t('Wallet_BalanceLabel') }}</span>
+    </span>
+    <strong class="club-balance__amount">{{ balanceText }}</strong>
+    <span class="club-balance__plus" aria-hidden="true"></span>
+  </button>
+  <div v-else-if="visible" class="club-balance">
     <span class="club-balance__label">
       <img :src="chipIcon" alt="" aria-hidden="true" />
       <span>{{ t('Wallet_BalanceLabel') }}</span>
@@ -145,6 +175,66 @@ html[data-channel-version='d'][data-locale='ja'] {
 
   @include version-d-light {
     color: #487a00;
+  }
+}
+
+.club-balance--rechargeable {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  @include version-d {
+    display: flex;
+    align-items: center;
+    height: 0.82rem;
+    padding: 0 0.15rem 0 0.22rem;
+    border-radius: 0.41rem;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+  }
+
+  @include version-d-light {
+    background: rgba(255, 255, 255, 0.86);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.07);
+  }
+
+  .club-balance__amount {
+    @include version-d {
+      min-width: 0;
+      color: #7dff14;
+    }
+
+    @include version-d-light {
+      color: #2f7d00;
+    }
+  }
+}
+
+.club-balance__plus {
+  position: relative;
+  flex: none;
+  width: 0.44rem;
+  height: 0.44rem;
+  margin-left: 0.12rem;
+  border-radius: 50%;
+  background: #7dff14;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.2rem;
+    height: 0.04rem;
+    border-radius: 0.02rem;
+    background: #0b1402;
+    transform: translate(-50%, -50%);
+  }
+
+  &::after {
+    transform: translate(-50%, -50%) rotate(90deg);
   }
 }
 </style>

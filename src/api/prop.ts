@@ -124,12 +124,14 @@ export async function postPropChatPropUsedApi(
 export async function postPropGoldPriceListApi(
   payload: PropGoldPriceListRequest = {} as PropGoldPriceListRequest,
   clubId?: number,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<PropGoldPriceListData>> {
   const endpoint = '/prop/gold/price/list'
   const xClubId = clubId ?? payload.club_id
   const headers = xClubId != null ? { 'X-Club': String(xClubId) } : undefined
   // 钱包与商城都允许体验账号预览价格/支付渠道；下单操作仍由各自入口拦截真实身份。
   const response = await http.post<ApiResponse<PropGoldPriceListData>>(endpoint, payload, {
+    ...options,
     headers,
     allowGuestAccount: true,
   } satisfies HttpRequestOptionsExt)

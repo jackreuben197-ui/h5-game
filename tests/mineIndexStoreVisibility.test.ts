@@ -83,11 +83,19 @@ async function renderMineIndex(options: {
         return {
           useUserInfoStore: () => ({
             userInfo: { user: { nickname: 'ceshi008', un_id: '96135706', avatar: '', diamonds: 100 } },
+            clubList: [],
           }),
         }
       }
       if (name === '@/utils/theme') return { theme: vue.ref('dark') }
-      if (name === '@/i18n') return { t: (key: string) => key }
+      if (name === '@/i18n') return { t: (key: string) => key, getLocale: () => 'zh' }
+      if (name === '@/utils/roomVisibility') return { formatUC: String }
+      if (name === '@/components/HeaderBack/HeaderBack.vue') {
+        return { __esModule: true, default: vue.defineComponent({ render: () => null }) }
+      }
+      if (name === '@/composables/useChannelBottomMenu') {
+        return { useChannelBottomMenu: () => ({ isVersionDNoBottomNav: vue.ref(false) }) }
+      }
       if (name === '@/components/ProfileCard/ProfileCard.vue') {
         return { __esModule: true, default: ProfileCardStub }
       }

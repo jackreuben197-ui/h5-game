@@ -488,7 +488,7 @@ H5MsgMgr.Instance.on('panelEvent', (payload) => {
 |--------------|------------------------------------------------------------------------|
 | `close`      | `ws.onclose` 被动断开（默认归类）                                       |
 | `heartbeat`  | 连续 5 次心跳无响应（对齐 Unity `_sendCount >= 5`）                     |
-| `visibility` | `document.visibilitychange` → `visible`，且满足 WS 已断开 或 后台累计 ≥ 30s |
+| `visibility` | `visibilitychange` 或 `pageshow` 回到前台时发现连接已断开、后台停留至少 10 秒、从页面往返缓存恢复，或主动探活失败 |
 | `online`     | `window.online` 网络恢复且 WS 未连接                                    |
 | `force`      | Cocos 通过 `wsConnect` 携带 `force: true` 主动要求重连                  |
 
@@ -583,7 +583,7 @@ interface SetHeartbeatModePayload {
 - H5 在桥接模式下独占心跳，Cocos 端 `LobbySession.heartbeatComponent` 不在桥接路径中激活，避免双倍心跳
 - `wsClosed` 仅作日志记录，不再用于触发重连（`wsProxy` 已自动处理）
 - 鉴权失败（token 缺失）会同时触发 `forceToLoginFromWs` 与 `wsReconnectFailed(auth-invalid)`，Cocos 端在该 reason 下不再二次发送 `h5Navigate`
-- 切到后台再回来：浏览器 `ws.readyState` 不能信（长时间挂起后底层 TCP 已断但 readyState 仍是 `OPEN`），因此采用「后台累计 ≥ 30s 一律强制重连」策略（`RECONNECT_AFTER_HIDDEN_MS`），对齐 Unity 在 `OnApplicationPause(false)` + `internetReachability` 轮询下的等价行为
+- 短暂切后台后回前台时立即发送一次心跳探活。后台停留至少 10 秒或从页面往返缓存恢复时会重建连接，即使 `ws.readyState` 仍为 `OPEN`。H5 业务可通过 `subscribeH5WsReconnected` 在重连成功后补拉状态。详见 [前台恢复与断线补偿](../../docs/development/integration.md#19-前台恢复与断线补偿)。
 
 ## 10. 持久化代理（Storage Bridge）
 

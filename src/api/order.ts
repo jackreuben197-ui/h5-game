@@ -106,10 +106,11 @@ export async function postGuildGiveRecycleApi(
 export async function postClubFundOrderListApi(
   payload: ClubFundOrderListRequest = {} as ClubFundOrderListRequest,
   clubId?: number,
-  options: { suppressBusinessToast?: boolean } = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<ClubFundOrderListResponseData>> {
   const endpoint = '/order/club/order_list'
   const response = await http.post<ApiResponse<ClubFundOrderListResponseData>>(endpoint, payload, {
+    ...options,
     xClub: clubId,
     ...options,
   } satisfies HttpRequestOptionsExt)
@@ -268,10 +269,11 @@ export async function postOrderUserRechargeNoApi(
 
 // 对齐 cocos WebOrderUserUsdtOrderList.API
 export async function postOrderUserUsdtOrderListApi(
-  payload: OrderUserUsdtOrderListRequest = {} as OrderUserUsdtOrderListRequest
+  payload: OrderUserUsdtOrderListRequest = {} as OrderUserUsdtOrderListRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OrderUserUsdtOrderListResponseData>> {
   const endpoint = '/order/user/usdt/order/list'
-  const response = await http.post<ApiResponse<OrderUserUsdtOrderListResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<OrderUserUsdtOrderListResponseData>>(endpoint, payload, options)
   return response.data
 }
 

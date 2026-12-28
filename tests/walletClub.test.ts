@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  formatWalletDetailTime,
   resolveWalletClub,
   resolveWalletClubGold,
   resolveWalletClubId,
@@ -32,4 +33,24 @@ test('an unknown explicit club never falls back to another club balance', () => 
 test('wallet club helpers reject invalid ids and balances', () => {
   assert.equal(resolveWalletClubId({ club_id: 0 }), undefined)
   assert.equal(resolveWalletClubGold({ club_id: 38, user_gold: 'invalid' }), 0)
+})
+
+test('wallet detail time formats standard datetime strings as MM-DD HH:mm', () => {
+  assert.equal(formatWalletDetailTime('2026-12-27T19:30:45+08:00'), '12-27 19:30')
+  assert.equal(formatWalletDetailTime('2026-12-26 19:30:00'), '12-26 19:30')
+  assert.equal(formatWalletDetailTime('2026-03-05T08:05:12Z'), '03-05 08:05')
+  assert.equal(formatWalletDetailTime('2026-3-5 8:5:00'), '03-05 08:05')
+  assert.equal(formatWalletDetailTime('2026/3/5 08:05:59'), '03-05 08:05')
+})
+
+test('wallet detail time distinguishes cross-day and cross-year records', () => {
+  assert.equal(formatWalletDetailTime('2026-12-31T23:59:59+08:00'), '12-31 23:59')
+  assert.equal(formatWalletDetailTime('2027-01-01T00:00:00+08:00'), '01-01 00:00')
+})
+
+test('wallet detail time handles empty and invalid values safely', () => {
+  assert.equal(formatWalletDetailTime(undefined), '-')
+  assert.equal(formatWalletDetailTime(''), '-')
+  assert.equal(formatWalletDetailTime('   '), '-')
+  assert.equal(formatWalletDetailTime('invalid-date'), '-')
 })

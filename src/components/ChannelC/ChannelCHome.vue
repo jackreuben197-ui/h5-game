@@ -38,6 +38,7 @@ import {
   shouldShowCategoryTabs,
   type CategoryPermissionStatus,
 } from '@/features/casino/categories'
+import { refreshAccountBalances } from '@/session/balanceSync'
 import { buildChannelCFeed, type ChannelCSection } from '@/features/channelC/model'
 import {
   readChannelCListScroll,
@@ -77,8 +78,9 @@ const { officialLink, lobbyWallet, lobbyContent } = useOfficialWebsite()
 const lobbyMode = computed(() => props.official && Boolean(lobbyWallet.value))
 const lobbyClubId = computed(() => lobbyWallet.value?.lobby_wallet_club_id ?? 0)
 const emptyLobbyGames: OfficialLobbyGames = { records: [], byType: {} }
-const { isVersionD, showVersionDMatchTab } = useChannelBottomMenu()
+const { isVersionD, isVersionDNoBottomNav, showVersionDMatchTab } = useChannelBottomMenu()
 const isChannelD = computed(() => !props.official && isVersionD.value)
+const isApiV3 = computed(() => !props.official && isVersionDNoBottomNav.value)
 const showActivity = ref(false)
 const channelAction = ref<{ key: ChannelCAction }>()
 const {
@@ -92,7 +94,7 @@ const {
   lobbyMatchesLoading,
   lobbyGames,
   lobbyGamesLoading,
-} = useChannelCFeed()
+} = useChannelCFeed(() => props.section !== 'poker')
 const roomStore = useRoomListStore()
 const casinoStore = useCasinoStore()
 const gameStore = useGameStore()
@@ -127,6 +129,7 @@ const enabledCasinoCategories = computed<ShortcutThirdPartyCategory[]>(() =>
   SHORTCUT_CATEGORY_KEYS.filter((key) => categoryStatusMap.value[key] === 'enabled'),
 )
 const showOfficialTabs = computed(() => {
+  if (isApiV3.value) return visibleRooms.value.length > 0 && visibleMatches.value.length > 0
   if (!props.official) return false
   if (lobbyMode.value && enabledCasinoCategories.value.length > 0) {
     return visibleRooms.value.length > 0
@@ -135,13 +138,13 @@ const showOfficialTabs = computed(() => {
 })
 const isOfficialLobbyEmpty = computed(
   () =>
-    props.official &&
+    (props.official || isApiV3.value) &&
     visibleRooms.value.length === 0 &&
     visibleMatches.value.length === 0 &&
     !(lobbyMode.value && enabledCasinoCategories.value.length > 0),
 )
 const section = computed<ChannelCSection>(() => {
-  if (!props.official) return props.section
+  if (!props.official && !isApiV3.value) return props.section
   if (lobbyMode.value && enabledCasinoCategories.value.length > 0) {
     if (route.query.section === 'poker' && visibleRooms.value.length > 0) return 'poker'
     if (route.query.section === 'mtt' && visibleMatches.value.length > 0) return 'mtt'
@@ -153,15 +156,18 @@ const section = computed<ChannelCSection>(() => {
     visibleMatches.value.length,
   )
 })
-const officialTabs = computed(() => [
-  { name: 'home', title: t('UIOfficialB_Popular') },
-  ...(visibleRooms.value.length > 0
+const officialTabs = computed(() => {
+  const poker = visibleRooms.value.length > 0
     ? [{ name: 'poker', title: t('UITexasReport_Label_AllBarPZ') }]
-    : []),
-  ...(visibleMatches.value.length > 0
+    : []
+  const mtt = visibleMatches.value.length > 0
     ? [{ name: 'mtt', title: t('UITabbarMatch') }]
-    : []),
-])
+    : []
+  return [
+    { name: 'home', title: t('UIOfficialB_Popular') },
+    ...(isApiV3.value ? [...mtt, ...poker] : [...poker, ...mtt]),
+  ]
+})
 function changeSection(value: string) {
   void router.replace({ query: { ...route.query, section: value === 'home' ? undefined : value } })
 }
@@ -173,7 +179,7 @@ function handleAction(action: ChannelCAction) {
   channelAction.value = { key: action }
 }
 const isVersionDHomeMatches = computed(
-  () => isChannelD.value && !showVersionDMatchTab.value && section.value === 'home',
+  () => isChannelD.value && !showVersionDMatchTab.value && !isApiV3.value && section.value === 'home',
 )
 useRoomListPageActive(
   () => (isChannelD.value || !lobbyContent.value) &&
@@ -362,10 +368,13 @@ function deactivate() {
 
 onMounted(() => {
   activate()
-  if (section.value === 'home' && !props.official) void fetchLobbyBannerImages()
+  if ((section.value === 'home' || isApiV3.value) && !props.official) void fetchLobbyBannerImages()
+})
+onActivated(() => {
+  activate()
+  if (isApiV3.value) void refreshAccountBalances(true)
 })
 watch(tabActive, visible => visible ? activate() : deactivate(), { flush: 'post' })
-onActivated(activate)
 onDeactivated(deactivate)
 onBeforeUnmount(deactivate)
 onBeforeUnmount(() => filterObserver?.disconnect())
@@ -442,7 +451,7 @@ watch(
     }"
   >
     <ChannelCHeader
-      v-if="official || section === 'home'"
+      v-if="official || isApiV3 || section === 'home'"
       :official="official"
       :version-d="isChannelD"
       :banners="banners"
@@ -453,7 +462,7 @@ watch(
       @ready="$emit('ready')"
     />
     <div
-      v-if="official && showOfficialTabs && feedReady"
+      v-if="(official || isApiV3) && showOfficialTabs && feedReady"
       class="official-sections"
       role="tablist"
       :aria-label="t('UILobby_Menu_menu_btn_lobby')"
@@ -484,7 +493,7 @@ watch(
       @select="selectShortcut"
     />
     <div
-      v-if="official && section !== 'home'"
+      v-if="(official || isApiV3) && section !== 'home'"
       ref="filterSentinel"
       class="c-filter-sentinel"
       aria-hidden="true"
@@ -556,7 +565,7 @@ watch(
     </Transition>
     <OfficialActivityDialog v-if="official && showActivity" v-model:show="showActivity" />
     <ChannelCOverlays
-      v-if="section === 'home' && !official && channelAction"
+      v-if="(section === 'home' || isApiV3) && !official && channelAction"
       :action="channelAction"
       :club-id="clubId"
       :tribe-id="tribeId"

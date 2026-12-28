@@ -49,6 +49,7 @@ function toggleTheme() {
 }
 const user = useUserInfoStore()
 const gameStore = useGameStore()
+const isApiV3 = computed(() => Boolean(props.versionD && gameStore.partnerBottomNavCount === 0))
 const avatar = computed(() => user.userInfo?.user?.avatar || defaultAvatar)
 const homeLogo = computed(() =>
   props.official ? officialLink.value?.lobby_icon || '' : user.channelDefaultClub?.home_logo || '',
@@ -68,6 +69,7 @@ function openAccount(path: string) {
     :class="{
       'c-header--channel': !official,
       'c-header--version-d': versionD,
+      'c-header--api-v3': isApiV3,
       'c-header--lobby-wallet': lobbyWalletClubId,
     }"
   >
@@ -116,7 +118,20 @@ function openAccount(path: string) {
         <img :src="isDark ? messageDark : messageLight" alt="" />
       </button>
       <button
-        v-if="gameStore.isRealUser"
+        v-if="gameStore.isRealUser && isApiV3"
+        type="button"
+        class="c-user"
+        :aria-label="t('UIMine_title')"
+        @click="openAccount('/mine')"
+      >
+        <img
+          :src="avatar"
+          alt=""
+          @error="($event.target as HTMLImageElement).src = defaultAvatar"
+        />
+      </button>
+      <button
+        v-else-if="gameStore.isRealUser"
         type="button"
         class="c-user"
         :aria-label="t('UIMine_UserInfoSetting_title')"
@@ -226,6 +241,39 @@ function openAccount(path: string) {
 .c-header--lobby-wallet {
   .c-header-actions { min-width: 0; }
   .c-search, .c-user { flex: none; }
+}
+.c-header--api-v3 {
+  gap: 0.12rem;
+  .c-logo {
+    width: auto;
+    max-width: 2.4rem;
+    min-width: 1.2rem;
+    flex: 0 1 2.4rem;
+  }
+  .c-logo-mark {
+    width: 0.766rem;
+    height: 0.707rem;
+  }
+  .c-logo-text {
+    width: 1.634rem;
+    height: 0.707rem;
+  }
+  .c-logo-full {
+    width: 2.4rem;
+    height: 0.694rem;
+  }
+  .c-header-actions {
+    min-width: 0;
+    flex: 1;
+    justify-content: flex-end;
+    gap: 0.14rem;
+  }
+  .c-theme-btn,
+  .c-search,
+  .c-message,
+  .c-user {
+    flex: none;
+  }
 }
 .c-auth-actions {
   --guest-auth-button-height: 0.82rem;

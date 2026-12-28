@@ -1,5 +1,4 @@
-import type { AxiosRequestConfig } from 'axios'
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   ChatMessageReportRequest,
@@ -120,7 +119,7 @@ export async function postChatRoomMessageSyncApi(
 // 对齐 cocos WebChatSupportChannelList.API
 export async function postChatSupportChannelListApi(
   payload: ChatSupportChannelListRequest = {} as ChatSupportChannelListRequest,
-  options: AxiosRequestConfig & { suppressBusinessToast?: boolean } = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<ChatSupportChannelListResponseData>> {
   const endpoint = '/chat/support/channel/list'
   const response = await http.post<ApiResponse<ChatSupportChannelListResponseData>>(
@@ -136,10 +135,12 @@ export async function postChatSupportChannelListApi(
 
 // 对齐 cocos WebChatSupportMessageList.API
 export async function postChatSupportMessageListApi(
-  payload: ChatSupportMessageListRequest = {} as ChatSupportMessageListRequest
+  payload: ChatSupportMessageListRequest = {} as ChatSupportMessageListRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<ChatSupportMessageListResponseData>> {
   const endpoint = '/chat/support/message/list'
   const response = await http.post<ApiResponse<ChatSupportMessageListResponseData>>(endpoint, payload, {
+    ...options,
     allowGuestAccount: true,
   })
   return response.data

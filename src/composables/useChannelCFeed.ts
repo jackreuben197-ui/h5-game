@@ -11,8 +11,9 @@ import { checkIsShowForClubAndTribe } from '@/utils/roomVisibility'
 import { filterVisibleMttRecords } from '@/utils/mttVisibility'
 import { useLobbyFeed } from '@/composables/useLobbyFeed'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
+import { foregroundRequestOptions, shouldRefreshForegroundLists, useForegroundRefresh } from '@/session/foregroundSync'
 
-export function useChannelCFeed() {
+export function useChannelCFeed(showMatches: () => boolean = () => true) {
   const rooms = useRoomListStore()
   const mtts = useMttListStore()
   const user = useUserInfoStore()
@@ -43,6 +44,13 @@ export function useChannelCFeed() {
     refreshLobby()
     refreshLobbyGames()
   })
+  useForegroundRefresh(
+    () => officialLobby.value
+      ? lobbyMtts.refresh(officialLobby.value, foregroundRequestOptions)
+      : mtts.refreshMttList(foregroundRequestOptions),
+    (event) => game.isRealUser && (Boolean(officialLobby.value) || showMatches()) &&
+      shouldRefreshForegroundLists(event),
+  )
   const club = computed(() => (game.isPartnerUser ? user.partnerClub : user.channelDefaultClub))
   const clubId = computed(
     () => Number(game.isPartnerUser ? game.partnerClubId : club.value?.club_id) || 0,

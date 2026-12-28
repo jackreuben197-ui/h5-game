@@ -10,6 +10,12 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
   export const useGameStore = () => game;
   export const requests = [];
   export const postOrgClubUserPageActiveApi = () => new Promise((resolve, reject) => requests.push({ resolve, reject }));
+  export const roomRefreshes = [];
+  export const subscriptions = [];
+  export const foregroundRequestOptions = {};
+  export const shouldRefreshForegroundLists = ({ reason, hiddenDurationMs }) => reason === 'ws-reconnected' || hiddenDurationMs >= 5000;
+  export const useForegroundRefresh = (run, enabled) => subscriptions.push(event => enabled(event) && run(event));
+  export const useRoomListStore = () => ({ bootstrapRoomList: options => { roomRefreshes.push(options); } });
   export const mounted = [], activated = [], deactivated = [], unmounted = [];
   export const onMounted = callback => mounted.push(callback);
   export const onActivated = callback => activated.push(callback);
@@ -19,15 +25,35 @@ const fixtureUrl = `data:text/javascript,${encodeURIComponent(`
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if ((specifier === 'vue' && context.parentURL?.endsWith('/useRoomListPageActive.ts')) ||
-      specifier === '@/api/org' || specifier === '@/stores/game') {
+      specifier === '@/api/org' || specifier === '@/stores/game' || specifier === '@/stores/roomList' ||
+      specifier === '@/session/foregroundSync') {
       return { url: fixtureUrl, shortCircuit: true }
     }
     return nextResolve(specifier, context)
   },
 })
 const { useRoomListPageActive } = await import('../src/composables/useRoomListPageActive.ts')
-const { game, requests, mounted, activated, deactivated, unmounted } = await import(fixtureUrl)
+const { game, requests, mounted, activated, deactivated, unmounted, subscriptions, roomRefreshes } =
+  await import(fixtureUrl)
 hooks.deregister()
+
+test('room recovery refreshes only a displayed list after a long pause or websocket reconnect', async (t) => {
+  await withPage(t, async ({ enabled, settle }) => {
+    mounted.forEach((callback: () => void) => callback())
+    await settle(0)
+    const notify = subscriptions[0]
+    notify({ reason: 'visibility', hiddenDurationMs: 4999 })
+    assert.equal(roomRefreshes.length, 0)
+    notify({ reason: 'pageshow', hiddenDurationMs: 5000 })
+    assert.equal(roomRefreshes.length, 1)
+    notify({ reason: 'ws-reconnected', hiddenDurationMs: 0 })
+    assert.equal(roomRefreshes.length, 2)
+    assert.equal(requests.length, 2, 'reconnect renews the room push subscription')
+    enabled.value = false
+    notify({ reason: 'ws-reconnected', hiddenDurationMs: 0 })
+    assert.equal(roomRefreshes.length, 2)
+  })
+})
 
 async function withPage(t: TestContext, run: (page: {
   doc: EventTarget & { visibilityState: string }
@@ -45,7 +71,9 @@ async function withPage(t: TestContext, run: (page: {
   game.isRealUser = true
   game.loginUserId = '1'
   game.sessionToken = 'token-1'
-  for (const list of [requests, mounted, activated, deactivated, unmounted]) list.length = 0
+  for (const list of [requests, mounted, activated, deactivated, unmounted, subscriptions, roomRefreshes]) {
+    list.length = 0
+  }
   const scope = effectScope()
   const enabled = ref(true)
   try {

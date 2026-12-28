@@ -2,6 +2,7 @@
 import { isMttRecordVisible } from '@/utils/mttVisibility'
 import { usePlatformDiamondVisibility } from '@/composables/usePlatformDiamondVisibility'
 import { useRoomListPageActive } from '@/composables/useRoomListPageActive'
+import { foregroundRequestOptions, shouldRefreshForegroundLists, useForegroundRefresh } from '@/session/foregroundSync'
 import {
   computed,
   nextTick,
@@ -179,6 +180,10 @@ const clubHeaderTab = ref<ClubHeaderTabName>(
   mttListStore.getActiveListTab('club-home-section') === 'event' ? 'event' : 'poker',
 )
 useRoomListPageActive(() => clubHeaderTab.value !== 'event')
+useForegroundRefresh(
+  () => mttListStore.refreshMttList(foregroundRequestOptions),
+  (event) => gameStore.isRealUser && clubHeaderTab.value === 'event' && shouldRefreshForegroundLists(event),
+)
 const mttActiveTab = ref<MttTabName>('all')
 const sourceRecords = computed<RoomRecord[]>(() => roomListStore.records)
 const expandedMap = reactive<Record<string, boolean>>({})

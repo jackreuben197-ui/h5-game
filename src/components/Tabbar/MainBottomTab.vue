@@ -56,7 +56,7 @@ const { isOfficialVersionB } = useOfficialWebsite()
 // 官方 H5 B 版本：俱乐部、朋友桌、主页、消息、我的。
 // 渠道包继续沿用版本 A/B 的动态玩法菜单，不读取官方 h5_home_version。
 const candidateTabs = computed<TabItem[]>(() => {
-  if (gameStore.isPartnerTableOnlyMode) {
+  if (gameStore.isPartnerTableOnlyMode || (isVersionD.value && gameStore.partnerBottomNavCount === 0)) {
     return []
   }
   const filterPartnerTabs = (tabs: TabItem[]): TabItem[] =>

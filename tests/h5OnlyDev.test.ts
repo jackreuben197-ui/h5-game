@@ -143,7 +143,9 @@ const hooks = registerHooks({
 })
 const { syncPostAuthData } = await import('../src/session/postAuthSync.ts')
 const { default: LoginSession } = await import('../src/session/loginSession.ts')
-const { subscribeH5WsMessages } = await import('../src/bridge/ws/wsProxy.ts')
+const {
+  ensureWsProxyConnected, setupWsProxyBridgeChannel, subscribeH5WsMessages, subscribeH5WsReconnected,
+} = await import('../src/bridge/ws/wsProxy.ts')
 const { state, game } = await import(mockUrl)
 hooks.deregister()
 
@@ -161,6 +163,7 @@ function browserHarness() {
     static OPEN = 1
     static CONNECTING = 0
     readyState = 0
+    sends = 0
     binaryType = ''
     onopen: (() => void) | null = null
     onclose: ((event: object) => void) | null = null
@@ -171,7 +174,7 @@ function browserHarness() {
       this.url = url
       sockets.push(this)
     }
-    send() {}
+    send() { this.sends += 1 }
     open() {
       this.readyState = 1
       this.onopen?.()
@@ -181,11 +184,9 @@ function browserHarness() {
       this.onclose?.({ code: 1006, reason: '', wasClean: false })
     }
   }
-  const document = { addEventListener() {}, removeEventListener() {} }
-  const window = {
+  const document = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+  const window = Object.assign(new EventTarget(), {
     location: new URL('http://127.0.0.1:5174/?invite_code=club#/home'),
-    addEventListener() {},
-    removeEventListener() {},
     setTimeout(run, delay) {
       const id = ++nextId
       timers.set(id, { due: now + delay, run })
@@ -202,10 +203,11 @@ function browserHarness() {
     clearInterval(id) {
       intervals.delete(id)
     },
-  }
+  })
   for (const [key, value] of Object.entries({ window, document, WebSocket: FakeSocket }))
     Object.defineProperty(globalThis, key, { configurable: true, value })
   Date.now = () => now
+  const stopBridge = setupWsProxyBridgeChannel()
   function advance(ms: number) {
     const end = now + ms
     while (true) {
@@ -223,8 +225,11 @@ function browserHarness() {
   return {
     sockets,
     advance,
+    document,
+    window,
     cleanup() {
       LoginSession.ClearWS()
+      stopBridge()
       advance(10001)
       Date.now = originalNow
       for (const [key, descriptor] of previous) {
@@ -261,6 +266,43 @@ test(
     }
   },
 )
+
+test('short resume probes the existing socket and long resume replaces an OPEN socket', async () => {
+  const browser = browserHarness()
+  state.h5 = false
+  let reconnects = 0
+  const stop = subscribeH5WsReconnected(() => { reconnects += 1 })
+  try {
+    const ready = ensureWsProxyConnected({ port: 9999 })
+    const original = browser.sockets[0]!
+    original.open()
+    browser.advance(25)
+    await ready
+    const originalSends = original.sends
+
+    browser.document.visibilityState = 'hidden'
+    browser.document.dispatchEvent(new Event('visibilitychange'))
+    browser.advance(400)
+    browser.document.visibilityState = 'visible'
+    browser.document.dispatchEvent(new Event('visibilitychange'))
+    browser.window.dispatchEvent(new Event('pageshow'))
+    assert.equal(original.sends, originalSends + 1)
+    assert.equal(browser.sockets.length, 1)
+
+    browser.window.dispatchEvent(new Event('pagehide'))
+    browser.advance(15000)
+    browser.window.dispatchEvent(new Event('pageshow'))
+    browser.advance(1000)
+    assert.equal(original.readyState, 3)
+    assert.equal(browser.sockets.length, 2)
+    assert.equal(reconnects, 0)
+    browser.sockets[1]!.open()
+    assert.equal(reconnects, 1)
+  } finally {
+    stop()
+    browser.cleanup()
+  }
+})
 
 test('H5-only mode still delivers real websocket packets to H5 subscribers when connected', async () => {
   const browser = browserHarness()

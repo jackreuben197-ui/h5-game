@@ -4,6 +4,7 @@ import { mergeMttListPage, reconcileMttListResponse } from '@/utils/mttListMerge
 import { mttDisplayPatch } from '@/utils/lobbyDisplayFields'
 import { defineStore } from 'pinia'
 import { computed, shallowRef } from 'vue'
+import type { HttpRequestOptionsExt } from '@/api/http'
 import {
   getAllMttSngIdsApi,
   getGuestAllMttSngIdsApi,
@@ -44,6 +45,12 @@ import { createLogger } from '@/utils/logger'
 
 const log = createLogger('[mttList]')
 
+interface MttListRefreshOptions {
+  silent?: boolean
+  force?: boolean
+  request?: HttpRequestOptionsExt
+}
+
 interface MttListCachePayload {
   version: number
   updatedAt: number
@@ -70,6 +77,7 @@ const CHANNEL_GUEST_SESSION_KEY = 'channel_guest'
 let deferredMatchSession = ''
 let mttListLoadedToken = ''
 let mttListLoadingPromise: Promise<void> | null = null
+let mttListLoadingKey = ''
 let stopMttNotifyListeners: (() => void) | null = null
 let mttRepairSyncPromise: Promise<void> | null = null
 let pendingRepairNeedList = false
@@ -337,6 +345,10 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
       await this.fetchMttListOncePerSession({ silent: true })
     },
 
+    refreshMttList(request: HttpRequestOptionsExt): Promise<void> {
+      return this.fetchMttListOncePerSession({ force: true, silent: true, request })
+    },
+
     // 退出登录或账号切换时清空。
     clearMttList(): void {
       cancelLobbyJob('matches')
@@ -347,26 +359,29 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
       this.seriesList = []
       mttListLoadedToken = ''
       mttListLoadingPromise = null
+      mttListLoadingKey = ''
       localStore.removeItem(StorageKey.MTT_LIST_CACHE)
     },
 
-    // 仅在当前 token 会话内请求一次全量列表。
-    async fetchMttListOncePerSession(options: { silent?: boolean } = {}): Promise<void> {
+    // 启动按会话去重，前台恢复可强制同步当前活跃列表。
+    async fetchMttListOncePerSession(options: MttListRefreshOptions = {}): Promise<void> {
       const sessionKey = resolveMttSessionKey()
       if (!sessionKey) {
         return
       }
 
-      if (mttListLoadedToken === sessionKey) {
+      if (mttListLoadedToken === sessionKey && !options.force) {
         return
       }
 
       // user/info 尚未返回时可能先以临时 token scope 启动。列表状态是全局单份，
       // 不允许不同身份的请求并发写入；先等旧任务退出，再按最新身份重试。
       if (mttListLoadingPromise) {
+        const pendingKey = mttListLoadingKey
         await mttListLoadingPromise
         const latestSessionKey = resolveMttSessionKey()
-        if (mttListLoadedToken === latestSessionKey) return
+        if ((mttListLoadedToken === latestSessionKey && !options.force) ||
+          (options.force && latestSessionKey === pendingKey)) return
         if (latestSessionKey) {
           await this.fetchMttListOncePerSession(options)
         }
@@ -387,12 +402,14 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
         }
       })()
 
+      mttListLoadingKey = sessionKey
       mttListLoadingPromise = currentTask
       try {
         await currentTask
       } finally {
         if (mttListLoadingPromise === currentTask) {
           mttListLoadingPromise = null
+          mttListLoadingKey = ''
         }
       }
     },
@@ -400,7 +417,7 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
     // 全量拉取：按分页聚合 records，默认状态只取 CREATED/RUNNING（0/1）。
     // 返回是否拉取成功；失败时保留旧数据，由调用方决定是否重试。
     async fetchMttList(
-      options: { silent?: boolean } = {},
+      options: MttListRefreshOptions = {},
       expectedSessionKey?: string,
     ): Promise<boolean> {
       const sessionKey = expectedSessionKey || resolveMttSessionKey()
@@ -441,7 +458,7 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
             mtt_ids: requestMttIds,
             sng_ids: requestSngIds,
             room_type: 0,
-          })
+          }, options.request)
 
           if (resolveMttSessionKey() !== sessionKey) return false
 
@@ -520,7 +537,7 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
     // 可见赛事 ID + 系列信息：用于列表按“赛事系列”分组，并按 club/tribe 做可见性过滤。
     // 返回是否拉取成功；失败时保留旧索引，由调用方决定是否重试。
     async fetchAllMttSngIds(
-      options: { silent?: boolean } = {},
+      options: MttListRefreshOptions = {},
       expectedSessionKey?: string,
     ): Promise<boolean> {
       try {
@@ -531,7 +548,7 @@ export const useMttListStore = defineStore('h5-mtt-list-store', {
 
         if (resolveMttSessionKey() !== sessionKey) return false
 
-        const response = await getAllMttSngIdsApi()
+        const response = await getAllMttSngIdsApi({}, options.request)
         if (resolveMttSessionKey() !== sessionKey) return false
         // 异常码不再把索引覆盖成空（否则会连带清空列表并被会话标记锁死），保留旧数据等重试。
         if (Number(response.code) !== 0) {
@@ -969,7 +986,7 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
 
   const scopeKey = (link: OfficialLinkConfig | null) => requestScope(link)?.key ?? ''
 
-  async function refresh(link: OfficialLinkConfig | null): Promise<void> {
+  async function refresh(link: OfficialLinkConfig | null, options?: HttpRequestOptionsExt): Promise<void> {
     const scope = requestScope(link)
     if (!scope) return
     const { tribeId, clubRid, token, key } = scope
@@ -986,11 +1003,11 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
       try {
         // 创建联盟查询会漏掉外部共享；通过大厅俱乐部可见范围补齐，不借用约局联盟。
         const [owned, shared, roomIds] = await Promise.all([
-          requestIds(params),
-          clubRid ? getGuestAllMttSngIdsApi({ club_rid: clubRid })
-            : isAuthenticated ? getAllMttSngIdsApi({}) : undefined,
-          clubRid ? getGuestRoomIdsApi({ club_rid: clubRid })
-            : isAuthenticated ? getRoomIdsApi({}) : undefined,
+          requestIds(params, options),
+          clubRid ? getGuestAllMttSngIdsApi({ club_rid: clubRid }, options)
+            : isAuthenticated ? getAllMttSngIdsApi({}, options) : undefined,
+          clubRid ? getGuestRoomIdsApi({ club_rid: clubRid }, options)
+            : isAuthenticated ? getRoomIdsApi({}, options) : undefined,
         ])
         if (!isCurrent() || Number(owned.code) !== 0 ||
           (shared && Number(shared.code) !== 0) || (roomIds && Number(roomIds.code) !== 0)) return
@@ -1011,7 +1028,7 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
         // 已知 ID 拉详情时不再加创建联盟过滤，否则其他联盟共享的比赛会再次被排除。
         const detailScope = clubRid ? { club_rid: clubRid } : isAuthenticated ? {} : params
         for (const batch of mtts) {
-          const page = await requestPage({ ...detailScope, mtt_ids: batch, sng_ids: [], room_type: 0 })
+          const page = await requestPage({ ...detailScope, mtt_ids: batch, sng_ids: [], room_type: 0 }, options)
           if (Number(page.code) !== 0 || !isCurrent()) return
           records.push(...mergeMttListPage(page.data?.mtt_list ?? [], page.data?.mtt_change_list ?? [], previous)
             .map(record => ({ ...record, ...metadata.get(toSafeInt(record.match_id)) }))
@@ -1022,7 +1039,7 @@ export const useOfficialLobbyMttStore = defineStore('official-lobby-mtt', () => 
         const rids = [...new Set((roomIds?.data?.records ?? []).map(item => toSafeInt(item.rid)).filter(id => id > 0))]
         for (const batch of chunkIds(rids, 80)) {
           const requestRooms = isAuthenticated ? getRoomsDetailApi : getGuestRoomsDetailApi
-          const page = await requestRooms({ room_ids: batch, room_type: 0, ...(clubRid ? { club_rid: clubRid } : {}) })
+          const page = await requestRooms({ room_ids: batch, room_type: 0, ...(clubRid ? { club_rid: clubRid } : {}) }, options)
           if (Number(page.code) !== 0 || !isCurrent()) return
           rooms.push(...(page.data?.records ?? []).filter(room => Number(room.game_type) < 5 &&
             ![3, 5].includes(Number(room.status)) && isOfficialLobbyContentVisible(room, link!)))

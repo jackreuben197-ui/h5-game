@@ -4,6 +4,7 @@ import { postPropGoldPriceListApi } from '@/api/prop'
 import type { PropGoldPriceListData } from '@/api/models/prop'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { postClubFundOrderListApi } from '@/api/order'
+import type { HttpRequestOptionsExt } from '@/api/http'
 import type { ClubFundOrderListOrderInfo } from '@/api/models/order'
 import { isPrivateDomainMode } from '@/utils/channelPackage'
 import { normalizeRechargeRewardTiers } from '@/features/rechargeReward/model'
@@ -34,10 +35,13 @@ export const useWalletStore = defineStore('wallet', () => {
     return Number.isFinite(clubId) && clubId > 0 ? clubId : undefined
   }
 
-  function loadPriceList(clubIdOverride?: number): Promise<void> {
+  function loadPriceList(
+    clubIdOverride?: number,
+    options?: { force?: boolean; request?: HttpRequestOptionsExt },
+  ): Promise<void> {
     const clubId = resolveClubId(clubIdOverride)
     const activeRequest = priceListRequest
-    if (activeRequest !== null && activeRequest.clubId === clubId) {
+    if (!options?.force && activeRequest !== null && activeRequest.clubId === clubId) {
       return activeRequest.promise
     }
 
@@ -53,8 +57,9 @@ export const useWalletStore = defineStore('wallet', () => {
         gold_types: [1],
       },
       clubId,
+      options?.request,
     ).then((res) => {
-      if (requestVersion !== priceListRequestVersion) return
+      if (requestVersion !== priceListRequestVersion || res.code !== 0) return
 
       goldPriceData.value = res.data ?? null
       goldPriceClubId = clubId
@@ -158,6 +163,7 @@ export const useWalletStore = defineStore('wallet', () => {
 
   const pendingCsRechargeOrders = ref<ClubFundOrderListOrderInfo[]>([])
   const pendingCsWithdrawOrders = ref<ClubFundOrderListOrderInfo[]>([])
+  let csOrderRequestVersion = 0
 
   // 刚提交、服务端列表尚未返回的订单：本地乐观插入，保证立即进入“交易中”聊天；
   // refreshPendingCsOrder 一旦在服务端列表里找到同 order_no，就把它从这里剔除（真实数据接管）。
@@ -254,99 +260,79 @@ export const useWalletStore = defineStore('wallet', () => {
     return [...byNo.values()]
   })
 
-  async function refreshPendingCsOrder(clubIdOverride?: number) {
+  async function refreshPendingCsOrder(clubIdOverride?: number, options?: HttpRequestOptionsExt) {
     const clubId = resolveClubId(clubIdOverride)
-
-    try {
-      // Check Recharge orders（后台轮询，业务码非 0 静默处理，不弹错误提示）
-      const rechargeRes = await postClubFundOrderListApi({
-        order_type: 1, // Recharge
+    const version = ++csOrderRequestVersion
+    const results = await Promise.allSettled([1, 2].map((orderType) =>
+      postClubFundOrderListApi({
+        order_type: orderType,
         my_order: true,
         limit: 10,
         offset: 0,
-        status: 1, // Pending
-      }, clubId, { suppressBusinessToast: true })
+        order_status: 1,
+      }, clubId, { suppressBusinessToast: true, ...options }),
+    ))
+    if (version !== csOrderRequestVersion) return
 
-      if (rechargeRes.code === 0 && rechargeRes.data?.list) {
-        pendingCsRechargeOrders.value = rechargeRes.data.list.filter((o) => {
-          if (Number(o.status) !== 1) return false
-          const ot = Number(
-            (o as any).pay_api_type ??
-              (o as any).pay_type ??
-              (o as any).api_type ??
-              (o as any).type,
-          )
-          const payId = (o as any).pay_id
-          const isCsPayId = goldPriceData.value?.pay_types?.some(
-            (pt) => pt.id != null && pt.id === payId && pt.type === 3,
-          )
-          if ((!payId || payId === 0) && ot !== 3 && !o.pay_type_name?.includes('撮合')) {
-            return false
-          }
-          return (
-            ot === 3 ||
-            isCsPayId ||
-            o.pay_type_name?.includes('撮合') ||
-            o.pay_type_name?.includes('客服') ||
-            o.pay_type_name?.toLowerCase().includes('cs') ||
-            o.pay_type_name?.toLowerCase().includes('service')
-          )
-        })
-      } else {
-        pendingCsRechargeOrders.value = []
-      }
-
-      // Check Withdraw orders（后台轮询，业务码非 0 静默处理，不弹错误提示）
-      const withdrawRes = await postClubFundOrderListApi({
-        order_type: 2, // Withdraw
-        my_order: true,
-        limit: 10,
-        offset: 0,
-        status: 1, // Pending
-      }, clubId, { suppressBusinessToast: true })
-
-      if (withdrawRes.code === 0 && withdrawRes.data?.list) {
-        pendingCsWithdrawOrders.value = withdrawRes.data.list.filter((o) => {
-          // 客服渠道提现进聊天（account_type 0：usdt提现 type1 / 撮合提现 type3）；
-          // 银行卡渠道(account_type 1)走在线流程，不进聊天。
-          if (Number(o.status) !== 1) return false
-          const acct = Number((o as any).account_type)
-          if (acct === 1 || acct === 6) return false
-          const ot = Number(
-            (o as any).pay_api_type ??
-              (o as any).pay_type ??
-              (o as any).api_type ??
-              (o as any).type,
-          )
-          return (
-            acct === 0 ||
-            ot === 1 ||
-            ot === 3 ||
-            o.pay_type_name?.includes('撮合') ||
-            o.pay_type_name?.includes('客服') ||
-            o.pay_type_name?.toLowerCase().includes('cs') ||
-            o.pay_type_name?.toLowerCase().includes('service')
-          )
-        })
-      } else {
-        pendingCsWithdrawOrders.value = []
-      }
-
-      // 服务端已接管的 order_no 从乐观列表剔除；超过 TTL 仍未被服务端确认的也丢弃，避免僵尸累积
-      const knownNos = new Set(
-        [...pendingCsRechargeOrders.value, ...pendingCsWithdrawOrders.value]
-          .map((o) => o.order_no)
-          .filter(Boolean),
-      )
-      const now = Date.now()
-      optimisticCsOrders.value = optimisticCsOrders.value.filter(
-        (e) => !knownNos.has(e.order.order_no) && now - e.addedAt < OPTIMISTIC_TTL,
-      )
-    } catch (e) {
-      console.error('Failed to fetch pending CS orders', e)
-      pendingCsRechargeOrders.value = []
-      pendingCsWithdrawOrders.value = []
+    const [rechargeResult, withdrawResult] = results
+    if (rechargeResult.status === 'fulfilled' && rechargeResult.value.code === 0) {
+      pendingCsRechargeOrders.value = (rechargeResult.value.data?.list ?? []).filter((o) => {
+        if (Number(o.status) !== 1) return false
+        const ot = Number(
+          (o as any).pay_api_type ??
+            (o as any).pay_type ??
+            (o as any).api_type ??
+            (o as any).type,
+        )
+        const payId = (o as any).pay_id
+        const isCsPayId = goldPriceData.value?.pay_types?.some(
+          (pt) => pt.id != null && pt.id === payId && pt.type === 3,
+        )
+        if ((!payId || payId === 0) && ot !== 3 && !o.pay_type_name?.includes('撮合')) {
+          return false
+        }
+        return (
+          ot === 3 ||
+          isCsPayId ||
+          o.pay_type_name?.includes('撮合') ||
+          o.pay_type_name?.includes('客服') ||
+          o.pay_type_name?.toLowerCase().includes('cs') ||
+          o.pay_type_name?.toLowerCase().includes('service')
+        )
+      })
     }
+    if (withdrawResult.status === 'fulfilled' && withdrawResult.value.code === 0) {
+      pendingCsWithdrawOrders.value = (withdrawResult.value.data?.list ?? []).filter((o) => {
+        if (Number(o.status) !== 1) return false
+        const acct = Number((o as any).account_type)
+        if (acct === 1 || acct === 6) return false
+        const ot = Number(
+          (o as any).pay_api_type ??
+            (o as any).pay_type ??
+            (o as any).api_type ??
+            (o as any).type,
+        )
+        return (
+          acct === 0 ||
+          ot === 1 ||
+          ot === 3 ||
+          o.pay_type_name?.includes('撮合') ||
+          o.pay_type_name?.includes('客服') ||
+          o.pay_type_name?.toLowerCase().includes('cs') ||
+          o.pay_type_name?.toLowerCase().includes('service')
+        )
+      })
+    }
+
+    const knownNos = new Set(
+      [...pendingCsRechargeOrders.value, ...pendingCsWithdrawOrders.value]
+        .map((o) => o.order_no)
+        .filter(Boolean),
+    )
+    const now = Date.now()
+    optimisticCsOrders.value = optimisticCsOrders.value.filter(
+      (e) => !knownNos.has(e.order.order_no) && now - e.addedAt < OPTIMISTIC_TTL,
+    )
   }
 
   function formatUsdtPrice(price: number): string {
@@ -358,6 +344,7 @@ export const useWalletStore = defineStore('wallet', () => {
    * Use this after login or reconnect to sync the bell state.
    */
   function updateCsOrders(recharge: any[] = [], withdraw: any[] = []) {
+    csOrderRequestVersion += 1
     pendingCsRechargeOrders.value = recharge
     pendingCsWithdrawOrders.value = withdraw
   }
@@ -407,6 +394,7 @@ export const useWalletStore = defineStore('wallet', () => {
   }
 
   function clearCsOrders() {
+    csOrderRequestVersion += 1
     pendingCsRechargeOrders.value = []
     pendingCsWithdrawOrders.value = []
     optimisticCsOrders.value = []

@@ -5,14 +5,15 @@ import { withPlayerInviter } from '../src/utils/playerInvitation.ts'
 
 const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent(source)}`
 const stubUrl = moduleUrl(`
-  export const state = { calls: [], data: null, pathData: null, game: { sessionToken: 'api-account' }, app: { officialLink: {} }, clubs: [] };
-  export default { async post(...args) { state.calls.push(args); return { data: { code: 0, data: state.pathData ? state.pathData[args[0]] : state.data } }; } };
+  export const state = { calls: [], data: null, pathData: null, game: { sessionToken: 'api-account', setGuestAccount() {} }, app: { officialLink: {} }, clubs: [], userInfo: null, beforeResponse: null };
+  export default { async post(...args) { state.calls.push(args); await state.beforeResponse?.(); return { data: { code: 0, data: state.pathData ? state.pathData[args[0]] : state.data } }; } };
   export const forwardUserClubToCocos = () => {};
   export const forwardUserInfoToCocos = () => {};
+  export const wsBalanceRevisions = { latest: 0, userGold: 0, userDiamonds: 0, clubGold: new Map() };
   export const useGameStore = () => state.game;
   export const useAppConfigStore = () => state.app;
   export const pinia = {};
-  export const useUserInfoStore = () => ({ setClubList(clubs) { state.clubs = clubs; } });
+  export const useUserInfoStore = () => ({ userInfo: state.userInfo, clubList: state.clubs, setUserInfo(data) { state.userInfo = data; }, setClubList(clubs) { state.clubs = clubs; } });
   export const writeClubListCache = () => {};
   export const isExperienceUserInfo = () => false;
 `)
@@ -45,7 +46,7 @@ const misc = await import('../src/api/misc.ts')
 const cmsext = await import('../src/api/cmsext.ts')
 const user = await import('../src/api/user.ts')
 const org = await import('../src/api/org.ts')
-const { state } = await import(stubUrl)
+const { state, wsBalanceRevisions } = await import(stubUrl)
 hooks.deregister()
 
 test('official login and registration forward the active URL channel', async () => {
@@ -110,6 +111,35 @@ test('wallet club omitted by the member list is recovered only for its verified 
     state.game.isRealUser = false
     state.app.officialLink = {}
     state.pathData = null
+  }
+})
+
+test('a delayed account snapshot preserves balances pushed while it was in flight', async () => {
+  state.pathData = {
+    '/user/info': { user: { gold: 100, diamonds: 79 } },
+    '/org/club/user_club': [{ club_id: 49, user_gold: 100 }, { club_id: 50, user_gold: 900 }],
+  }
+  let respond!: () => void
+  const responseReady = new Promise<void>((resolve) => { respond = resolve })
+  state.beforeResponse = () => responseReady
+  try {
+    const profile = user.getUserInfoApi()
+    const clubs = user.getUserClubApi()
+    state.userInfo = { user: { gold: 500, goldLock: 10, diamonds: 11 } }
+    state.clubs = [{ club_id: 49, user_gold: 500 }, { club_id: 50, user_gold: 13 }]
+    wsBalanceRevisions.latest = 1
+    wsBalanceRevisions.userGold = 1
+    wsBalanceRevisions.clubGold.set(49, 1)
+    respond()
+
+    assert.deepEqual((await profile).user, { gold: 500, goldLock: 10, diamonds: 79 })
+    await clubs
+    assert.deepEqual(state.clubs, [{ club_id: 49, user_gold: 500 }, { club_id: 50, user_gold: 900 }])
+  } finally {
+    state.beforeResponse = null
+    state.pathData = null
+    state.userInfo = null
+    state.clubs = []
   }
 })
 

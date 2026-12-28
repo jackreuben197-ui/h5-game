@@ -60,6 +60,7 @@ let pageLifecycleBound = false
 // 下一次 wsReconnecting 通知的触发原因。
 let nextReconnectReason: WsReconnectingPayload['reason'] = 'close'
 const h5WsMessageHandlers = new Set<(event: H5WsIncomingEvent) => void>()
+const h5WsReconnectedHandlers = new Set<(payload: WsReconnectedPayload) => void>()
 // 心跳间隔对齐 Cocos HeartbeatComponent：
 //   normal (牌桌外)      = 5000ms
 //   in-gameplay (牌桌内) = 1000ms
@@ -85,6 +86,7 @@ const HEARTBEAT_MAX_PENDING = 5
 const RECONNECT_AFTER_HIDDEN_MS = 10000
 // 记录最近一次 visibility 变成 hidden 的时间戳；0 表示当前没在后台。
 let hiddenAt = 0
+let lastResumeProbeAt = -Infinity
 
 const HOLDEN_CODE_NAME: Record<number, string> = {
   [Code.MSG_D_REGISTER]: 'REGISTER',
@@ -218,6 +220,13 @@ function emitWsReconnected(payload: WsReconnectedPayload): void {
   sendBridgeMessage(BRIDGE_ACTION.WS_RECONNECTED, payload, {
     msgtype: BRIDGE_MSG_TYPE.H5,
   })
+  for (const handler of h5WsReconnectedHandlers) {
+    try {
+      handler(payload)
+    } catch (error) {
+      log.warn('H5 reconnect listener failed', error)
+    }
+  }
 }
 
 function emitWsReconnectFailed(payload: WsReconnectFailedPayload): void {
@@ -463,8 +472,12 @@ function triggerReconnect(reason: WsReconnectingPayload['reason']): void {
     closeWs({ code: 1000, reason: 'h5-only connection unavailable' })
     return
   }
-  if (!wsUrl) {
-    log.info('triggerReconnect skipped: no wsUrl', { reason })
+  if (!wsUrl || !hasSessionToken() || (!shouldAutoReconnect && reconnectState !== 'failed')) {
+    return
+  }
+  // 心跳或恢复检测已判定当前连接不可用，即使 readyState 仍为 OPEN。
+  const stale = ws
+  if (!isWsOpen() && (stale?.readyState === WebSocket.CONNECTING || reconnectTimer !== null)) {
     return
   }
   log.info('triggerReconnect', {
@@ -482,16 +495,10 @@ function triggerReconnect(reason: WsReconnectingPayload['reason']): void {
   shouldAutoReconnect = true
   nextReconnectReason = reason
   pendingHeartbeatCount = 0
-  clearReconnectTimer()
-  if (ws) {
-    const stale = ws
-    log.info('triggerReconnect: closing stale ws to trigger reconnect path', {
-      reason,
-      wsReady: stale.readyState,
-    })
+  if (stale) {
+    stopHeartbeatLoop()
     cleanWsHandlers()
     ws = null
-    stopHeartbeatLoop()
     try {
       stale.close()
     } catch {
@@ -787,6 +794,12 @@ function closeWs(payload?: WsClosePayload): void {
     wsReady: ws?.readyState,
   })
   shouldAutoReconnect = false
+  reconnectState = 'idle'
+  firstFailedAt = 0
+  reconnectAttempts = 0
+  nextReconnectReason = 'close'
+  hiddenAt = 0
+  lastResumeProbeAt = -Infinity
   clearReconnectTimer()
   stopHeartbeatLoop()
   if (!ws) {
@@ -829,7 +842,7 @@ function connectWs(payload: WsConnectPayload): void {
 
   // Cocos 主动 force 重连：复位失败状态，让本次重连重新开始计数与计时。
   if (payload.force) {
-    reconnectState = 'idle'
+    reconnectState = isWsOpen() || reconnectState === 'reconnecting' ? 'reconnecting' : 'idle'
     firstFailedAt = 0
     reconnectAttempts = 0
     nextReconnectReason = 'force'
@@ -920,7 +933,7 @@ function connectWs(payload: WsConnectPayload): void {
     cleanWsHandlers()
     ws = null
     // 重连原因尚未被外部覆盖（visibility/online/force）时，默认归为 close。
-    if (nextReconnectReason === 'close' && reconnectState !== 'reconnecting') {
+    if (shouldAutoReconnect && nextReconnectReason === 'close' && reconnectState !== 'reconnecting') {
       reconnectState = 'reconnecting'
     }
     scheduleReconnect()
@@ -969,25 +982,36 @@ function connectWs(payload: WsConnectPayload): void {
   }
 }
 
-// 切回前台 / 网络恢复时按以下规则触发重连（对齐 Unity 的 OnApplicationPause + Internet 检测）：
-//   1. 切到后台：记录时间戳，不做动作
-//   2. 回到前台 + WS 已断开：立即重连
-//   3. 回到前台 + 后台累计 >= 30s：强制重连（readyState 在长时间挂起后不可信）
-function onPageVisible(): void {
+function onPageHide(): void {
+  hiddenAt ||= Date.now()
+}
+
+function onPageVisible(event: Event): void {
   if (typeof document === 'undefined') {
     return
   }
   if (document.visibilityState === 'hidden') {
-    hiddenAt = Date.now()
+    onPageHide()
     return
   }
   if (document.visibilityState !== 'visible' || !wsUrl) {
     return
   }
   const hiddenDurationMs = hiddenAt ? Date.now() - hiddenAt : 0
+  const wasHidden = hiddenAt > 0
   hiddenAt = 0
   const wsOpen = isWsOpen()
-  if (wsOpen && hiddenDurationMs < RECONNECT_AFTER_HIDDEN_MS) {
+  const restoredFromCache = event.type === 'pageshow' && (event as PageTransitionEvent).persisted
+  if (wsOpen && !wasHidden && event.type !== 'pageshow') return
+  if (wsOpen && hiddenDurationMs < RECONNECT_AFTER_HIDDEN_MS && !restoredFromCache) {
+    if (!wasHidden && Date.now() - lastResumeProbeAt < 300) return
+    if (shouldAutoReconnect && hasSessionToken() &&
+      pendingHeartbeatCount < HEARTBEAT_MAX_PENDING && sendHeartbeatPacket()) {
+      lastResumeProbeAt = Date.now()
+      return
+    }
+  }
+  if (!(shouldAutoReconnect || reconnectState === 'failed')) {
     return
   }
   log.info('page visible, force reconnect', { hiddenDurationMs, wsOpen })
@@ -1008,6 +1032,8 @@ function bindPageLifecycleListeners(): void {
   }
   pageLifecycleBound = true
   document.addEventListener('visibilitychange', onPageVisible)
+  window.addEventListener('pagehide', onPageHide)
+  window.addEventListener('pageshow', onPageVisible)
   window.addEventListener('online', onNetworkOnline)
 }
 
@@ -1016,7 +1042,10 @@ function unbindPageLifecycleListeners(): void {
     return
   }
   pageLifecycleBound = false
+  hiddenAt = 0
   document.removeEventListener('visibilitychange', onPageVisible)
+  window.removeEventListener('pagehide', onPageHide)
+  window.removeEventListener('pageshow', onPageVisible)
   window.removeEventListener('online', onNetworkOnline)
 }
 
@@ -1059,6 +1088,11 @@ export function ensureWsProxyConnected(payload: WsConnectPayload): Promise<void>
 export function subscribeH5WsMessages(handler: (event: H5WsIncomingEvent) => void): () => void {
   h5WsMessageHandlers.add(handler)
   return () => h5WsMessageHandlers.delete(handler)
+}
+
+export function subscribeH5WsReconnected(handler: (payload: WsReconnectedPayload) => void): () => void {
+  h5WsReconnectedHandlers.add(handler)
+  return () => h5WsReconnectedHandlers.delete(handler)
 }
 
 // H5 业务层按协议号等待回包，避免在页面里手动维护复杂监听状态。

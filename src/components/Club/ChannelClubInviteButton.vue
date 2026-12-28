@@ -60,9 +60,9 @@ function openInvite(): void {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: var(--club-invite-justify, center);
   flex-shrink: 0;
-  gap: 0.08rem;
+  gap: var(--club-invite-gap, 0.08rem);
   min-width: 1rem;
   max-width: 1.6rem;
   padding: 0;
@@ -70,7 +70,7 @@ function openInvite(): void {
   background: transparent;
   color: var(--club-invite-color, #fff);
   font: inherit;
-  font-size: 0.26rem;
+  font-size: var(--club-invite-font-size, 0.26rem);
   line-height: 1.4;
   cursor: pointer;
 
@@ -83,6 +83,7 @@ function openInvite(): void {
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     max-width: 100%;
+    height: var(--club-invite-label-height, auto);
     overflow: hidden;
     overflow-wrap: anywhere;
     text-align: center;
@@ -123,6 +124,7 @@ function openInvite(): void {
 }
 
 .club-invite-button__icon {
+  flex-shrink: 0;
   width: var(--club-invite-icon-size, 0.7rem);
   height: var(--club-invite-icon-size, 0.7rem);
   color: #42d9aa;

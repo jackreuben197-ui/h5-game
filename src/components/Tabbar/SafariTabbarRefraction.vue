@@ -24,6 +24,8 @@ const BAND_HEIGHT = 96
 const SAMPLE_MARGIN = 16
 const SOFT_POKER_MARGIN = 10
 const BAND_WARMUP_DELAY = 120
+const RESUME_DRAW_DELAY = 120
+const MAX_CONTEXT_LOSSES = 2
 const textures = new Map<number | HTMLElement, WebGLTexture | null>()
 const images = new Map<string, HTMLImageElement | null>()
 let renderer: ReturnType<typeof createTabbarRefractionRenderer> = null
@@ -51,10 +53,19 @@ let contentObserver: MutationObserver | undefined
 let themeObserver: MutationObserver | undefined
 let animationFrame = 0
 let warmupTimer = 0
+let resumeTimer = 0
 let dirty = true
+let backgroundDirty = false
 let transitioning = false
 let disposed = false
+let contextLossCount = 0
 let backgroundRevision = 0
+
+function releaseCanvasBuffer(canvas: HTMLCanvasElement | null | undefined, minSize = 0): void {
+  if (!canvas) return
+  if (canvas.width !== minSize) canvas.width = minSize
+  if (canvas.height !== minSize) canvas.height = minSize
+}
 
 function loadImage(url: string): Promise<HTMLImageElement> {
   const image = new Image()
@@ -63,12 +74,16 @@ function loadImage(url: string): Promise<HTMLImageElement> {
 }
 
 function scheduleDraw(): void {
-  if (!animationFrame && renderer && !document.hidden) animationFrame = requestAnimationFrame(draw)
+  if (disposed || document.hidden || resumeTimer) return
+  if (!animationFrame && renderer && !renderer.isContextLost()) {
+    animationFrame = requestAnimationFrame(draw)
+  }
 }
 
 function invalidate(): void {
   dirty = true
   window.clearTimeout(warmupTimer)
+  warmupTimer = 0
   scheduleDraw()
 }
 
@@ -79,8 +94,28 @@ function clearTiles(): void {
   textures.clear()
 }
 
+function releaseBackgroundResources(): void {
+  cancelAnimationFrame(animationFrame)
+  animationFrame = 0
+  window.clearTimeout(warmupTimer)
+  warmupTimer = 0
+  window.clearTimeout(resumeTimer)
+  resumeTimer = 0
+  dirty = true
+  clearTiles()
+  images.clear()
+  // 切到后台时释放 WebGL 绘制缓冲与 2D 离屏画布，避免 iOS WebKit GPU 显存超限闪退。
+  releaseCanvasBuffer(surface.value, 1)
+  releaseCanvasBuffer(artwork, 0)
+}
+
 async function updateBackground(): Promise<void> {
-  if (!renderer || !layout) return
+  if (disposed || !renderer || !layout || renderer.isContextLost()) return
+  if (document.hidden) {
+    backgroundDirty = true
+    return
+  }
+  backgroundDirty = false
   const revision = ++backgroundRevision
   const style = getComputedStyle(layout)
   const color = style.backgroundColor === 'rgba(0, 0, 0, 0)'
@@ -88,22 +123,29 @@ async function updateBackground(): Promise<void> {
     : style.backgroundColor
   const url = /^url\(["']?(.*?)["']?\)$/.exec(style.backgroundImage)?.[1]
   const image = url && canReadImageUrl(url) ? await loadImage(url).catch(() => null) : null
-  if (disposed || revision !== backgroundRevision || !renderer) return
+  if (disposed || document.hidden || revision !== backgroundRevision || !renderer || renderer.isContextLost()) {
+    if (document.hidden) backgroundDirty = true
+    return
+  }
 
   const bitmap = document.createElement('canvas')
   const scale = image ? Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight)) : 1
   bitmap.width = image ? Math.max(1, Math.round(image.naturalWidth * scale)) : 1
   bitmap.height = image ? Math.max(1, Math.round(image.naturalHeight * scale)) : 1
-  const ctx = bitmap.getContext('2d')
-  if (!ctx) return
-  ctx.fillStyle = color
-  ctx.fillRect(0, 0, bitmap.width, bitmap.height)
-  if (image) ctx.drawImage(image, 0, 0, bitmap.width, bitmap.height)
-  const nextTexture = renderer.uploadBackground(bitmap)
-  if (backgroundTexture) renderer.deleteTexture(backgroundTexture)
-  backgroundTexture = nextTexture
-  wallpaper = image
-  invalidate()
+  try {
+    const ctx = bitmap.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, bitmap.width, bitmap.height)
+    if (image) ctx.drawImage(image, 0, 0, bitmap.width, bitmap.height)
+    const nextTexture = renderer.uploadBackground(bitmap)
+    if (backgroundTexture) renderer.deleteTexture(backgroundTexture)
+    backgroundTexture = nextTexture
+    wallpaper = image
+    invalidate()
+  } finally {
+    releaseCanvasBuffer(bitmap, 0)
+  }
 }
 
 function getBackgroundImage(url: string): HTMLImageElement | undefined {
@@ -191,7 +233,7 @@ function readLayout(canvas: HTMLCanvasElement): void {
 }
 
 function getTexture(key: number | HTMLElement, rasterize: () => HTMLCanvasElement | null): WebGLTexture | null {
-  if (!renderer) return null
+  if (!renderer || renderer.isContextLost()) return null
   let texture = textures.get(key)
   if (texture !== undefined) {
     textures.delete(key)
@@ -203,6 +245,8 @@ function getTexture(key: number | HTMLElement, rasterize: () => HTMLCanvasElemen
       // 同源地址可能重定向到不允许读取像素的 CDN。
       if (!(error instanceof DOMException) || error.name !== 'SecurityError') throw error
       texture = null
+    } finally {
+      if (bitmap && bitmap !== artwork) releaseCanvasBuffer(bitmap, 0)
     }
   }
   textures.set(key, texture)
@@ -261,7 +305,7 @@ function getBandTiles(bounds: RefractionRect, root: HTMLElement, originX: number
         try {
           for (const index of nearby) getBandTile(index, root, originX, originY, padding)
         } catch {
-          stopRendering()
+          stopRendering(false)
         }
       }, BAND_WARMUP_DELAY)
     }
@@ -272,7 +316,11 @@ function getBandTiles(bounds: RefractionRect, root: HTMLElement, originX: number
 function draw(): void {
   animationFrame = 0
   const canvas = surface.value
-  if (!canvas || !renderer || !backgroundTexture || !scroller) return
+  if (disposed || document.hidden || !canvas || !renderer || !backgroundTexture || !scroller) return
+  if (renderer.isContextLost()) {
+    stopRendering(false)
+    return
+  }
   try {
     if (dirty) {
       dirty = false
@@ -293,19 +341,25 @@ function draw(): void {
     if (canvas.dataset.active !== active) canvas.dataset.active = active
     if (transitioning) scheduleDraw()
   } catch {
-    stopRendering()
+    stopRendering(false)
   }
 }
 
-function stopRendering(): void {
+function stopRendering(loseContext = false): void {
   cancelAnimationFrame(animationFrame)
   window.clearTimeout(warmupTimer)
+  window.clearTimeout(resumeTimer)
   animationFrame = 0
+  warmupTimer = 0
+  resumeTimer = 0
   backgroundRevision++
   textures.clear()
-  renderer?.dispose()
+  images.clear()
+  renderer?.dispose(loseContext)
   renderer = null
   backgroundTexture = null
+  releaseCanvasBuffer(artwork, 0)
+  releaseCanvasBuffer(surface.value, 1)
   if (surface.value) {
     surface.value.dataset.active = '0'
     surface.value.style.visibility = 'hidden'
@@ -314,16 +368,16 @@ function stopRendering(): void {
 
 async function startRendering(): Promise<void> {
   const canvas = surface.value
-  if (!canvas || disposed || renderer) return
+  if (!canvas || disposed || renderer || document.hidden || contextLossCount >= MAX_CONTEXT_LOSSES) return
   try {
     const map = await loadImage(refractionMapUrl)
-    if (disposed || renderer) return
+    if (disposed || renderer || document.hidden || contextLossCount >= MAX_CONTEXT_LOSSES) return
     renderer = createTabbarRefractionRenderer(canvas, map, props.pokerUpperRim)
     if (!renderer) return
     canvas.style.visibility = ''
     await updateBackground()
   } catch {
-    stopRendering()
+    stopRendering(false)
   }
 }
 
@@ -345,8 +399,51 @@ function handleScroll(event: Event): void {
 }
 
 function handleLoss(event: Event): void {
-  event.preventDefault()
-  stopRendering()
+  contextLossCount += 1
+  if (contextLossCount < MAX_CONTEXT_LOSSES) {
+    event.preventDefault()
+  }
+  stopRendering(false)
+}
+
+function scheduleForegroundResume(): void {
+  if (disposed || document.hidden) return
+  window.clearTimeout(resumeTimer)
+  // 等 iOS WebKit GPU 进程与视口尺寸恢复稳定后再重绘，避免前台切换瞬间连续重建纹理。
+  resumeTimer = window.setTimeout(() => {
+    resumeTimer = 0
+    if (disposed || document.hidden) return
+    if (renderer?.isContextLost()) {
+      stopRendering(false)
+      return
+    }
+    if (!renderer) {
+      if (contextLossCount < MAX_CONTEXT_LOSSES) void startRendering()
+      return
+    }
+    dirty = true
+    if (backgroundDirty || !backgroundTexture) {
+      void updateBackground().catch(() => stopRendering(false))
+      return
+    }
+    scheduleDraw()
+  }, RESUME_DRAW_DELAY)
+}
+
+function handleVisibilityChange(): void {
+  if (document.hidden) {
+    releaseBackgroundResources()
+    return
+  }
+  scheduleForegroundResume()
+}
+
+function handlePageHide(): void {
+  releaseBackgroundResources()
+}
+
+function handlePageShow(): void {
+  if (!document.hidden) scheduleForegroundResume()
 }
 
 function handleTransition(event: TransitionEvent): void {
@@ -358,7 +455,7 @@ function handleTransition(event: TransitionEvent): void {
 
 function handleTheme(): void {
   invalidate()
-  void updateBackground().catch(stopRendering)
+  void updateBackground().catch(() => stopRendering(false))
 }
 
 function handleContentChanges(records: MutationRecord[]): void {
@@ -414,7 +511,9 @@ onMounted(() => {
   canvas.addEventListener('webglcontextrestored', startRendering)
   window.addEventListener('resize', invalidate, { passive: true })
   window.visualViewport?.addEventListener('resize', invalidate, { passive: true })
-  document.addEventListener('visibilitychange', scheduleDraw)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  window.addEventListener('pagehide', handlePageHide)
+  window.addEventListener('pageshow', handlePageShow)
   document.fonts?.addEventListener('loadingdone', invalidate)
   for (const event of ['transitionrun', 'transitionend', 'transitioncancel'] as const) {
     nav.addEventListener(event, handleTransition)
@@ -435,14 +534,16 @@ onBeforeUnmount(() => {
   surface.value?.removeEventListener('webglcontextrestored', startRendering)
   window.removeEventListener('resize', invalidate)
   window.visualViewport?.removeEventListener('resize', invalidate)
-  document.removeEventListener('visibilitychange', scheduleDraw)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  window.removeEventListener('pagehide', handlePageHide)
+  window.removeEventListener('pageshow', handlePageShow)
   document.fonts?.removeEventListener('loadingdone', invalidate)
   for (const event of ['transitionrun', 'transitionend', 'transitioncancel'] as const) {
     nav?.removeEventListener(event, handleTransition)
   }
   resizeObserver?.disconnect()
   themeObserver?.disconnect()
-  stopRendering()
+  stopRendering(true)
 })
 </script>
 

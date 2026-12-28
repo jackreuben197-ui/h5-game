@@ -673,11 +673,13 @@
 
   html[data-main-layout='content'] .details-page .transaction-card__bottom {
     min-height: 34.33px;
+    gap: 12px;
   }
 
   html[data-main-layout='content'] .details-page .time {
-    flex: 0 0 138.77px;
-    width: 138.77px;
+    flex: 0 0 auto;
+    min-width: 138.77px;
+    width: auto;
     gap: 6.87px;
   }
 

@@ -7,12 +7,28 @@ const moduleUrl = (source: string) => `data:text/javascript,${encodeURIComponent
 const mockUrl = moduleUrl(`
   export const useGameStore = () => ({ isPartnerUser: false, isPartnerFeatureHidden: () => false });
   export const peekPartnerLaunchParams = () => null;
+  export const isPartnerVersionD = () => false;
   export const state = {
     configRequests: [], defaultRequests: [], globalRequests: 0, cachedConfig: null,
+    ios: true, safari: false, legacyActions: [],
     configResponse: async () => ({ code: 0, data: null }),
     globalResponse: async () => ({ code: 0, data: null }),
     defaultResponse: async () => ({ code: 0, data: { club: { club_id: 97 } } }),
   };
+  export const ensureH5DownloadApp = async () => null;
+  export const getCachedH5DownloadApp = () => null;
+  export const useWebAppBranding = () => ({ prepareWebClip: async () => ({}) });
+  export const installIosWebClip = async () => { state.legacyActions.push('webclip'); };
+  export const isIos = () => state.ios;
+  export const isIosNativeSafari = () => state.safari;
+  export const isAndroid = () => !state.ios;
+  export const isDesktopBrowser = () => false;
+  export const isStandaloneDisplay = () => false;
+  export const recordDebugEvent = () => {};
+  export const t = key => key;
+  export const showToast = () => { state.legacyActions.push('toast'); };
+  export const showFailToast = () => { state.legacyActions.push('fail'); };
+  export const showLoadingToast = () => ({ close() {} });
   export async function postBeforeLoginConfigApi(payload) {
     state.configRequests.push(payload);
     return state.configResponse();
@@ -49,7 +65,9 @@ const aliases = new Map([
   ['@/utils/channelPackage', new URL('../src/utils/channelPackage.ts', import.meta.url).href],
   ['@/utils/channelHost', new URL('../src/utils/channelHost.ts', import.meta.url).href],
   ['@/utils/playerInvitation', new URL('../src/utils/playerInvitation.ts', import.meta.url).href],
+  ['@/stores/userInfo', new URL('../src/stores/userInfo.ts', import.meta.url).href],
   ['@/constants/storageKey', moduleUrl('export default {};')],
+  ['vant', mockUrl],
 ])
 for (const name of [
   'api/config',
@@ -58,6 +76,12 @@ for (const name of [
   'utils/localStore',
   'stores/game',
   'session/partnerParams',
+  'bridge/dailyH5DisplayPanel',
+  'composables/useWebAppBranding',
+  'utils/debugCapture',
+  'utils/environment',
+  'utils/iosWebClip',
+  'i18n',
 ]) {
   aliases.set(`@/${name}`, mockUrl)
 }
@@ -75,6 +99,7 @@ const hooks = registerHooks({
 })
 const { useUserInfoStore } = await import('../src/stores/userInfo.ts')
 const { useAppConfigStore } = await import('../src/stores/appConfig.ts')
+const { useAppDownload } = await import('../src/composables/useAppDownload.ts')
 const { configurePlatformDomains, isChannelPackageHost, getPlatformQrCodeDomains } =
   await import('../src/utils/channelPackage.ts')
 const { state } = await import(mockUrl)
@@ -114,6 +139,9 @@ test.beforeEach(() => {
   state.configRequests.length = 0
   state.defaultRequests.length = 0
   state.cachedConfig = null
+  state.ios = true
+  state.safari = false
+  state.legacyActions.length = 0
   state.configResponse = async () => configResponse()
   state.defaultResponse = async () => ({ code: 0, data: { club: { club_id: 97 } } })
   Object.defineProperty(globalThis, 'window', {
@@ -347,6 +375,75 @@ test('auth uses the default club code on a custom domain and honors agent links'
   assert.deepEqual(state.defaultRequests, [{ base_url: 'club.example.com' }])
   window.location.hash = '/?i=AgentCode&invite_code=LinkCode'
   assert.equal(await user.resolveAuthInviteCode(), 'AgentCode')
+})
+
+test('private download waits for the entry club, ignores cached membership URLs, and honors a live clear', async () => {
+  window.location.href = 'https://club.example.com/#/?invite_code=FirstClub'
+  const url = 'https://apps.example.com/get?token=A%2fb+X&src=h5#install'
+  const user = useUserInfoStore()
+  const { triggerAppDownload } = useAppDownload()
+  const destinations: string[] = []
+  Object.assign(window.location, { assign: (url: string) => destinations.push(url) })
+  let finish!: (response: object) => void
+  state.defaultResponse = () => new Promise((resolve) => { finish = resolve })
+  const pending = triggerAppDownload({ download_url: 'https://legacy.example.com/default.apk' })
+  await nextTurn()
+  await triggerAppDownload()
+  assert.deepEqual(destinations, [])
+  finish({ code: 0, data: { club: { club_id: 97, app_download_url: url } } })
+  await pending
+  assert.deepEqual(state.legacyActions, [])
+  assert.deepEqual(destinations, [url])
+
+  window.location.hash = '/mine'
+  user.setClubList([{ club_id: 97, app_download_url: 'https://cached.example.com' }], true)
+  user.setClubList([{ club_id: 97 }, { club_id: 98, app_download_url: 'https://other.example.com' }])
+  assert.equal(await user.ensureChannelAppDownloadUrl(), url)
+  user.setClubList([{ club_id: 97, app_download_url: '' }])
+  state.safari = true
+  await triggerAppDownload()
+  assert.deepEqual(state.legacyActions, ['webclip'])
+  assert.deepEqual(destinations, [url])
+
+  window.location.hash = '/?invite_code=SecondClub'
+  state.defaultResponse = async () => ({ code: 0, data: { club: { club_id: 98 } } })
+  assert.equal(await user.ensureChannelAppDownloadUrl(), '')
+  assert.deepEqual(state.defaultRequests, [{ invite_code: 'FirstClub' }, { invite_code: 'SecondClub' }])
+})
+
+test('official downloads resolve each channel, and the landing page uses its own fallback', async () => {
+  const url = 'http://apps.example.com:80/install?x=%2f+x#step-1'
+  window.location.href = `https://${officialDomain}/#/?channel=First1`
+  const destinations: string[] = []
+  Object.assign(window.location, { assign: (url: string) => destinations.push(url) })
+  state.ios = false
+  state.configResponse = async () => ({
+    code: 0,
+    data: { ...configResponse().data, official_link: { version: 'B', app_download_url: url } },
+  })
+  const { downloadWithEntryConfig, triggerAppDownload } = useAppDownload()
+  let landingFallbacks = 0
+  const downloadFromLanding = () => downloadWithEntryConfig(() => { landingFallbacks++ })
+  await downloadFromLanding()
+  assert.deepEqual(destinations, [url])
+  assert.equal(landingFallbacks, 0)
+
+  window.location.hash = '/download?channel=Empty2'
+  state.configResponse = async () => ({
+    code: 0,
+    data: { ...configResponse().data, official_link: { version: 'A', app_download_url: 'javascript:alert(1)' } },
+  })
+  await downloadFromLanding()
+  assert.deepEqual(destinations, [url])
+  assert.equal(landingFallbacks, 1)
+  assert.equal(state.configRequests.length, 2)
+  assert.deepEqual(state.defaultRequests, [])
+
+  const opened: string[] = []
+  Object.assign(window, { open: (url: string) => opened.push(url) })
+  const legacyUrl = 'https://legacy.example.com/default.apk'
+  await triggerAppDownload({ download_url: legacyUrl })
+  assert.deepEqual(opened, [legacyUrl])
 })
 
 for (const url of [channelUrl, 'https://club.example.com/']) {

@@ -5,6 +5,20 @@ import { runInNewContext } from 'node:vm'
 import { parse, compileScript, compileTemplate } from 'vue/compiler-sfc'
 import * as vue from 'vue'
 import ts from 'typescript'
+import { registerHooks } from 'node:module'
+
+const i18nMockUrl = `data:text/javascript,${encodeURIComponent(`
+  export const getLocale = () => 'zh';
+  export const toIntlLocale = (locale) => locale || 'zh-CN';
+`)}`
+const hooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === '@/i18n') return { url: i18nMockUrl, shortCircuit: true }
+    return nextResolve(specifier, context)
+  },
+})
+const { toTimestampMs } = await import('../src/utils/time.ts')
+hooks.deregister()
 
 const filename = new URL('../src/views/mine/shop/MineShopView.vue', import.meta.url)
 const { descriptor, errors } = parse(readFileSync(filename, 'utf8'))
@@ -25,6 +39,9 @@ const code = ts.transpileModule(compiled.content, {
 async function fixture(channelOverrides: Record<string, unknown> = {}, blocked: string[] = []) {
   const requests: Array<Record<string, unknown>> = []
   const failures: string[] = []
+  const balanceRefreshes: boolean[] = []
+  let recover: (() => Promise<void>) | undefined
+  let orderList = [{ order: { order_no: 'order-1', status: 1 } }]
   const labels: Record<string, string> = {
     Wallet_Rate: '汇率',
     UIMine_VIP_diamond: '钻石',
@@ -37,14 +54,26 @@ async function fixture(channelOverrides: Record<string, unknown> = {}, blocked: 
     exports: module.exports,
     window: { setInterval: () => 1, clearInterval() {} },
     require(name: string) {
-      if (name === 'vue') return { ...vue, onMounted() {}, onBeforeUnmount() {} }
+      if (name === 'vue') return { ...vue, onMounted() {}, onBeforeUnmount() {}, onActivated() {}, onDeactivated() {} }
       if (name === 'vant') return { showFailToast: (msg: string) => failures.push(msg), showSuccessToast() {} }
       if (name === '@/i18n') {
-        return { t: (key: string) => labels[key] ?? key, tJoin: (...parts: unknown[]) => parts.join(' ') }
+        return { getLocale: () => 'zh', t: (key: string) => labels[key] ?? key, tJoin: (...parts: unknown[]) => parts.join(' ') }
       }
       if (name === '@/session/partnerFeatures')
         return { handlePartnerFeatureAction: (key: string) => blocked.includes(key) }
-      if (name === '@/stores/game') return { useGameStore: () => ({ loginUserId: '1' }) }
+      if (name === '@/stores/game') return {
+        useGameStore: () => ({ loginUserId: '1', isRealUser: true, sessionToken: 'test-token' }),
+      }
+      if (name === '@/session/foregroundSync') return {
+        foregroundRequestOptions: {},
+        h5InForeground: vue.ref(true),
+        useForegroundRefresh: (run: () => Promise<void>) => { recover = run },
+      }
+      if (name === '@/session/balanceSync') return {
+        refreshAccountBalances: async (force = false) => { balanceRefreshes.push(force) },
+      }
+      if (name === '@/utils/time') return { toTimestampMs }
+      if (name === '@/api/user') return { postUSDTApplyListApi: async () => ({ code: 0, data: { list: [] } }) }
       if (name === '@/stores/appConfig') return { useAppConfigStore: () => ({}) }
       if (name === '@/stores/userInfo') {
         return { useUserInfoStore: () => ({ userInfo: { user: {} } }) }
@@ -84,7 +113,7 @@ async function fixture(channelOverrides: Record<string, unknown> = {}, blocked: 
           },
           postOrderUserUsdtOrderListApi: async () => ({
             code: 0,
-            data: { list: [{ order: { status: 1 } }] },
+            data: { list: orderList },
           }),
         }
       }
@@ -94,8 +123,13 @@ async function fixture(channelOverrides: Record<string, unknown> = {}, blocked: 
     },
   })
   const state = module.exports.default.setup({}, { expose() {} })
+  state.shopActive.value = true
   await state.fetchShopList()
-  return { state, requests, failures }
+  return {
+    state, requests, failures, balanceRefreshes,
+    recover: () => recover?.(),
+    setOrders: (list: typeof orderList) => { orderList = list },
+  }
 }
 
 test('商城使用 usdt_rate 显示汇率并将 100 钻石计价为 3.3333 USDT', async () => {
@@ -178,4 +212,22 @@ test('折扣按四位小数计算，零金额不被旧渠道价格覆盖', async
   const fullyDiscounted = await fixture({ discount: 1 })
   assert.equal(fullyDiscounted.state.selectedPrice.value, 0)
   assert.equal(fullyDiscounted.state.payNowText.value, '立即充值 0')
+})
+
+test('商城恢复时只关闭已确认终态的对应订单并重新查询余额', async () => {
+  const { state, recover, setOrders, balanceRefreshes } = await fixture()
+  state.onSelectItem(2)
+  await state.createOrderAndHandlePayment(state.selectedItem.value)
+  assert.equal(state.showPaymentPopup.value, true)
+
+  setOrders([{ order: { order_no: 'other-order', status: 2 } }])
+  await recover()
+  assert.equal(state.showPaymentPopup.value, true)
+  assert.equal(state.selectedItem.value.id, 2)
+  assert.deepEqual(balanceRefreshes, [false])
+
+  setOrders([{ order: { order_no: 'order-1', status: 2 } }])
+  await recover()
+  assert.equal(state.showPaymentPopup.value, false)
+  assert.deepEqual(balanceRefreshes, [false, false, true])
 })

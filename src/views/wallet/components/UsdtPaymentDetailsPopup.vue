@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, watch, computed } from 'vue'
 import { showToast } from 'vant'
 import { t, ucLabel } from '@/i18n'
 import sharpBgUrl from '@/assets/images/wallet/bg_sharp.webp'
 import PopupCloseButton from './PopupCloseButton.vue'
 import type { RechargeGoldData } from '@/api/models/order'
+import { h5InForeground } from '@/session/foregroundSync'
+import { toTimestampMs } from '@/utils/time'
 
 const props = defineProps<{
   orderData: RechargeGoldData
@@ -20,8 +22,19 @@ const emit = defineEmits<{
   cancel: [orderNo: string]
 }>()
 
-const timeLeft = ref(props.initialTimeLeft ?? 30 * 60)
-let timer: number | null = null
+const PAYMENT_WINDOW_MS = 30 * 60 * 1000
+const timeLeft = ref(0)
+const initialDeadline =
+  props.initialTimeLeft === undefined ? 0 : Date.now() + props.initialTimeLeft * 1000
+const deadline = computed(() => {
+  if (initialDeadline) return initialDeadline
+  const data = props.orderData
+  const order = data.order
+  const expires = toTimestampMs(order?.expire_time) || toTimestampMs(data.expire_time)
+  const created = toTimestampMs(order?.create_time) || toTimestampMs(data.create_time) ||
+    toTimestampMs(order?.timestamp) || toTimestampMs(data.timestamp)
+  return expires || (created || Date.now()) + PAYMENT_WINDOW_MS
+})
 
 const formattedTime = computed(() => {
   const mins = Math.floor(timeLeft.value / 60)
@@ -34,15 +47,18 @@ const feeDisplay = computed(() => {
   return `${(props.feeRate * 100).toFixed(2).replace(/\.00$/, '')}%`
 })
 
-function startTimer() {
-  timer = window.setInterval(() => {
-    if (timeLeft.value > 0) {
-      timeLeft.value--
-    } else {
-      if (timer) clearInterval(timer)
-    }
+watch([deadline, h5InForeground], ([deadlineMs, visible], _previous, onCleanup) => {
+  function updateTimeLeft() {
+    timeLeft.value = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000))
+  }
+  updateTimeLeft()
+  if (!visible || !timeLeft.value) return
+  const timer = window.setInterval(() => {
+    updateTimeLeft()
+    if (!timeLeft.value) window.clearInterval(timer)
   }, 1000)
-}
+  onCleanup(() => window.clearInterval(timer))
+}, { immediate: true })
 
 function fallbackCopy(text: string) {
   const el = document.createElement('textarea')
@@ -70,19 +86,12 @@ function onCopy() {
 }
 
 function onCancel() {
-  const orderNo = (props.orderData as any).order_no || props.orderData.order?.order_no
+  const orderNo = props.orderData.order_no || props.orderData.order?.order_no
   if (orderNo) {
     emit('cancel', orderNo)
   }
 }
 
-onMounted(() => {
-  startTimer()
-})
-
-onUnmounted(() => {
-  if (timer) clearInterval(timer)
-})
 </script>
 
 <template>

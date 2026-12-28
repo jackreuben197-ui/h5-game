@@ -28,6 +28,9 @@ const mockUrl = `data:text/javascript,${encodeURIComponent(`
   export const isChannelPackageHost = () => state.channel;
   export const usePlatformDiamondVisibility = () => computed(() => state.diamond);
   export const useOfficialWebsite = () => ({ isOfficialVersionB: computed(() => state.officialB), lobbyContent: computed(() => state.lobbyLink) });
+  export const foregroundRequestOptions = {};
+  export const useForegroundRefresh = () => {};
+  export const shouldRefreshForegroundLists = () => false;
 `)}`
 const aliases = new Map([
   ['@/features/officialLink/lobby', new URL('../src/features/officialLink/lobby.ts', import.meta.url).href],
@@ -45,6 +48,7 @@ for (const name of [
   'utils/channelPackage',
   'composables/usePlatformDiamondVisibility',
   'composables/useOfficialWebsite',
+  'session/foregroundSync',
 ]) {
   aliases.set(`@/${name}`, mockUrl)
 }

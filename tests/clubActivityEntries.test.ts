@@ -40,3 +40,24 @@ test('only true booleans enable explicitly configured entries', () => {
     }
   }
 })
+
+test('API v3 ignores h5_menu restriction while preserving six independent switches', () => {
+  assert.equal(isChannelCActionVisible('notice', null, { ignoreMenuCheck: true }), false)
+  for (const h5_menu of [undefined, 1, 2, 3]) {
+    const club = {
+      h5_menu,
+      activity_entries: {
+        hand_reward: true,
+        activity_announcement: false,
+        recharge_reward: true,
+        invite_reward: false,
+        online_customer_service: true,
+        invite_share: false,
+      },
+    }
+    assert.deepEqual(
+      actions.map((action) => isChannelCActionVisible(action, club as never, { ignoreMenuCheck: true })),
+      [true, false, true, false, true, false],
+    )
+  }
+})

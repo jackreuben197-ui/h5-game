@@ -25,6 +25,8 @@ import iconBoxDownload from '@/assets/icons/icon_box_download.svg'
 import iconBoxDownloadLight from '@/assets/icons/icon_box_download_light.svg'
 import iconShop from '@/assets/icons/icon_shop.png'
 import defaultAvatar from '@/assets/images/default_avatar.png'
+import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
+import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useAppDownload } from '@/composables/useAppDownload'
 import { isChannelDiamondFreeMode, isChannelPackageHost } from '@/utils/channelPackage'
 import { formatUC } from '@/utils/roomVisibility'
@@ -35,6 +37,7 @@ const router = useRouter()
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
 const isChannelPackage = isChannelPackageHost()
+const { isVersionDNoBottomNav } = useChannelBottomMenu()
 const { canShowDownloadEntry, preloadDownloadAppData, triggerAppDownload } = useAppDownload()
 const hideDiamondElements = computed(
   () => isChannelDiamondFreeMode() || gameStore.isPartnerFeatureHidden('diamond'),
@@ -147,6 +150,10 @@ function goToMineShop(): void {
   void router.push('/mine/shop')
 }
 
+function goBackHome(): void {
+  void router.push('/home')
+}
+
 const displayUser = computed(() => {
   if (!gameStore.isRealUser) {
     return {
@@ -173,7 +180,28 @@ const displayUser = computed(() => {
 
 <template>
   <div class="page-shell mine-page">
-    <div class="title-bar main-primary-header">
+    <HeaderBack v-if="isVersionDNoBottomNav" :title="t('UIMine_title')" extra-padding @back="goBackHome">
+      <template v-if="!hideDiamondElements" #right>
+        <div
+          v-partner-feature="'shop'"
+          class="currency-info main-primary-currency"
+          @click="goToMineShop"
+        >
+          <div class="icon-diamond">
+            <img :src="iconDiamond" :alt="t('UIMine_VIP_diamond')" />
+          </div>
+          <div class="num">{{ displayUser.diamond }}</div>
+          <div class="icon-recharge">
+            <AppSvgIcon
+              class="icon-recharge-svg"
+              name="plus-circle"
+              :title="t('UIMine_WalletAdd_EjPOTlsz')"
+            />
+          </div>
+        </div>
+      </template>
+    </HeaderBack>
+    <div v-else class="title-bar main-primary-header">
       <div class="title">{{ t('UIMine_title') }}</div>
       <div
         v-partner-feature="'shop'"
@@ -223,7 +251,7 @@ const displayUser = computed(() => {
           </div>
           <div class="card-line2">
             <div class="left-board">
-              <div v-if="isChannelPackage" class="currency">
+              <div v-if="isChannelPackage || isVersionDNoBottomNav" class="currency">
                 <img class="icon-currency" :src="iconChip" alt="gold" />
                 <div class="num">{{ formatUC(displayUser.gold) }}</div>
               </div>

@@ -203,6 +203,9 @@ export async function fetchPartnerH5Features(options: {
     const rules = normalizePartnerFeatures(body.data.feature_map ?? body.data.features ?? [])
     gameStore.setPartnerFeatures(rules)
     gameStore.partnerBottomNavCount = normalizePartnerBottomNavCount(body.data.bottom_nav_count)
+    if (typeof body.data.wallet_mode === 'string') {
+      gameStore.partnerWalletMode = body.data.wallet_mode
+    }
     return rules
   } finally {
     clearTimeout(timeout)
@@ -472,6 +475,9 @@ async function runPartnerBootstrap(
       })
       if (data.bottom_nav_count !== undefined) {
         gameStore.partnerBottomNavCount = normalizePartnerBottomNavCount(data.bottom_nav_count)
+      }
+      if (typeof data.wallet_mode === 'string') {
+        gameStore.partnerWalletMode = data.wallet_mode
       }
       useUserInfoStore(pinia).setCurrentClubById(String(data.club_id))
       gameStore.setLoginUser({

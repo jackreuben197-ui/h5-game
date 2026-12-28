@@ -43,6 +43,7 @@ interface GameState {
   partnerUiFlags: PartnerUiFlags
   partnerFeatureMap: Record<string, PartnerFeatureRule>
   partnerBottomNavCount: PartnerBottomNavCount | undefined
+  partnerWalletMode: string
 }
 
 export const useGameStore = defineStore('h5-game-store', {
@@ -80,6 +81,7 @@ export const useGameStore = defineStore('h5-game-store', {
       },
       partnerFeatureMap: {},
       partnerBottomNavCount: undefined,
+      partnerWalletMode: '',
     }),
     getters: {
     isRealUser: (state): boolean => Boolean(state.sessionToken.trim()) && !state.isGuestAccount,
@@ -219,6 +221,7 @@ export const useGameStore = defineStore('h5-game-store', {
       }): void {
       this.partnerFeatureMap = {}
       this.partnerBottomNavCount = undefined
+      this.partnerWalletMode = ''
       this.partnerSessionToken = this.sessionToken
         this.partnerId = payload.partnerId
         this.partnerUserId = payload.partnerUserId
@@ -255,6 +258,7 @@ export const useGameStore = defineStore('h5-game-store', {
         }
         this.partnerFeatureMap = {}
         this.partnerBottomNavCount = undefined
+        this.partnerWalletMode = ''
       },
     },
     persist: {

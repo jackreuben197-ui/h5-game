@@ -23,6 +23,17 @@ const props = defineProps<{
 const emit = defineEmits<{ action: [action: ChannelCAction] }>()
 const user = useUserInfoStore()
 const gameStore = useGameStore()
+const isApiV3 = computed(() => Boolean(props.versionD && gameStore.partnerBottomNavCount === 0))
+const activityClub = computed(() => {
+  if (!isApiV3.value) return user.channelDefaultClub
+  const candidates = [user.currentJoinedClub, user.currentClub, user.channelDefaultClub]
+  return (
+    candidates.find((club) => club && club.activity_entries) ??
+    user.currentJoinedClub ??
+    user.currentClub ??
+    user.channelDefaultClub
+  )
+})
 const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
   { key: 'game', label: 'UIChannelC_GameReward', icon: game },
   { key: 'notice', label: 'UIChannelC_Announcements', icon: notice },
@@ -31,19 +42,28 @@ const actions: Array<{ key: ChannelCAction; label: string; icon: string }> = [
   { key: 'support', label: 'UIChannelC_Support', icon: support },
 ]
 
-const visibleActions = computed(() => props.versionD
-  ? []
-  : actions.filter((action) =>
-      isChannelCActionVisible(action.key, user.channelDefaultClub) &&
-      !gameStore.isPartnerFeatureHidden(
-        action.key === 'support' ? 'customer_service' : action.key === 'invite' ? 'invite' : 'activity',
+const visibleActions = computed(() =>
+  props.versionD && !isApiV3.value
+    ? []
+    : actions.filter(
+        (action) =>
+          isChannelCActionVisible(action.key, activityClub.value, {
+            ignoreMenuCheck: isApiV3.value,
+          }) &&
+          !gameStore.isPartnerFeatureHidden(
+            action.key === 'support'
+              ? 'customer_service'
+              : action.key === 'invite'
+                ? 'invite'
+                : 'activity',
+          ),
       ),
-    ),
 )
-const showShareInvite = computed(() =>
-  !props.versionD &&
-  isChannelCActionVisible('share', user.channelDefaultClub) &&
-  !gameStore.isPartnerFeatureHidden('invite'),
+const showShareInvite = computed(
+  () =>
+    (!props.versionD || isApiV3.value) &&
+    isChannelCActionVisible('share', activityClub.value, { ignoreMenuCheck: isApiV3.value }) &&
+    !gameStore.isPartnerFeatureHidden('invite'),
 )
 const showQuickRow = computed(() => visibleActions.value.length > 0 || showShareInvite.value)
 </script>
@@ -58,7 +78,7 @@ const showQuickRow = computed(() => visibleActions.value.length > 0 || showShare
   </LobbyQuickActions>
   <HomeBannerSwiper
     v-if="!versionD || banners.length > 0"
-    :variant="versionD ? 'd' : 'c'"
+    :variant="versionD && !isApiV3 ? 'd' : 'c'"
     :show-theme-switch="!showQuickRow && !versionD"
     :banners="banners"
     :alt="clubName || 'Banner'"

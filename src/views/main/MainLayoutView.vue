@@ -11,7 +11,7 @@ import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 const route = useRoute()
 const tabsStore = useMainTabsStore()
 const gameStore = useGameStore()
-const { isVersionCOrD } = useChannelBottomMenu()
+const { isVersionCOrD, isVersionDNoBottomNav } = useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 背景素材由 CSS 根据 data-theme 选择，切换主题时无需重建页面。
@@ -23,7 +23,10 @@ const backgroundStyle = computed(() => ({
 const isHomeRoute = computed(() => route.name === 'lobby')
 const isSearchRoute = computed(() => route.name === 'channel-c-search')
 const hideBottomMenu = computed(
-  () => isSearchRoute.value ||
+  () =>
+    isSearchRoute.value ||
+    isVersionDNoBottomNav.value ||
+    gameStore.isPartnerTableOnlyMode ||
     (isVersionCOrD.value && route.name === 'message') ||
     (isOfficialVersionB.value && route.name === 'club'),
 )

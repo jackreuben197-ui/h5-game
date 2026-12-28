@@ -66,7 +66,10 @@ const userInfoStore = useUserInfoStore()
 const tabsStore = useMainTabsStore()
 const gameStore = useGameStore()
 const isChannelPackage = isChannelPackageHost()
-const { isVersionB: isChannelMenuVersionB } = useChannelBottomMenu()
+const { isVersionB: isChannelMenuVersionB, isVersionDNoBottomNav } = useChannelBottomMenu()
+const showWalletBottomTab = computed(
+  () => isChannelPackage && !isVersionDNoBottomNav.value && !gameStore.isPartnerTableOnlyMode,
+)
 
 if (isChannelPackage) {
   tabsStore.setActiveTab('wallet')
@@ -398,6 +401,10 @@ async function refreshPendingCsOrder(silent = false) {
 function handleWalletBack(): void {
   if (isFromCocosTable.value) {
     setH5Visible(false)
+  }
+  if (isVersionDNoBottomNav.value) {
+    void router.push('/home')
+    return
   }
   router.back()
 }
@@ -1058,11 +1065,11 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     v-if="isFixedDeposit"
     ref="walletPage"
     class="wallet-fixed-deposit-shell"
-    :class="{ 'wallet-fixed-deposit-shell--channel': isChannelPackage }"
+    :class="{ 'wallet-fixed-deposit-shell--channel': showWalletBottomTab }"
   >
     <FixedDepositPanel
       :club="walletClub"
-      :show-back="!isChannelMenuVersionB"
+      :show-back="isVersionDNoBottomNav || !isChannelMenuVersionB"
       @back="handleWalletBack"
     />
   </div>
@@ -1071,11 +1078,11 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     v-else
     ref="walletPage"
     class="wallet-screen"
-    :class="{ 'wallet-screen--channel': isChannelPackage }"
+    :class="{ 'wallet-screen--channel': showWalletBottomTab }"
   >
     <HeaderBack
       :title="t('Wallet_Title')"
-      :show-back="!isChannelMenuVersionB"
+      :show-back="isVersionDNoBottomNav || !isChannelMenuVersionB"
       extra-padding
       @back="handleWalletBack"
     />
@@ -1253,7 +1260,7 @@ function requestWalletAuth(action?: PendingRealUserAction): void {
     />
   </div>
 
-  <MainBottomTab v-if="isChannelPackage" :refraction-source="walletPage" />
+  <MainBottomTab v-if="showWalletBottomTab" :refraction-source="walletPage" />
 </template>
 
 <style scoped lang="scss">

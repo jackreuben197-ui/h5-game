@@ -4,7 +4,7 @@ import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { isChannelPackageHost } from '@/utils/channelPackage'
 
-/** 俱乐部链接的成员资料以当前渠道对应的已加入俱乐部为准。 */
+/** 俱乐部链接的成员资料以当前渠道对应的已加入俱乐部为准；合作方会话优先匹配商户俱乐部。 */
 export function useChannelClubAccess() {
   const appConfig = useAppConfigStore()
   const game = useGameStore()
@@ -14,9 +14,19 @@ export function useChannelClubAccess() {
     return isChannelPackageHost()
   })
   const joinedClub = computed(() => {
+    if (!game.isRealUser) return null
+    if (game.isPartnerUser && Number(game.partnerClubId) > 0) {
+      const targetId = Number(game.partnerClubId)
+      const matched =
+        (Number(user.currentJoinedClub?.club_id) === targetId ? user.currentJoinedClub : null) ||
+        (Array.isArray(user.clubList)
+          ? user.clubList.find((item) => Number(item.club_id) === targetId)
+          : null) ||
+        (Number(user.currentClub?.club_id) === targetId ? user.currentClub : null)
+      if (matched) return matched
+    }
     const club = user.currentJoinedClub
-    return game.isRealUser && club &&
-      Number(club.club_id) === Number(user.channelDefaultClub?.club_id)
+    return club && Number(club.club_id) === Number(user.channelDefaultClub?.club_id)
       ? club
       : null
   })

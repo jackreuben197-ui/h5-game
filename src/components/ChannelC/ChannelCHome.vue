@@ -25,6 +25,7 @@ import { useChannelCVersionRouting } from '@/composables/useChannelCVersionRouti
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useLobbyBannerImages } from '@/composables/useLobbyBannerImages'
 import { useRoomListStore } from '@/stores/roomList'
+import { refreshAccountBalances } from '@/session/balanceSync'
 import { buildChannelCFeed, type ChannelCSection } from '@/features/channelC/model'
 import {
   readChannelCListScroll,
@@ -55,24 +56,36 @@ defineEmits<{ ready: [] }>()
 const route = useRoute()
 const router = useRouter()
 const { officialLink, lobbyContent } = useOfficialWebsite()
-const { isVersionD, showVersionDMatchTab } = useChannelBottomMenu()
+const { isVersionD, isVersionDNoBottomNav, showVersionDMatchTab } = useChannelBottomMenu()
 const isChannelD = computed(() => !props.official && isVersionD.value)
+const isApiV3 = computed(() => !props.official && isVersionDNoBottomNav.value)
 const showActivity = ref(false)
 const channelAction = ref<{ key: ChannelCAction }>()
 const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } =
   useChannelCFeed(() => props.section !== 'poker')
-const showOfficialTabs = computed(() => visibleRooms.value.length > 0 && visibleMatches.value.length > 0)
-const isOfficialLobbyEmpty = computed(() => props.official &&
-  visibleRooms.value.length === 0 && visibleMatches.value.length === 0)
+const showOfficialTabs = computed(
+  () => (props.official || isApiV3.value) && visibleRooms.value.length > 0 && visibleMatches.value.length > 0,
+)
+const isOfficialLobbyEmpty = computed(
+  () => (props.official || isApiV3.value) && visibleRooms.value.length === 0 && visibleMatches.value.length === 0,
+)
 const section = computed<ChannelCSection>(() => {
-  if (!props.official) return props.section
+  if (!props.official && !isApiV3.value) return props.section
   return resolveOfficialLobbySection(route.query.section, visibleRooms.value.length, visibleMatches.value.length)
 })
-const officialTabs = computed(() => [
-  { name: 'home', title: t('UIOfficialB_Popular') },
-  { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
-  { name: 'mtt', title: t('UITabbarMatch') },
-])
+const officialTabs = computed(() =>
+  isApiV3.value
+    ? [
+        { name: 'home', title: t('UIOfficialB_Popular') },
+        { name: 'mtt', title: t('UITabbarMatch') },
+        { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
+      ]
+    : [
+        { name: 'home', title: t('UIOfficialB_Popular') },
+        { name: 'poker', title: t('UITexasReport_Label_AllBarPZ') },
+        { name: 'mtt', title: t('UITabbarMatch') },
+      ],
+)
 function changeSection(value: string) {
   void router.replace({ query: { ...route.query, section: value === 'home' ? undefined : value } })
 }
@@ -84,7 +97,7 @@ function handleAction(action: ChannelCAction) {
   channelAction.value = { key: action }
 }
 const isVersionDHomeMatches = computed(
-  () => isChannelD.value && !showVersionDMatchTab.value && section.value === 'home',
+  () => isChannelD.value && !showVersionDMatchTab.value && !isApiV3.value && section.value === 'home',
 )
 useRoomListPageActive(
   () => (isChannelD.value || !lobbyContent.value) &&
@@ -217,9 +230,12 @@ function deactivate() {
 
 onMounted(() => {
   activate()
-  if (section.value === 'home' && !props.official) void fetchLobbyBannerImages()
+  if ((section.value === 'home' || isApiV3.value) && !props.official) void fetchLobbyBannerImages()
 })
-onActivated(activate)
+onActivated(() => {
+  activate()
+  if (isApiV3.value) void refreshAccountBalances(true)
+})
 onDeactivated(deactivate)
 onBeforeUnmount(deactivate)
 watch(
@@ -248,7 +264,7 @@ watch(
     :class="{ 'channel-c-page--club-management': section === 'home' && clubManagement }"
   >
     <ChannelCHeader
-      v-if="official || section === 'home'"
+      v-if="official || isApiV3 || section === 'home'"
       :official="official"
       :version-d="isChannelD"
       :banners="banners"
@@ -257,7 +273,7 @@ watch(
       @action="handleAction"
       @ready="$emit('ready')"
     />
-    <div v-if="official && showOfficialTabs && contentReady" class="official-sections" role="tablist" :aria-label="t('UILobby_Menu_menu_btn_lobby')">
+    <div v-if="(official || isApiV3) && showOfficialTabs && contentReady" class="official-sections" role="tablist" :aria-label="t('UILobby_Menu_menu_btn_lobby')">
       <button
         v-for="tab in officialTabs"
         :key="tab.name"
@@ -311,7 +327,7 @@ watch(
     </div>
     <OfficialActivityDialog v-if="official && showActivity" v-model:show="showActivity" />
     <ChannelCOverlays
-      v-if="section === 'home' && !official && channelAction"
+      v-if="(section === 'home' || isApiV3) && !official && channelAction"
       :action="channelAction"
       :club-id="clubId"
       :tribe-id="tribeId"

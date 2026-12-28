@@ -794,6 +794,8 @@ export interface PartnerTicketLoginResponse {
   match_id: number
   lang: string
   return_url: string
+  wallet_mode?: string
+  bottom_nav_count?: number
   wallet_gold: number
   synced_amount: number
   sync_tx_id: string

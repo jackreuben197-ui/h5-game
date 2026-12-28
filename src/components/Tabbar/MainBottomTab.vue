@@ -74,7 +74,7 @@ const { isOfficialVersionB } = useOfficialWebsite()
 // 版本 A：首页、充值、消息、我的。
 // 版本 B：比赛、牌桌按可见数据动态展示；两者都没有时保留比赛作为默认入口。
 const candidateTabs = computed<TabItem[]>(() => {
-  if (gameStore.isPartnerTableOnlyMode) {
+  if (gameStore.isPartnerTableOnlyMode || (isVersionD.value && gameStore.partnerBottomNavCount === 0)) {
     return []
   }
   const filterPartnerTabs = (tabs: TabItem[]): TabItem[] =>

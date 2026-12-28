@@ -470,12 +470,31 @@ async function runPartnerBootstrap(
           data.ui_flags,
         ),
       })
+      if (data.bottom_nav_count !== undefined) {
+        gameStore.partnerBottomNavCount = normalizePartnerBottomNavCount(data.bottom_nav_count)
+      }
       useUserInfoStore(pinia).setCurrentClubById(String(data.club_id))
       gameStore.setLoginUser({
         account: data.partner_user_id,
         nickname: data.partner_user_id,
         userId: String(data.user_id),
       })
+      if (typeof window !== 'undefined' && window.parent && window.parent !== window) {
+        try {
+          window.parent.postMessage(
+            {
+              type: 'game:ready',
+              partner_id: data.partner_id,
+              partner_user_id: data.partner_user_id,
+              wallet_mode: data.wallet_mode,
+              bottom_nav_count: data.bottom_nav_count,
+            },
+            '*',
+          )
+        } catch {
+          // ignore cross-origin postMessage failure
+        }
+      }
     }
     assertCurrent()
     const data = context.data!
@@ -650,12 +669,34 @@ export function syncPartnerWalletOutOnExit(bizType = 'LEAVE_ROOM_SYNC'): Promise
 
 /** h5Show can also open support/auth panels. Only an explicit table exit may transfer the wallet. */
 export function setupPartnerExitLifecycle(): () => void {
-  return subscribeCocosMessages((message) => {
+  const notifyParent = (payload: Record<string, unknown>) => {
+    if (typeof window === 'undefined' || !window.parent || window.parent === window) return
+    try {
+      window.parent.postMessage(payload, '*')
+    } catch {
+      // ignore cross-origin postMessage failure
+    }
+  }
+  const onHostMessage = (event: MessageEvent) => {
+    const data = event?.data
+    if (!data || typeof data !== 'object') return
+    if (data.type === 'partner:logout') {
+      useGameStore(pinia).clearLogin()
+      LoginSession.ClearWS()
+      notifyParent({ type: 'game:logged_out' })
+    }
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('message', onHostMessage)
+  }
+  const unsubCocos = subscribeCocosMessages((message) => {
     if (message.action === 'h5Hide') {
       tableEnteredInPartnerMode = true
+      notifyParent({ type: 'game:table_enter' })
       return
     }
     if (message.action !== 'h5Show') return
+    notifyParent({ type: 'game:table_leave' })
     const payload = message.payload as { reason?: string; roomId?: number } | undefined
     if (!['partnerLeaveTable', 'tableHidden'].includes(payload?.reason || '')) return
     const store = useGameStore(pinia)
@@ -666,4 +707,10 @@ export function setupPartnerExitLifecycle(): () => void {
     showPartnerMode2Mask()
     void syncPartnerWalletOutOnExit('LEAVE_ROOM_SYNC')
   })
+  return () => {
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      window.removeEventListener('message', onHostMessage)
+    }
+    unsubCocos()
+  }
 }

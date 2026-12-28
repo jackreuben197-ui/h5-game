@@ -106,7 +106,7 @@ const seatSlots = computed(() => {
     const position = positions[index]
     if (!position) return []
     const left = `${position[0]}%`
-    const top = `calc((90 + ${position[1]} * var(--d-ring-h)) / var(--d-art-h) * 100%)`
+    const top = `calc((86 + ${position[1]} * var(--d-ring-h)) / var(--d-art-h) * 100%)`
     return [{ ...slot, left, top }]
   })
 })
@@ -306,8 +306,7 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-poker-card--described {
-  --d-art-h: 521;
-  --d-ring-h: 380;
+  --d-art-h: 565;
 }
 
 .d-table-art {
@@ -400,10 +399,6 @@ function fallbackAvatar(event: Event) {
   text-align: center;
   margin-top: 0.1056rem;
   pointer-events: none;
-
-  .d-poker-card--described & {
-    top: calc(153 / var(--d-art-h) * 100%);
-  }
 }
 
 .d-table-spade {
@@ -565,12 +560,8 @@ function fallbackAvatar(event: Event) {
 }
 
 .d-room-description {
-  padding: 0 0.2347rem;
+  padding: 0 0.2347rem 0.1408rem;
   color: #ffffff;
-
-  @include theme-light-own {
-    padding-bottom: 0.1408rem;
-  }
 
   p {
     margin: 0;

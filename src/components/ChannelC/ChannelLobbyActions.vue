@@ -88,12 +88,4 @@ const showQuickRow = computed(() => visibleActions.value.length > 0 || showShare
 </template>
 
 <style scoped lang="scss">
-.c-share-invite {
-  --club-invite-color: #000c;
-  --club-invite-icon-size: 0.872rem;
-  align-self: start;
-  justify-self: center;
-  min-width: 0;
-  max-width: 100%;
-}
 </style>

@@ -53,6 +53,7 @@ defineEmits<{ action: [action: LobbyAction] }>()
 }
 .c-quick-actions {
   display: grid;
+  align-items: start;
   width: 6.7rem;
   min-width: 0;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -72,16 +73,20 @@ defineEmits<{ action: [action: LobbyAction] }>()
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.1rem;
   padding: 0;
   border: 0;
   background: transparent;
-  color: #000c;
+  color: #fff;
   font: inherit;
   font-size: 0.256rem;
   line-height: 1.4;
   cursor: pointer;
   min-width: 0;
+  @include theme-light {
+    color: #000c;
+  }
 }
 .c-quick-actions--official {
   width: 4.41rem;
@@ -109,8 +114,29 @@ defineEmits<{ action: [action: LobbyAction] }>()
 .c-quick-icon {
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 0.872rem;
   height: 0.872rem;
+
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+.c-quick-actions :deep(.club-invite-button) {
+  --club-invite-color: #fff;
+  --club-invite-icon-size: 0.872rem;
+  --club-invite-gap: 0.1rem;
+  --club-invite-font-size: 0.256rem;
+  --club-invite-label-height: 0.6rem;
+  --club-invite-justify: flex-start;
+  align-self: start;
+  justify-self: stretch;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 .c-theme-switch {
   transform: scale(1.85);

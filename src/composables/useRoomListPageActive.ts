@@ -1,6 +1,8 @@
 import { onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { postOrgClubUserPageActiveApi } from '@/api/org'
+import { useRoomListStore } from '@/stores/roomList'
 import { useGameStore } from '@/stores/game'
+import { foregroundRequestOptions, shouldRefreshForegroundLists, useForegroundRefresh } from '@/session/foregroundSync'
 
 // 服务端超过 5 分钟未续期就停止实时推送，预留 1 分钟应对计时及网络延迟。
 const RENEW_INTERVAL_MS = 4 * 60 * 1000
@@ -9,6 +11,7 @@ const RETRY_INTERVAL_MS = 10 * 1000
 /** 仅在真实用户正在查看牌桌列表时续期，兼容 KeepAlive、主屏幕恢复及 Cocos 显隐。 */
 export function useRoomListPageActive(enabled: () => boolean = () => true): void {
   const game = useGameStore()
+  const rooms = useRoomListStore()
   const active = ref(false)
   const visible = ref(document.visibilityState !== 'hidden')
   const h5Visible = ref(window.__H5_VISIBLE__ !== false)
@@ -39,6 +42,12 @@ export function useRoomListPageActive(enabled: () => boolean = () => true): void
     if (!active.value || !visible.value || !h5Visible.value || !enabled() || !game.isRealUser) return
     void renew(generation)
   }
+
+  useForegroundRefresh((event) => {
+    if (event.reason === 'ws-reconnected' || event.reason === 'online') restart()
+    return rooms.bootstrapRoomList(foregroundRequestOptions)
+  }, (event) => active.value && enabled() && game.isRealUser && shouldRefreshForegroundLists(event),
+  )
 
   watch(
     () => active.value && visible.value && h5Visible.value && enabled() && game.isRealUser

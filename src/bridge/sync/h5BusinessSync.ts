@@ -30,6 +30,14 @@ import { isChannelDiamondFreeMode } from '@/utils/channelPackage'
 
 const TRADER_ORDER_STATUS_APPROVED = 2
 
+// 记录已落地的推送，HTTP 快照返回时只保留请求期间发生的余额变动。
+export const wsBalanceRevisions = {
+  latest: 0,
+  userGold: 0,
+  userDiamonds: 0,
+  clubGold: new Map<number, number>(),
+}
+
 function emitH5BusinessMessage<TPayload>(action: string, payload: TPayload): void {
   sendBridgeMessage(action, payload, { msgtype: BRIDGE_MSG_TYPE.H5 })
 }
@@ -197,6 +205,7 @@ export function initUserBalanceSync(): () => void {
         diamondsLock: payload.diamondsLock,
       },
     }
+    wsBalanceRevisions.userDiamonds = ++wsBalanceRevisions.latest
     store.setUserInfo(updated)
     forwardUserInfoToCocos(updated)
   })
@@ -221,8 +230,11 @@ export function initUserBalanceSync(): () => void {
         goldLock: payload.goldLock,
       },
     }
+    wsBalanceRevisions.userGold = ++wsBalanceRevisions.latest
     store.setUserInfo(updated)
-    store.syncClubGold(payload.clubId, payload.gold)
+    if (store.syncClubGold(payload.clubId, payload.gold)) {
+      wsBalanceRevisions.clubGold.set(payload.clubId, wsBalanceRevisions.userGold)
+    }
     forwardUserInfoToCocos(updated)
   })
 

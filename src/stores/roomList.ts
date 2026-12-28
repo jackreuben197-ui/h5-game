@@ -1,6 +1,7 @@
 import { roomCreatorPatch, roomDisplayPatch } from '@/utils/lobbyDisplayFields'
 import { defineStore } from 'pinia'
 import { toRaw } from 'vue'
+import type { HttpRequestOptionsExt } from '@/api/http'
 import type { RoomRecord, RoomcenterUserContrastRoomInfo } from '@/api/models/roomcenter'
 import {
   getRoomIdsApi,
@@ -190,7 +191,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       return this.activeListTabs[key] || ''
     },
 
-    bootstrapRoomList(): Promise<void> {
+    bootstrapRoomList(recoveryOptions?: HttpRequestOptionsExt): Promise<void> {
       cleanupLegacyLocalStorageOnce()
       if (isUnauthenticatedMode()) {
         this.records = []
@@ -215,13 +216,16 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         lastNotifyTs = 0
         this.records = []
       }
-      if (bootstrappedScope === scope) return Promise.resolve()
       if (bootstrappingPromise && bootstrappingScope === scope) return bootstrappingPromise
+      if (bootstrappedScope === scope && !recoveryOptions) return Promise.resolve()
 
       // 身份识别期间可能从临时 scope 切到渠道游客 scope。允许新 scope 立即启动，
       // 但旧任务完成时只能清理自己，不能把新任务的 promise/状态覆盖掉。
       let currentTask: Promise<void>
-      currentTask = this.runInitialSync(scope)
+      const sync = bootstrappedScope === scope
+        ? this.hotSync(scope, this.records.map(safeRid), recoveryOptions)
+        : this.runInitialSync(scope, recoveryOptions)
+      currentTask = sync
         .then(() => {
           if (scope === activeScope) {
             bootstrappedScope = scope
@@ -245,7 +249,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       return currentTask
     },
 
-    async runInitialSync(scope: RoomListScope): Promise<void> {
+    async runInitialSync(scope: RoomListScope, options?: HttpRequestOptionsExt): Promise<void> {
       const meta = await readScopeMeta(scope)
       if (scope !== activeScope) return
 
@@ -270,19 +274,18 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
           // 先把缓存灌入内存，让 UI 秒开；重排一次兜底旧缓存的顺序。
           this.records = sortRoomRecordsForDisplay(scopedRecords)
         }
-        await this.hotSync(scope, meta!.rids)
+        await this.hotSync(scope, meta!.rids, options)
         return
       }
-      await this.coldSync(scope)
+      await this.coldSync(scope, options)
     },
 
     // 冷启动：getRoomIdsApi → 分批 80 拉详情 → rooms 共享表 + scope.rids 整表替换。
-    async coldSync(scope: RoomListScope): Promise<void> {
-      const idRes = await getRoomIdsApi({})
-      if (scope !== activeScope) return
+    async coldSync(scope: RoomListScope, options?: HttpRequestOptionsExt): Promise<void> {
+      const idRes = await getRoomIdsApi({}, options)
+      if (scope !== activeScope || Number(idRes.code) !== 0) return
 
-      const idRecords =
-        Number(idRes.code) === 0 && Array.isArray(idRes.data?.records) ? idRes.data.records : []
+      const idRecords = Array.isArray(idRes.data?.records) ? idRes.data.records : []
       const roomIds = idRecords
         .map((item) => Number(item?.rid))
         .filter((id) => Number.isFinite(id) && id > 0)
@@ -304,7 +307,7 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       for (const batch of batches) {
         if (scope !== activeScope) return
         try {
-          const detailRes = await getRoomsDetailApi({ room_ids: batch, room_type: 0 })
+          const detailRes = await getRoomsDetailApi({ room_ids: batch, room_type: 0 }, options)
           const records =
             Number(detailRes.code) === 0 && Array.isArray(detailRes.data?.records)
               ? detailRes.data.records
@@ -324,7 +327,8 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
     },
 
     // 热启动：并行拉「当前可见 rid 集合」+「本地已知房间的变化」。
-    async hotSync(scope: RoomListScope, localRids: string[]): Promise<void> {
+    async hotSync(scope: RoomListScope, localRids: string[], options?: HttpRequestOptionsExt): Promise<void> {
+      const atRequest = new Map(this.records.map((room) => [safeRid(room), room]))
       const numericLocalRids = localRids
         .map((rid) => Number(rid))
         .filter((id) => Number.isFinite(id) && id > 0)
@@ -333,11 +337,11 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       let contrastRes: Awaited<ReturnType<typeof postRoomcenterUserContrastRoomsApi>> | null = null
       try {
         const result = await Promise.all([
-          getRoomIdsApi({}),
+          getRoomIdsApi({}, options),
           postRoomcenterUserContrastRoomsApi({
             room_ids: numericLocalRids,
             last_time: lastNotifyTs,
-          }),
+          }, options),
         ])
         idRes = result[0]
         contrastRes = result[1]
@@ -345,10 +349,10 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         log.warn('hot sync request failed:', error)
         return
       }
-      if (scope !== activeScope) return
+      if (scope !== activeScope || Number(idRes?.code) !== 0) return
 
       const visibleRids = new Set<string>()
-      if (idRes && Number(idRes.code) === 0 && Array.isArray(idRes.data?.records)) {
+      if (Array.isArray(idRes?.data?.records)) {
         idRes.data.records.forEach((item) => {
           const rid = String(item?.rid ?? '').trim()
           if (rid) visibleRids.add(rid)
@@ -374,26 +378,35 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
       // rooms 共享表保留（其他用户/包可能仍然能看到）。
       const removedSet = new Set(localRids.filter((rid) => !visibleRids.has(rid)))
       if (removedSet.size) {
-        this.records = this.records.filter((r) => !removedSet.has(safeRid(r)))
+        this.records = this.records.filter((r) => !removedSet.has(safeRid(r)) || atRequest.get(safeRid(r)) !== r)
       }
 
       if (contrastRes && Number(contrastRes.code) === 0 && contrastRes.data) {
         // 新房间：完整 RoomRecord，写共享表 + 内存。
         const newRecords = Array.isArray(contrastRes.data.records) ? contrastRes.data.records : []
-        newRecords.forEach((r) => this.upsertRoomRecordInternal(r, 0))
+        const current = new Map(this.records.map((room) => [safeRid(room), room]))
+        newRecords.forEach((r) => {
+          const rid = safeRid(r)
+          if (visibleRids.has(rid) && current.get(rid) === atRequest.get(rid)) {
+            this.upsertRoomRecordInternal(r, 0)
+          }
+        })
 
         // 变化字段：按 rid 局部 patch 内存。共享表只在 flushPersist 整体写。
         const contrasts = Array.isArray(contrastRes.data.contrast_rooms)
           ? contrastRes.data.contrast_rooms
           : []
-        contrasts.forEach((c) => this.applyContrastPatch(c))
+        contrasts.forEach((c) => {
+          const rid = String(c.rid ?? '')
+          if (current.get(rid) === atRequest.get(rid)) this.applyContrastPatch(c)
+        })
       }
 
       // 兜底：服务端可见但本地不知道（contrast 也没回）的 rid 单独补详情。
       const knownRids = new Set(this.records.map(safeRid))
       const missingNumericRids: number[] = []
       visibleRids.forEach((rid) => {
-        if (!knownRids.has(rid)) {
+        if (!knownRids.has(rid) && !atRequest.has(rid)) {
           const num = Number(rid)
           if (Number.isFinite(num) && num > 0) missingNumericRids.push(num)
         }
@@ -403,10 +416,14 @@ export const useRoomListStore = defineStore('h5-room-list-store', {
         for (const batch of batches) {
           if (scope !== activeScope) return
           try {
-            const res = await getRoomsDetailApi({ room_ids: batch, room_type: 0 })
+            const res = await getRoomsDetailApi({ room_ids: batch, room_type: 0 }, options)
+            if (scope !== activeScope) return
             const list =
               Number(res.code) === 0 && Array.isArray(res.data?.records) ? res.data.records : []
-            list.forEach((r) => this.upsertRoomRecordInternal(r, 0))
+            const currentRids = new Set(this.records.map(safeRid))
+            list.forEach((r) => {
+              if (!currentRids.has(safeRid(r))) this.upsertRoomRecordInternal(r, 0)
+            })
           } catch (error) {
             log.warn('fill missing detail failed:', error)
           }

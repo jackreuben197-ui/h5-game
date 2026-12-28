@@ -1,4 +1,4 @@
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import type { ApiResponse } from '@/api/models/common'
 import type {
   MessageRednumRequest,
@@ -81,10 +81,11 @@ export async function postMsgMessageTodoApi(
 
 // 对齐 cocos WebMsgMessageTodoAllInfo.API
 export async function postMsgMessageTodoAllInfoApi(
-  payload: MsgMessageTodoAllInfoRequest = {} as MsgMessageTodoAllInfoRequest
+  payload: MsgMessageTodoAllInfoRequest = {} as MsgMessageTodoAllInfoRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<MsgMessageTodoAllInfoResponseData>> {
   const endpoint = '/msg/message/todo/all_info'
-  const response = await http.post<ApiResponse<MsgMessageTodoAllInfoResponseData>>(endpoint, payload)
+  const response = await http.post<ApiResponse<MsgMessageTodoAllInfoResponseData>>(endpoint, payload, options)
   return response.data
 }
 

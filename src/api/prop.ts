@@ -123,12 +123,14 @@ export async function postPropChatPropUsedApi(
 // 对齐 cocos WebPropGoldPriceList.API
 export async function postPropGoldPriceListApi(
   payload: PropGoldPriceListRequest = {} as PropGoldPriceListRequest,
-  clubId?: number
+  clubId?: number,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<PropGoldPriceListData>> {
   const endpoint = '/prop/gold/price/list'
   const headers = clubId != null ? { 'X-Club': String(clubId) } : undefined
   // 钱包与商城都允许体验账号预览价格/支付渠道；下单操作仍由各自入口拦截真实身份。
   const response = await http.post<ApiResponse<PropGoldPriceListData>>(endpoint, payload, {
+    ...options,
     headers,
     allowGuestAccount: true,
   } satisfies HttpRequestOptionsExt)

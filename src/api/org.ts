@@ -1115,11 +1115,13 @@ export async function postOrgTribeAuditApplyApi(
 // 对齐 cocos WebOrgTribeBlackUserList.API
 export async function postOrgTribeBlackUserListApi(
   payload: OrgTribeBlackUserListRequest = {} as OrgTribeBlackUserListRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<OrgTribeBlackUserListResponseData>> {
   const endpoint = '/org/tribe/black/user/list'
   const response = await http.post<ApiResponse<OrgTribeBlackUserListResponseData>>(
     endpoint,
     payload,
+    options,
   )
   return response.data
 }

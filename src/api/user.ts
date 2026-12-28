@@ -78,7 +78,7 @@ import type {
   UserAgencyGoldGrantResponseData,
   UserLoginThirdPartyRequest,
 } from '@/api/models/user'
-import { forwardUserClubToCocos, forwardUserInfoToCocos } from '@/bridge/sync'
+import { forwardUserClubToCocos, forwardUserInfoToCocos, wsBalanceRevisions } from '@/bridge/sync'
 import { useGameStore } from '@/stores/game'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { pinia } from '@/stores/pinia'
@@ -244,13 +244,17 @@ export async function loginV2Api(payload: LoginV2Request): Promise<LoginResponse
   }
 }
 
+type UserSnapshotRequestOptions = Pick<HttpRequestOptionsExt, 'timeout' | 'suppressBusinessToast' | 'suppressErrorToast'>
+
 // 用户信息：用于大厅初始化与用户态同步。
-export async function getUserInfoApi(): Promise<UserInfoData> {
+export async function getUserInfoApi(options?: UserSnapshotRequestOptions): Promise<UserInfoData> {
   const requestToken = useGameStore(pinia).sessionToken.trim()
+  const balanceRevision = wsBalanceRevisions.latest
   const res = await http.post<UserInfoResponse>(
     '/user/info',
     {},
     {
+      ...options,
       allowGuestAccount: true,
       ...(requestToken ? { authToken: requestToken } : {}),
     } satisfies HttpRequestOptionsExt,
@@ -274,25 +278,46 @@ export async function getUserInfoApi(): Promise<UserInfoData> {
   const experienceAccount = isExperienceUserInfo(body.data)
   gameStore.setGuestAccount(experienceAccount)
 
-  // 与 Cocos 同步登录用户信息（msgtype=1），体验账号观战也需要这份身份数据。
-  forwardUserInfoToCocos(body.data)
-  // 体验账号不写入真实用户资料缓存，防止“我的/消息”误展示体验账号数据。
   const userInfoStore = useUserInfoStore(pinia)
+  const current = userInfoStore.userInfo?.user
+  const data = current && !experienceAccount && balanceRevision < wsBalanceRevisions.latest
+    ? {
+        ...body.data,
+        user: {
+          ...body.data.user,
+          ...(wsBalanceRevisions.userGold > balanceRevision && {
+            gold: current.gold,
+            goldLock: current.goldLock,
+          }),
+          ...(wsBalanceRevisions.userDiamonds > balanceRevision && {
+            diamonds: current.diamonds,
+            diamondsLock: current.diamondsLock,
+          }),
+        },
+      }
+    : body.data
+  // 与 Cocos 同步登录用户信息（msgtype=1），体验账号观战也需要这份身份数据。
+  forwardUserInfoToCocos(data)
+  // 体验账号不写入真实用户资料缓存，防止“我的/消息”误展示体验账号数据。
   // setGuestAccount(true) 已统一清理游客不应保留的私有资料，这里不重复执行。
   if (!experienceAccount) {
-    userInfoStore.setUserInfo(body.data)
+    userInfoStore.setUserInfo(data)
   }
-  return body.data
+  return data
 }
 
 // 俱乐部信息：供 H5/CC 对齐用户俱乐部状态。
-export async function getUserClubApi(authToken?: string): Promise<ApiResponse<unknown>> {
+export async function getUserClubApi(
+  authToken?: string,
+  options?: UserSnapshotRequestOptions,
+): Promise<ApiResponse<unknown>> {
   const gameStore = useGameStore(pinia)
   const requestToken = authToken || gameStore.sessionToken.trim()
+  const balanceRevision = wsBalanceRevisions.latest
   const res = await http.post<ApiResponse<unknown>>(
     '/org/club/user_club',
     {},
-    { authToken: requestToken || undefined, xClub: false } satisfies HttpRequestOptionsExt,
+    { ...options, authToken: requestToken || undefined, xClub: false } satisfies HttpRequestOptionsExt,
   )
   const body = res.data
   if (body.code !== 0) {
@@ -318,7 +343,8 @@ export async function getUserClubApi(authToken?: string): Promise<ApiResponse<un
     !clubList.some((club) => isOfficialLobbyWalletClub(link, club))) {
     // 旧版会员列表可能已排除钱包俱乐部，只有详情确认当前用户是创始人才补回。
     const clubId = link.lobby_wallet_club_id
-    const options: HttpRequestOptionsExt = {
+    const walletClubOptions: HttpRequestOptionsExt = {
+      ...options,
       authToken: requestToken,
       suppressBusinessToast: true,
       suppressErrorToast: true,
@@ -327,11 +353,11 @@ export async function getUserClubApi(authToken?: string): Promise<ApiResponse<un
     try {
       let clubRid = link.lobby_wallet_club_random_id
       if (!clubRid) {
-        const response = await postOrgClubIdApi({}, { id: clubId }, { ...options, xClub: clubId })
+        const response = await postOrgClubIdApi({}, { id: clubId }, { ...walletClubOptions, xClub: clubId })
         if (response.code === 0) clubRid = Number(response.data?.random_id) || 0
       }
       if (clubRid > 0 && gameStore.sessionToken.trim() === requestToken && app.officialLink === link) {
-        const response = await postOrgClubSearchByIdApi({ club_random_id: clubRid }, { ...options, xClub: false })
+        const response = await postOrgClubSearchByIdApi({ club_random_id: clubRid }, { ...walletClubOptions, xClub: false })
         const club = response.data
         if (response.code === 0 && club && Number(club.club_id) === clubId && Number(club.user_level) === 1 &&
           app.officialLink === link) {
@@ -344,7 +370,17 @@ export async function getUserClubApi(authToken?: string): Promise<ApiResponse<un
   }
   if (requestToken && gameStore.sessionToken.trim() !== requestToken) return body
 
-  const visibleClubs = clubList.filter((club) => !isHiddenOfficialLobbyWalletClub(app.officialLink, club))
+  const currentClubGold = balanceRevision < wsBalanceRevisions.latest
+    ? new Map(userInfoStore.clubList.map((club) => [Number(club.club_id), club.user_gold]))
+    : undefined
+  const visibleClubs = clubList
+    .filter((club) => !isHiddenOfficialLobbyWalletClub(app.officialLink, club))
+    .map((club) => {
+      const clubId = Number(club.club_id)
+      if ((wsBalanceRevisions.clubGold.get(clubId) ?? 0) <= balanceRevision) return club
+      const gold = currentClubGold?.get(clubId)
+      return gold === undefined ? club : { ...club, user_gold: gold }
+    })
   userInfoStore.setClubList(visibleClubs)
   // 落地到当前用户级 IndexedDB（user_cache_${userId}，H5/Cocos 共用），供下次启动秒开。
   if (gameStore.loginUserId) {
@@ -670,10 +706,12 @@ export async function postUserGoldChangeLogApi(
 // 对齐 cocos WebUSDTApplyList.API
 export async function postUSDTApplyListApi(
   payload: USDTApplyListRequest = {} as USDTApplyListRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<USDTApplyListResponseData>> {
   const response = await http.post<ApiResponse<USDTApplyListResponseData>>(
     '/user/trader/apply/list',
     payload,
+    options,
   )
   return response.data
 }

@@ -9,6 +9,7 @@ import { useTribeRewardStore } from '@/stores/tribeReward'
 import { openGlobalCustomerServiceChat } from '@/components/GlobalCustomerServiceChat/channel'
 import { useClubNoticePopup } from '@/composables/useClubNoticePopup'
 import { useDailyHandRewardRefresh } from '@/composables/useDailyHandRewardRefresh'
+import { useForegroundRefresh } from '@/session/foregroundSync'
 import type { ChannelCAction, RewardKind } from '@/features/channelC/rewards'
 
 const ClubNoticeDialog = defineAsyncComponent(() => import('@/components/Club/ClubNoticeDialog.vue'))
@@ -81,11 +82,15 @@ watch(
 )
 
 function loadRewards(force = false) {
-  if (active.value && game.isRealUser) void rewards.load(props.clubId, force)
+  if (active.value && game.isRealUser) return rewards.load(props.clubId, force)
 }
 useDailyHandRewardRefresh(
   () => showGame.value,
   () => loadRewards(true),
+)
+useForegroundRefresh(() => loadRewards(true), ({ reason }) =>
+  game.isRealUser && active.value !== null &&
+  (!showGame.value || reason === 'ws-reconnected' || reason === 'online'),
 )
 watch([active, () => props.clubId, () => game.sessionToken, () => game.loginUserId], () =>
   loadRewards(),

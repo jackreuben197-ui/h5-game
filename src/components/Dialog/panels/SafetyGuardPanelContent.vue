@@ -4,6 +4,8 @@ import { showFailToast } from 'vant'
 import { postOrgTribeBlackUserListApi } from '@/api/org'
 import type { OrgTribeBlackUserListInfo } from '@/api/models/org'
 import { Code, subscribeH5WsCode } from '@/bridge/ws/messageCenter'
+import { subscribeH5WsReconnected } from '@/bridge/ws/wsProxy'
+import { foregroundRequestOptions } from '@/session/foregroundSync'
 import { decodeTribeBlackUserNotify } from '@/bridge/ws/tribeBlackUserNotify'
 import StorageKey from '@/constants/storageKey'
 import { localStore } from '@/utils/localStore'
@@ -103,6 +105,8 @@ const loadedTribeId = ref(0)
 const blockedTotal = ref(0)
 const blockedUsers = ref<SafetyGuardBlacklistUser[]>([])
 let stopTribeBlackUserWsListener: (() => void) | null = null
+let stopReconnectListener: (() => void) | undefined
+const blacklistRequests = new Map<number, { retry: boolean }>()
 
 const resolvedTribeId = computed(() => {
   const preferred = toSafeInt(props.tribeId)
@@ -131,6 +135,7 @@ watch(
   () => resolvedTribeId.value,
   (tribeId) => {
     activeTab.value = 'overview'
+    loading.value = false
     if (tribeId > 0) {
       void hydrateSafetyData(false)
       return
@@ -144,6 +149,11 @@ watch(
 )
 
 onMounted(() => {
+  // 弹窗也能在牌桌上方打开，此时 H5 大厅未显示，仍需恢复当前黑名单。
+  stopReconnectListener = subscribeH5WsReconnected(() => {
+    if (document.visibilityState !== 'visible') return
+    void fetchBlacklistByTribeId(resolvedTribeId.value, { silent: true, force: true, background: true })
+  })
   stopTribeBlackUserWsListener = subscribeH5WsCode(Code.MSG_S_TRIBE_BLACK_USER, (message) => {
     const payload = decodeTribeBlackUserNotify(message.rawBuffer)
     if (!payload) {
@@ -160,6 +170,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  stopReconnectListener?.()
+  blacklistRequests.clear()
   stopTribeBlackUserWsListener?.()
   stopTribeBlackUserWsListener = null
 })
@@ -188,13 +200,15 @@ async function fetchBlacklistByTribeId(
   if (tribeId <= 0) {
     return
   }
-  if (loading.value && !options.force) {
+  const pending = blacklistRequests.get(tribeId)
+  if (pending) {
+    pending.retry ||= Boolean(options.force)
     return
   }
 
-  const isCurrentTribe = tribeId === resolvedTribeId.value
-  const shouldUpdateViewState = isCurrentTribe
-  const shouldShowLoading = shouldUpdateViewState && !options.background
+  const shouldShowLoading = tribeId === resolvedTribeId.value && !options.background
+  const request = { retry: false }
+  blacklistRequests.set(tribeId, request)
 
   if (shouldShowLoading) {
     loading.value = true
@@ -205,7 +219,9 @@ async function fetchBlacklistByTribeId(
       offset: 0,
       limit: DEFAULT_PAGE_LIMIT,
       tribe_id: tribeId,
-    })
+    }, options.silent ? foregroundRequestOptions : undefined)
+
+    if (blacklistRequests.get(tribeId) !== request) return
 
     if (Number(response.code) !== 0) {
       throw new Error(String(response.msg || t('UIDialog_DataLoadFail')))
@@ -217,18 +233,22 @@ async function fetchBlacklistByTribeId(
 
     persistBlacklistCache(tribeId, total, normalizedUsers)
 
-    if (shouldUpdateViewState) {
+    if (tribeId === resolvedTribeId.value) {
       blockedUsers.value = normalizedUsers
       blockedTotal.value = total
       loadedTribeId.value = tribeId
     }
   } catch (error) {
-    if (!options.silent && shouldUpdateViewState) {
+    if (!options.silent && tribeId === resolvedTribeId.value && blacklistRequests.get(tribeId) === request) {
       showFailToast(error instanceof Error ? error.message : t('UIDialog_DataLoadFail'))
     }
   } finally {
-    if (shouldShowLoading) {
-      loading.value = false
+    if (blacklistRequests.get(tribeId) === request) {
+      blacklistRequests.delete(tribeId)
+      if (tribeId === resolvedTribeId.value) loading.value = false
+      if (request.retry) {
+        void fetchBlacklistByTribeId(tribeId, { silent: true, background: true })
+      }
     }
   }
 }

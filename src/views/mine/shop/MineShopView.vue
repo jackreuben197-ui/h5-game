@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { showFailToast, showSuccessToast } from 'vant'
 import { postOrderUserUsdtOrderListApi, postOrderUserUsdtRechargeApi } from '@/api/order'
 import { postPropGoldPriceListApi } from '@/api/prop'
@@ -23,6 +23,9 @@ import defaultAvatar from '@/assets/images/default_avatar.png'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { useGameStore } from '@/stores/game'
 import { useAppConfigStore } from '@/stores/appConfig'
+import { refreshAccountBalances } from '@/session/balanceSync'
+import { foregroundRequestOptions, h5InForeground, useForegroundRefresh } from '@/session/foregroundSync'
+import { toTimestampMs } from '@/utils/time'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import { t } from '@/i18n'
 
@@ -79,9 +82,14 @@ const paymentPrice = ref(0)
 const paymentGoldCount = ref(0)
 let stopTraderOrderWsListener: (() => void) | null = null
 let stopUsdtOrderWsListener: (() => void) | null = null
-let orderCountdownTimer: number | null = null
+const shopActive = ref(false)
 const orderExpireAt = ref(0)
 const orderRemainingSeconds = ref(0)
+const ORDER_CHECK_INTERVAL_MS = 7000
+const PAYMENT_WINDOW_MS = 15 * 60 * 1000
+let shopListRequestVersion = 0
+let applyRequestVersion = 0
+let orderStatusRequest: { key: string; task: Promise<void> } | undefined
 
 const userDiamond = computed(() => Number(userInfoStore.userInfo?.user.diamonds ?? 0))
 const userName = computed(() => {
@@ -98,12 +106,6 @@ const userAvatar = computed(() => {
   const avatar = userInfoStore.userInfo?.user.avatar
   return typeof avatar === 'string' && avatar ? avatar : defaultAvatar
 })
-
-function toTimestampMs(value: unknown): number {
-  const numeric = Number(value)
-  if (!Number.isFinite(numeric) || numeric <= 0) return 0
-  return numeric < 1e12 ? numeric * 1000 : numeric
-}
 
 const isTrader = computed(() => {
   const expireTime = toTimestampMs(userInfoStore.userInfo?.user.trader_expire_time)
@@ -284,13 +286,6 @@ function isOrderFinalStatus(status: number): boolean {
   return status === 2 || status === 3 || status === 4 || status === 5
 }
 
-function clearOrderCountdown(): void {
-  if (orderCountdownTimer !== null) {
-    window.clearInterval(orderCountdownTimer)
-    orderCountdownTimer = null
-  }
-}
-
 function tickOrderCountdown(): void {
   if (orderExpireAt.value <= 0) {
     orderRemainingSeconds.value = 0
@@ -299,23 +294,28 @@ function tickOrderCountdown(): void {
 
   const delta = Math.max(0, Math.ceil((orderExpireAt.value - Date.now()) / 1000))
   orderRemainingSeconds.value = delta
-  if (delta <= 0) {
-    clearOrderCountdown()
-    if (statusText.value === t('UIClub_Text84')) {
-      statusText.value = t('UIMineMallUSDTShopPayDialogOrderTimeOut')
-    }
+  if (!delta && statusText.value === t('UIClub_Text84')) {
+    statusText.value = t('UIMineMallUSDTShopPayDialogOrderTimeOut')
   }
 }
 
-function startOrderCountdown(minutes = 15): void {
-  clearOrderCountdown()
-  const durationMs = Math.max(1, minutes) * 60 * 1000
-  orderExpireAt.value = Date.now() + durationMs
-  tickOrderCountdown()
-  orderCountdownTimer = window.setInterval(() => {
+watch([shopActive, h5InForeground, showPaymentPopup, orderExpireAt],
+  ([active, foreground, open], _previous, onCleanup) => {
+    if (!active || !foreground || !open) return
     tickOrderCountdown()
-  }, 1000)
-}
+    const countdown = window.setInterval(() => {
+      tickOrderCountdown()
+      if (!orderRemainingSeconds.value) window.clearInterval(countdown)
+    }, 1000)
+    const statusCheck = window.setInterval(() => {
+      void queryOrderStatus(false, true)
+    }, ORDER_CHECK_INTERVAL_MS)
+    onCleanup(() => {
+      window.clearInterval(countdown)
+      window.clearInterval(statusCheck)
+    })
+  }, { flush: 'sync' },
+)
 
 const orderCountdownText = computed(() => {
   const seconds = Math.max(0, orderRemainingSeconds.value)
@@ -347,7 +347,9 @@ interface RefreshOptions {
 }
 
 async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
-  loading.value = true
+  const request = ++shopListRequestVersion
+  const token = gameStore.sessionToken.trim()
+  if (!options.silent) loading.value = true
   try {
     const response = await postPropGoldPriceListApi(
       {
@@ -359,7 +361,9 @@ async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
         offset: 0,
       },
       0,
+      options.silent ? { ...foregroundRequestOptions, authToken: token } : undefined,
     )
+    if (request !== shopListRequestVersion || token !== gameStore.sessionToken.trim()) return
     if (response.code !== 0) {
       throw new Error(typeof response.msg === 'string' ? response.msg : t('UIClub_LoadFail13'))
     }
@@ -405,44 +409,50 @@ async function fetchShopList(options: RefreshOptions = {}): Promise<void> {
       return aTrader - bTrader
     })
 
-    selectedItemId.value = items.value[0]?.id ?? 0
-    selectedPayTypeId.value = payTypes.value[0]?.id ?? 0
+    if (!items.value.some((item) => item.id === selectedItemId.value)) {
+      selectedItemId.value = items.value[0]?.id ?? 0
+    }
+    if (!payTypes.value.some((item) => item.id === selectedPayTypeId.value)) {
+      selectedPayTypeId.value = payTypes.value[0]?.id ?? 0
+    }
   } catch (error) {
+    if (request !== shopListRequestVersion || token !== gameStore.sessionToken.trim() || options.silent) return
     items.value = []
     payTypes.value = []
     selectedItemId.value = 0
     selectedPayTypeId.value = 0
-    if (!options.silent) {
-      const message = error instanceof Error ? error.message : t('UIClub_LoadFail13')
-      showFailToast(message)
-    }
+    showFailToast(error instanceof Error ? error.message : t('UIClub_LoadFail13'))
   } finally {
-    loading.value = false
+    if (request === shopListRequestVersion) loading.value = false
   }
 }
 
 async function fetchApplyStatus(options: RefreshOptions = {}): Promise<void> {
+  const request = ++applyRequestVersion
+  const token = gameStore.sessionToken.trim()
   if (isTrader.value) {
     hasPendingApply.value = false
+    applyStatusLoading.value = false
     return
   }
 
-  applyStatusLoading.value = true
+  if (!options.silent) applyStatusLoading.value = true
   try {
-    const response = await postUSDTApplyListApi({ status: 1 })
+    const response = await postUSDTApplyListApi({ status: 1 },
+      options.silent ? { ...foregroundRequestOptions, authToken: token } : undefined,
+    )
+    if (request !== applyRequestVersion || token !== gameStore.sessionToken.trim()) return
     if (response.code !== 0) {
       throw new Error(typeof response.msg === 'string' ? response.msg : t('UIClub_ApplyFail'))
     }
     const list = response.data?.list ?? []
     hasPendingApply.value = Array.isArray(list) && list.length > 0
   } catch (error) {
+    if (request !== applyRequestVersion || token !== gameStore.sessionToken.trim() || options.silent) return
     hasPendingApply.value = false
-    if (!options.silent) {
-      const message = error instanceof Error ? error.message : t('UIClub_ApplyFail')
-      showFailToast(message)
-    }
+    showFailToast(error instanceof Error ? error.message : t('UIClub_ApplyFail'))
   } finally {
-    applyStatusLoading.value = false
+    if (request === applyRequestVersion) applyStatusLoading.value = false
   }
 }
 
@@ -475,11 +485,12 @@ function initUsdtOrderWsListener(): void {
     }
 
     const nextStatus = Number(payload.status)
+    if (!isOrderFinalStatus(nextStatus)) return
     const toastText = getUsdtOrderNotifyToast(nextStatus)
+    if (nextStatus === 2) void refreshAccountBalances(true)
 
     if (showPaymentPopup.value && orderNo.value && payload.orderNo === orderNo.value) {
       statusText.value = getStatusLabel(nextStatus)
-      clearOrderCountdown()
       if (nextStatus === 2) {
         showSuccessToast(toastText)
       } else {
@@ -563,34 +574,61 @@ function onSelectPayType(payTypeId: number): void {
   selectedPayTypeId.value = payTypeId
 }
 
-async function queryOrderStatus(showSuccessHint = true): Promise<void> {
-  if (!orderNo.value) {
-    return
-  }
+function queryOrderStatus(showSuccessHint = true, silent = false): Promise<void> | undefined {
+  const requestedOrder = orderNo.value
+  const token = gameStore.sessionToken.trim()
+  if (!requestedOrder || !token || !showPaymentPopup.value || !shopActive.value) return
+  const key = JSON.stringify([token, requestedOrder])
+  if (orderStatusRequest?.key === key) return orderStatusRequest.task
 
-  checkingStatus.value = true
-  try {
-    const response = await postOrderUserUsdtOrderListApi({ order_no: orderNo.value })
+  if (!silent) checkingStatus.value = true
+  const task = postOrderUserUsdtOrderListApi({ order_no: requestedOrder },
+    silent ? { ...foregroundRequestOptions, authToken: token } : { authToken: token },
+  ).then((response) => {
+    if (orderStatusRequest?.task !== task || requestedOrder !== orderNo.value ||
+      token !== gameStore.sessionToken.trim() || !showPaymentPopup.value || !shopActive.value ||
+      (silent && !h5InForeground.value)) return
     if (response.code !== 0) {
       throw new Error(typeof response.msg === 'string' ? response.msg : t('UIClub_Fail12'))
     }
 
-    const order = response.data?.list?.[0]?.order
-    const status = Number(order?.status ?? 1)
+    const order = response.data?.list?.find((entry) => entry.order?.order_no === requestedOrder)?.order
+    const status = Number(order?.status)
+    if (!isOrderFinalStatus(status)) return
+
     statusText.value = getStatusLabel(status)
-    if (isOrderFinalStatus(status)) {
-      clearOrderCountdown()
+    showPaymentPopup.value = false
+    if (status === 2) void refreshAccountBalances(true)
+    if (silent || showSuccessHint) {
+      const toastText = getUsdtOrderNotifyToast(status)
+      if (status === 2) showSuccessToast(toastText)
+      else showFailToast(toastText)
     }
-    if (status === 2 && showSuccessHint) {
-      showSuccessToast(t('adaptation10235'))
+  }).catch((error) => {
+    if (!silent && orderStatusRequest?.task === task && requestedOrder === orderNo.value &&
+      token === gameStore.sessionToken.trim() && shopActive.value) {
+      showFailToast(error instanceof Error ? error.message : t('UIClub_Fail12'))
     }
-  } catch (error) {
-    const message = error instanceof Error ? error.message : t('UIClub_Fail12')
-    showFailToast(message)
-  } finally {
-    checkingStatus.value = false
-  }
+  }).finally(() => {
+    if (orderStatusRequest?.task === task) {
+      orderStatusRequest = undefined
+      checkingStatus.value = false
+    }
+  })
+  orderStatusRequest = { key, task }
+  return task
 }
+
+useForegroundRefresh(async () => {
+  await Promise.allSettled([
+    refreshAccountBalances().then(() => {
+      if (shopActive.value && h5InForeground.value && gameStore.isRealUser) {
+        return refreshTraderGoodsStateFromWs()
+      }
+    }),
+    queryOrderStatus(false, true),
+  ])
+}, () => gameStore.isRealUser)
 
 function onCopyAddress(): void {
   if (!payAddress.value) {
@@ -639,6 +677,7 @@ async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
     return
   }
 
+  const token = gameStore.sessionToken.trim()
   creatingOrder.value = true
   try {
     const response = await postOrderUserUsdtRechargeApi({
@@ -648,6 +687,8 @@ async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
       gold_count: item.goldCount,
       use_usdt_rate: true,
     })
+
+    if (token !== gameStore.sessionToken.trim() || !shopActive.value) return
 
     if (response.code !== 0) {
       throw new Error(typeof response.msg === 'string' ? response.msg : t('UIClub_Fail13'))
@@ -661,12 +702,13 @@ async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
     paymentPrice.value = payPrice
     paymentGoldCount.value = item.goldCount
     statusText.value = t('UIClub_Text84')
-    startOrderCountdown(15)
+    const order = response.data?.order
+    orderExpireAt.value = toTimestampMs(order?.expire_time) ||
+      (toTimestampMs(order?.create_time) || Date.now()) + PAYMENT_WINDOW_MS
 
     // API 型通道仅提交订单，无需展示支付二维码弹窗。
     if (payType.type === 2) {
       statusText.value = t('UIMineMallUSDTShop_APIOrderSubmitTip')
-      clearOrderCountdown()
       showSuccessToast(t('UIMineMallUSDTShop_APIOrderSubmitTip'))
       return
     }
@@ -676,7 +718,7 @@ async function createOrderAndHandlePayment(item: ShopItem): Promise<void> {
     payAddress.value = typeof address === 'string' && address ? address : ''
     imgQr.value = typeof qrCode === 'string' && qrCode ? qrCode : ''
     showPaymentPopup.value = true
-    await queryOrderStatus(false)
+    await queryOrderStatus(false, true)
   } catch (error) {
     const message = error instanceof Error ? error.message : t('UIClub_Fail13')
     showFailToast(message)
@@ -717,18 +759,34 @@ function onPayNow(): void {
 }
 
 onMounted(() => {
+  shopActive.value = true
   initTraderOrderWsListener()
   initUsdtOrderWsListener()
   void fetchShopList()
   void fetchApplyStatus()
 })
 
+onActivated(() => { shopActive.value = true })
+onDeactivated(() => { shopActive.value = false })
+
+watch([() => gameStore.loginUserId, () => gameStore.isRealUser], ([id, real], [previousId]) => {
+  if (real && (!previousId || previousId === id)) return
+  showPaymentPopup.value = false
+  orderNo.value = ''
+  orderExpireAt.value = 0
+  orderStatusRequest = undefined
+  checkingStatus.value = false
+})
+
 onBeforeUnmount(() => {
+  shopActive.value = false
+  shopListRequestVersion += 1
+  applyRequestVersion += 1
+  orderStatusRequest = undefined
   stopTraderOrderWsListener?.()
   stopTraderOrderWsListener = null
   stopUsdtOrderWsListener?.()
   stopUsdtOrderWsListener = null
-  clearOrderCountdown()
 })
 </script>
 

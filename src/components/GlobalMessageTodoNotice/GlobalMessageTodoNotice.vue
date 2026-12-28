@@ -25,6 +25,7 @@ import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
 import { useGameStore } from '@/stores/game'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { invalidateCreditCache, invalidateUcCache } from '@/utils/messageCenterCache'
+import { foregroundRequestOptions, useForegroundRefresh } from '@/session/foregroundSync'
 import { t } from '@/i18n'
 
 type TodoSectionType = 'uc' | 'bringIn' | 'joinClub'
@@ -47,6 +48,7 @@ const todoCountMap = ref<MsgMessageTodoAllInfoDataElement[]>([])
 const gameStore = useGameStore()
 const userInfoStore = useUserInfoStore()
 let stopTodoWsListener: (() => void) | null = null
+let todoRequest: { token: string; task: Promise<void> } | undefined
 
 const watchedTodoTypes = [2, 3, 6] as const
 const watchedTodoTypeSet = new Set<number>(watchedTodoTypes)
@@ -176,27 +178,68 @@ function formatBringInAmount(value: unknown): string {
   return `+${formatUC(Number(value ?? 0))}`
 }
 
-async function fetchTodoAllInfo(): Promise<void> {
-  if (loading.value) return
-  if (!gameStore.sessionToken.trim()) return
-
-  loading.value = true
-  const response = await postMsgMessageTodoAllInfoApi({ todo_types: [2, 3, 6] })
-  loading.value = false
-
-  if (response.code !== 0) {
-    data.value = {}
-    visible.value = false
-    return
-  }
-
-  data.value = parseAllInfoData(response.data)
-  setTodoCountMapFromApi()
-
-  if (totalCount.value <= 0) {
-    visible.value = false
-  }
+function findTodoCount(counts: MsgMessageTodoAllInfoDataElement[], type: number) {
+  return counts.find((item) => item.type === type)
 }
+
+function fetchTodoAllInfo(silent = false): Promise<void> | undefined {
+  const token = gameStore.sessionToken.trim()
+  if (!token || !gameStore.isRealUser) return
+  if (todoRequest?.token === token) return todoRequest.task
+
+  const countsAtStart = todoCountMap.value
+  if (!silent) loading.value = true
+  const task = postMsgMessageTodoAllInfoApi(
+    { todo_types: [...watchedTodoTypes] },
+    { ...(silent ? foregroundRequestOptions : {}), authToken: token },
+  ).then((response) => {
+    if (todoRequest?.task !== task || token !== gameStore.sessionToken.trim() || response.code !== 0) return
+    const beforeCounts = todoCountMap.value
+    const beforeUc = ucList.value
+    const beforeBringIn = bringInList.value
+
+    data.value = parseAllInfoData(response.data)
+    setTodoCountMapFromApi()
+    for (const type of watchedTodoTypes) {
+      const latestPush = findTodoCount(beforeCounts, type)
+      if (latestPush && latestPush !== findTodoCount(countsAtStart, type)) {
+        updateTodoTypeCount(type, Number(latestPush.num || 0))
+      }
+    }
+
+    const countChanged = (type: number) =>
+      Number(findTodoCount(beforeCounts, type)?.num || 0) !==
+      Number(findTodoCount(todoCountMap.value, type)?.num || 0)
+    const ucChanged = beforeUc.map((item) => item.order_no).sort().join(',') !==
+      ucList.value.map((item) => item.order_no).sort().join(',')
+    if (countChanged(2) || ucChanged) {
+      const clubIds = new Set([
+        userInfoStore.currentClubId,
+        ...beforeUc.map((item) => String(item.club_id || '')),
+        ...ucList.value.map((item) => String(item.club_id || '')),
+      ])
+      for (const clubId of clubIds) {
+        if (clubId) void invalidateUcCache(gameStore.loginUserId, clubId)
+      }
+    }
+    if (countChanged(6) || beforeBringIn.map((item) => item.id).sort().join(',') !==
+      bringInList.value.map((item) => item.id).sort().join(',')) {
+      void invalidateCreditCache(gameStore.loginUserId)
+    }
+    if (totalCount.value <= 0) visible.value = false
+  }).catch(() => {
+    // 保留上一次成功快照，网络恢复后可以再次请求。
+  }).finally(() => {
+    if (todoRequest?.task === task) {
+      todoRequest = undefined
+      loading.value = false
+    }
+  })
+  todoRequest = { token, task }
+  return task
+}
+
+useForegroundRefresh(() => fetchTodoAllInfo(true), () => gameStore.isRealUser)
 
 async function auditUc(item: ClubMemberOrderListOrderInfo, pass: boolean): Promise<void> {
   if (!item.order_no) return
@@ -254,7 +297,7 @@ async function auditJoinClub(item: ClubMemberJoinListRecord, pass: boolean): Pro
 
 function openPanel(): void {
   if (!shouldShowFloat.value) return
-  void fetchTodoAllInfo().finally(() => {
+  void fetchTodoAllInfo()?.finally(() => {
     if (!hasAnyTodo.value) return
     visible.value = true
   })
@@ -267,14 +310,14 @@ function closePanel(): void {
 watch(
   () => gameStore.sessionToken,
   (token) => {
-    if (token.trim()) {
-      void fetchTodoAllInfo()
-      return
-    }
-
+    todoRequest = undefined
+    loading.value = false
     data.value = {}
     todoCountMap.value = []
     visible.value = false
+    if (token.trim()) {
+      void fetchTodoAllInfo()
+    }
   },
 )
 
@@ -310,6 +353,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  todoRequest = undefined
   stopTodoWsListener?.()
   stopTodoWsListener = null
 })

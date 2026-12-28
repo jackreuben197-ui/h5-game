@@ -4,6 +4,7 @@ import { postPropGoldPriceListApi } from '@/api/prop'
 import type { PropGoldPriceListData } from '@/api/models/prop'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { postClubFundOrderListApi } from '@/api/order'
+import type { HttpRequestOptionsExt } from '@/api/http'
 import type { ClubFundOrderListOrderInfo } from '@/api/models/order'
 import { normalizeRechargeRewardTiers } from '@/features/rechargeReward/model'
 
@@ -33,10 +34,13 @@ export const useWalletStore = defineStore('wallet', () => {
     return Number.isFinite(clubId) && clubId > 0 ? clubId : undefined
   }
 
-  function loadPriceList(clubIdOverride?: number): Promise<void> {
+  function loadPriceList(
+    clubIdOverride?: number,
+    options?: { force?: boolean; request?: HttpRequestOptionsExt },
+  ): Promise<void> {
     const clubId = resolveClubId(clubIdOverride)
     const activeRequest = priceListRequest
-    if (activeRequest !== null && activeRequest.clubId === clubId) {
+    if (!options?.force && activeRequest !== null && activeRequest.clubId === clubId) {
       return activeRequest.promise
     }
 
@@ -52,8 +56,9 @@ export const useWalletStore = defineStore('wallet', () => {
         gold_types: [1],
       },
       clubId,
+      options?.request,
     ).then((res) => {
-      if (requestVersion !== priceListRequestVersion) return
+      if (requestVersion !== priceListRequestVersion || res.code !== 0) return
 
       goldPriceData.value = res.data ?? null
       goldPriceClubId = clubId
@@ -131,6 +136,7 @@ export const useWalletStore = defineStore('wallet', () => {
 
   const pendingCsRechargeOrders = ref<ClubFundOrderListOrderInfo[]>([])
   const pendingCsWithdrawOrders = ref<ClubFundOrderListOrderInfo[]>([])
+  let csOrderRequestVersion = 0
 
   const pendingCsRechargeOrder = computed(() => pendingCsRechargeOrders.value[0] || null)
   const pendingCsRechargeCount = computed(() => pendingCsRechargeOrders.value.length)
@@ -138,50 +144,28 @@ export const useWalletStore = defineStore('wallet', () => {
   const pendingCsWithdrawOrder = computed(() => pendingCsWithdrawOrders.value[0] || null)
   const pendingCsWithdrawCount = computed(() => pendingCsWithdrawOrders.value.length)
 
-  async function refreshPendingCsOrder(clubIdOverride?: number) {
+  async function refreshPendingCsOrder(clubIdOverride?: number, options?: HttpRequestOptionsExt) {
     const clubId = resolveClubId(clubIdOverride)
-
-    try {
-      // Check Recharge orders
-      const rechargeRes = await postClubFundOrderListApi({
-        order_type: 1, // Recharge
+    const version = ++csOrderRequestVersion
+    const results = await Promise.allSettled([1, 2].map((orderType) =>
+      postClubFundOrderListApi({
+        order_type: orderType,
         my_order: true,
         limit: 10,
         offset: 0,
-        status: 1, // Pending
-      }, clubId)
+        order_status: 1,
+      }, clubId, options),
+    ))
+    if (version !== csOrderRequestVersion) return
 
-      if (rechargeRes.code === 0 && rechargeRes.data?.list) {
-        pendingCsRechargeOrders.value = rechargeRes.data.list.filter(o => {
-          const ot = (o as any).pay_type || (o as any).api_type || (o as any).type
-          return ot === 3 || o.pay_type_name?.includes('撮合')
-        })
-      } else {
-        pendingCsRechargeOrders.value = []
-      }
-
-      // Check Withdraw orders
-      const withdrawRes = await postClubFundOrderListApi({
-        order_type: 2, // Withdraw
-        my_order: true,
-        limit: 10,
-        offset: 0,
-        status: 1, // Pending
-      }, clubId)
-
-      if (withdrawRes.code === 0 && withdrawRes.data?.list) {
-        pendingCsWithdrawOrders.value = withdrawRes.data.list.filter(o => {
-          const ot = (o as any).pay_type || (o as any).api_type || (o as any).type
-          return ot === 3 || o.pay_type_name?.includes('撮合')
-        })
-      } else {
-        pendingCsWithdrawOrders.value = []
-      }
-
-    } catch (e) {
-      console.error('Failed to fetch pending CS orders', e)
-      pendingCsRechargeOrders.value = []
-      pendingCsWithdrawOrders.value = []
+    const destinations = [pendingCsRechargeOrders, pendingCsWithdrawOrders]
+    for (const [index, result] of results.entries()) {
+      if (result.status !== 'fulfilled' || result.value.code !== 0) continue
+      destinations[index].value = (result.value.data?.list ?? []).filter((order) => {
+        const type = order.pay_api_type ?? order.api_type ?? order.pay_type ?? order.type
+        return Number(order.status) === 1 &&
+          (Number(type) === 3 || order.pay_type_name?.includes('撮合'))
+      })
     }
   }
 
@@ -194,6 +178,7 @@ export const useWalletStore = defineStore('wallet', () => {
    * Use this after login or reconnect to sync the bell state.
    */
   function updateCsOrders(recharge: any[] = [], withdraw: any[] = []) {
+    csOrderRequestVersion += 1
     pendingCsRechargeOrders.value = recharge
     pendingCsWithdrawOrders.value = withdraw
   }
@@ -202,6 +187,7 @@ export const useWalletStore = defineStore('wallet', () => {
    * External hook to hide the bell.
    */
   function clearCsOrders() {
+    csOrderRequestVersion += 1
     pendingCsRechargeOrders.value = []
     pendingCsWithdrawOrders.value = []
   }

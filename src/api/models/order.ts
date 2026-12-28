@@ -70,6 +70,7 @@ export interface ClubFundOrderListRequest {
   my_order?: boolean // 是否是联盟直冲
   order_no?: string // 订单号
   order_type?: number // 0-全部；1-充豆；2-提豆；3-发豆；4-转换
+  order_status?: number // 1-申请中；2-同意；3-拒绝；4-取消；5-超时
   limit?: number
   offset?: number
 
@@ -336,6 +337,7 @@ export interface OrderUserUsdtOrderListOrderData {
 }
 
 export interface OrderUserUsdtOrderListOrderInfo {
+  order_no?: string // 订单号
   status?: number // 审核状态 1 - 申请中 2 - 成功 3 - 拒绝 4 - 取消 5 - 超时
 
   [key: string]: unknown
@@ -446,6 +448,7 @@ export interface ClubFundOrderListOrderInfo {
   fee_rate?: number // 手续费率(fee_type = 2才显示，否则显示0) 精确到0.0001
   fee_type?: number // 手续费类型 0.无手续费 1.俱乐部出 2.玩家出 (等于2时才显示手续费率)
   pay_type_name?: string // 充值类型; 收款名称/付款名称
+  pay_api_type?: number // 1-数字钱包；2-API；3-客服撮合
   pay_type_address?: string // 收款地址
   pay_address?: string // 付款地址
 

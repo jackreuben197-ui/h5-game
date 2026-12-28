@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { peekPartnerLaunchParams } from '@/session/partnerParams'
-import { computed, defineAsyncComponent, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, watch } from 'vue'
 import { H5_LOGIN_CONTEXT } from '@bridge-protocol'
 import { useGameStore } from '@/stores/game'
 import { useLoginModalStore } from '@/stores/loginModal'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
+import { refreshAccountBalances } from '@/session/balanceSync'
+import { setupForegroundSync, subscribeForegroundSync } from '@/session/foregroundSync'
+import { subscribeRechargeOrderSucceeded } from '@/features/rechargeReward/channel'
 import ExternalLinkFrame from '@/components/ExternalLinkFrame/ExternalLinkFrame.vue'
 import GlobalDownloadFloat from '@/components/GlobalDownloadFloat/GlobalDownloadFloat.vue'
 import LoginModal from '@/views/login/LoginModal.vue'
@@ -12,6 +15,19 @@ import LoginModal from '@/views/login/LoginModal.vue'
 const gameStore = useGameStore()
 const loginModalStore = useLoginModalStore()
 const { isVersionD } = useChannelBottomMenu()
+
+const stopForegroundSync = setupForegroundSync()
+const stopBalanceRecovery = subscribeForegroundSync(({ reason }) =>
+  refreshAccountBalances(reason === 'ws-reconnected' || reason === 'online'),
+)
+const stopRechargeBalanceSync = subscribeRechargeOrderSucceeded(() => {
+  void refreshAccountBalances(true)
+})
+onBeforeUnmount(() => {
+  stopRechargeBalanceSync()
+  stopBalanceRecovery()
+  stopForegroundSync()
+})
 
 watch(
   isVersionD,

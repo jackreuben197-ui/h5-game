@@ -7,6 +7,8 @@ import type { MttIdInfoRecord, MttListRecord, MttSeriesInfoRecord } from '@/api/
 import pokerMiniIcon from '@/assets/icons/game_zone_mtt_mini.png'
 import mahjongMiniIcon from '@/assets/icons/game_zone_mahjong_mini.png'
 import { useMttListStore } from '@/stores/mttList'
+import { useGameStore } from '@/stores/game'
+import { foregroundRequestOptions, shouldRefreshForegroundLists, useForegroundRefresh } from '@/session/foregroundSync'
 import { getLocale, t } from '@/i18n'
 import { ROOM_ORIGIN_TYPE } from '@/utils/roomVisibility'
 import {
@@ -78,7 +80,12 @@ const props = withDefaults(defineProps<Props>(), {
 
 const router = useRouter()
 const mttListStore = useMttListStore()
+const game = useGameStore()
 const { visibleMatches } = useLobbyFeed()
+useForegroundRefresh(
+  () => mttListStore.refreshMttList(foregroundRequestOptions),
+  (event) => game.isRealUser && shouldRefreshForegroundLists(event),
+)
 
 const expandedGroupMap = ref<Record<string, boolean>>(restoreExpandedGroupMap())
 const scrollContainerRef = ref<HTMLElement | null>(null)

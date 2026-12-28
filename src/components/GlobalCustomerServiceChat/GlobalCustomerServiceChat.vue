@@ -15,6 +15,7 @@ import type {
 } from '@/api/models/chat'
 import { Code, subscribeH5WsCode } from '@/bridge/ws'
 import { setH5Visible } from '@/bridge/channels/uiChannel'
+import { foregroundRequestOptions, useForegroundRefresh } from '@/session/foregroundSync'
 import { decodeSupportMessageNotify } from '@/bridge/ws/supportMessageNotify'
 import { useAppConfigStore } from '@/stores/appConfig'
 import { useGameStore } from '@/stores/game'
@@ -94,6 +95,8 @@ const chatContext = ref<GlobalChatContext>({
 let voiceTicker: number | null = null
 let stopWsListener: (() => void) | null = null
 let stopOpenListener: (() => void) | null = null
+let channelRequestVersion = 0
+let messagesRequestVersion = 0
 let mediaRecorder: MediaRecorder | null = null
 let mediaStream: MediaStream | null = null
 let recordingChunks: Blob[] = []
@@ -517,8 +520,10 @@ function sortChannels(
   })
 }
 
-async function fetchChannel(): Promise<void> {
-  if (!gameStore.sessionToken.trim()) {
+async function fetchChannel(silent = false): Promise<void> {
+  const token = gameStore.sessionToken.trim()
+  const request = ++channelRequestVersion
+  if (!token) {
     channels.value = []
     activeChannel.value = null
     hasUnread.value = false
@@ -526,19 +531,24 @@ async function fetchChannel(): Promise<void> {
     return
   }
 
-  const contextType = Number(chatContext.value.imServiceType || 0)
-  if (contextType === OFFICIAL_IM_SERVICE_TYPE || contextType === 0) {
-    await ensureOfficialServiceProfileLoaded()
-  }
-
+  // 关闭聊天时刷新全部会话的红点，避免上次打开的是单个俱乐部或撮合会话。
+  const unreadOnly = silent && !visible.value
+  const contextType = unreadOnly ? 0 : Number(chatContext.value.imServiceType || 0)
   const queryTypes = contextType > 0 ? [contextType] : [1, 2, 3, MATCH_ORDER_IM_SERVICE_TYPE]
+  if (!unreadOnly && (contextType === OFFICIAL_IM_SERVICE_TYPE || contextType === 0)) {
+    await ensureOfficialServiceProfileLoaded().catch(() => undefined)
+  }
+  if (request !== channelRequestVersion || token !== gameStore.sessionToken.trim()) return
   const response = await postChatSupportChannelListApi({
     im_service_types: queryTypes,
     limit: 100,
     offset: 0,
-  })
+  }, silent ? { ...foregroundRequestOptions, authToken: token } : { authToken: token }).catch(() => undefined)
+  if (!response || request !== channelRequestVersion || token !== gameStore.sessionToken.trim() ||
+    (unreadOnly && visible.value)) return
 
   if (response.code !== 0) {
+    if (silent) return
     channels.value = []
     activeChannel.value = null
     hasUnread.value = false
@@ -573,6 +583,8 @@ async function fetchChannel(): Promise<void> {
 
   const sortedList = sortChannels(validList)
   channels.value = sortedList
+  hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
+  if (unreadOnly) return
   const requestedClubId = Number(chatContext.value.clubId || 0)
   const requestedByClubService = contextType === CLUB_IM_SERVICE_TYPE
   const requestedClubMatched =
@@ -586,7 +598,6 @@ async function fetchChannel(): Promise<void> {
 
   if (contextType === OFFICIAL_IM_SERVICE_TYPE) {
     activeChannel.value = officialChannel || createOfficialDisplayChannel(null)
-    hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
     return
   }
 
@@ -615,7 +626,6 @@ async function fetchChannel(): Promise<void> {
   } else {
     activeChannel.value = null
   }
-  hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
 }
 
 function isActiveChannel(channel: ChatSupportChannelListServiceData): boolean {
@@ -661,24 +671,45 @@ function buildMessageQuery(setRead: boolean) {
   }
 }
 
-async function fetchMessages(options: { setRead: boolean } = { setRead: false }): Promise<void> {
+async function fetchMessages(options: { setRead: boolean; silent?: boolean } = { setRead: false }): Promise<void> {
   const query = buildMessageQuery(options.setRead)
-  if (!query) return
+  const token = gameStore.sessionToken.trim()
+  if (!query || !token) return
+  const channel = resolveChannelIdentity(activeChannel.value)
+  const request = ++messagesRequestVersion
+  const previousMessages = new Set(messages.value)
+  if (!options.silent) loading.value = true
+  try {
+    const response = await postChatSupportMessageListApi(query,
+      options.silent ? { ...foregroundRequestOptions, authToken: token } : { authToken: token },
+    )
+    if (response.code !== 0 || request !== messagesRequestVersion || token !== gameStore.sessionToken.trim() ||
+      channel !== resolveChannelIdentity(activeChannel.value) || (options.silent && !visible.value)) return
 
-  loading.value = true
-  const response = await postChatSupportMessageListApi(query)
-  loading.value = false
-
-  if (response.code !== 0) return
-
-  const list = Array.isArray(response.data?.list) ? response.data.list : []
-  messages.value = [...list].reverse()
-  const channel = activeChannel.value
-  if (options.setRead && channel) {
-    markActiveChannelRead()
+    const list = Array.isArray(response.data?.list) ? [...response.data.list].reverse() : []
+    const tokens = new Set(list.map((item) => String(item.time_token)))
+    // 请求发出后收到的推送可能还不在 HTTP 快照中，合并后再更新聊天窗。
+    const appended = messages.value.filter((item) =>
+      !previousMessages.has(item) && !tokens.has(String(item.time_token)),
+    )
+    const container = messageContainer.value
+    const nearBottom = !container || container.scrollHeight - container.scrollTop - container.clientHeight < 60
+    messages.value = [...list, ...appended]
+    if (options.setRead) markActiveChannelRead()
+    if (!options.silent || nearBottom) void scrollToBottom()
+  } catch {
+    // 保留当前会话的消息，下一次前台恢复或用户打开时重试。
+  } finally {
+    if (request === messagesRequestVersion) loading.value = false
   }
-  scrollToBottom()
 }
+
+useForegroundRefresh(
+  () => visible.value && activeChannel.value
+    ? fetchMessages({ setRead: true, silent: true })
+    : fetchChannel(true),
+  () => Boolean(gameStore.sessionToken.trim()),
+)
 
 async function markAsRead(timeToken?: number): Promise<void> {
   const channel = activeChannel.value
@@ -1579,6 +1610,8 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  channelRequestVersion += 1
+  messagesRequestVersion += 1
   stopVoiceTicker()
   if (voicePressed.value) {
     void stopVoiceRecord(false)
@@ -1591,9 +1624,20 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  () => targetClubId.value,
-  (next, prev) => {
-    if (next === prev) return
+  [targetClubId, () => gameStore.sessionToken, () => gameStore.loginUserId],
+  ([clubId, token, userId], [previousClubId, previousToken, previousUserId]) => {
+    if (token !== previousToken || (previousUserId && userId !== previousUserId)) {
+      messagesRequestVersion += 1
+      loading.value = false
+      if (!token || !userId || userId !== previousUserId) {
+        channels.value = []
+        activeChannel.value = null
+        messages.value = []
+        hasUnread.value = false
+        closePanel()
+      }
+    }
+    if (clubId === previousClubId && token === previousToken && userId === previousUserId) return
     void fetchChannel()
   },
 )

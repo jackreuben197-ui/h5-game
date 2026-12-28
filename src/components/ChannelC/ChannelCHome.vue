@@ -59,7 +59,8 @@ const { isVersionD, showVersionDMatchTab } = useChannelBottomMenu()
 const isChannelD = computed(() => !props.official && isVersionD.value)
 const showActivity = ref(false)
 const channelAction = ref<{ key: ChannelCAction }>()
-const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } = useChannelCFeed()
+const { club, clubId, tribeId, visibleRooms, visibleMatches, tournamentSeries, lobbyMatchesLoading } =
+  useChannelCFeed(() => props.section !== 'poker')
 const showOfficialTabs = computed(() => visibleRooms.value.length > 0 && visibleMatches.value.length > 0)
 const isOfficialLobbyEmpty = computed(() => props.official &&
   visibleRooms.value.length === 0 && visibleMatches.value.length === 0)

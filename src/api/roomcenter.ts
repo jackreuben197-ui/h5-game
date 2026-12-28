@@ -1,4 +1,4 @@
-import http from '@/api/http'
+import http, { type HttpRequestOptionsExt } from '@/api/http'
 import { isAxiosError, type AxiosRequestConfig } from 'axios'
 import type { ApiResponse } from '@/api/models/common'
 import type {
@@ -308,12 +308,12 @@ export async function postRoomcenterGuestAllRoomsApi(
 }
 
 // 请求所有可见牌桌 ID。
-export async function getRoomIdsApi(payload: Record<string, unknown>): Promise<ApiResponse<RoomIdsData>> {
-  const response = await http.post<ApiResponse<RoomIdsData>>('/roomcenter/user/all/room/ids', payload)
+export async function getRoomIdsApi(payload: Record<string, unknown>, options?: HttpRequestOptionsExt): Promise<ApiResponse<RoomIdsData>> {
+  const response = await http.post<ApiResponse<RoomIdsData>>('/roomcenter/user/all/room/ids', payload, options)
   return response.data
 }
-export async function getGuestRoomIdsApi(payload: RoomcenterGuestRoomIdsRequest = {}): Promise<ApiResponse<RoomIdsData>> {
-  const response = await http.post<ApiResponse<RoomIdsData>>('/roomcenter/guest/all/room/ids', payload)
+export async function getGuestRoomIdsApi(payload: RoomcenterGuestRoomIdsRequest = {}, options?: HttpRequestOptionsExt): Promise<ApiResponse<RoomIdsData>> {
+  const response = await http.post<ApiResponse<RoomIdsData>>('/roomcenter/guest/all/room/ids', payload, options)
   return response.data
 }
 
@@ -321,10 +321,12 @@ export async function getGuestRoomIdsApi(payload: RoomcenterGuestRoomIdsRequest 
 // 传 { room_ids: 本地已知 rid 列表, last_time: 上次 WS 同步时间戳 } 拿增量数据。
 export async function postRoomcenterUserContrastRoomsApi(
   payload: RoomcenterUserContrastRoomsRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<RoomcenterUserContrastRoomsData>> {
   const response = await http.post<ApiResponse<RoomcenterUserContrastRoomsData>>(
     '/roomcenter/user/contrast/rooms',
     payload,
+    options,
   )
   return response.data
 }
@@ -339,15 +341,15 @@ export async function postRoomcenterGuestContrastRoomsApi(
 }
 
 // 根据房间 ID 批量请求牌桌详情。
-export async function getRoomsDetailApi(payload: RoomDetailRequest): Promise<ApiResponse<RoomDetailData>> {
-  const response = await http.post<ApiResponse<RoomDetailData>>('/roomcenter/user/rooms/list', payload)
+export async function getRoomsDetailApi(payload: RoomDetailRequest, options?: HttpRequestOptionsExt): Promise<ApiResponse<RoomDetailData>> {
+  const response = await http.post<ApiResponse<RoomDetailData>>('/roomcenter/user/rooms/list', payload, options)
   const body = response.data
   // 把 rooms/list 请求结果转发给 Cocos（msgtype=1）。
   forwardRoomsListToCocos(payload, body)
   return body
 }
-export async function getGuestRoomsDetailApi(payload: GuestRoomDetailRequest): Promise<ApiResponse<RoomDetailData>> {
-  const response = await http.post<ApiResponse<RoomDetailData>>('/roomcenter/guest/rooms/list', payload)
+export async function getGuestRoomsDetailApi(payload: GuestRoomDetailRequest, options?: HttpRequestOptionsExt): Promise<ApiResponse<RoomDetailData>> {
+  const response = await http.post<ApiResponse<RoomDetailData>>('/roomcenter/guest/rooms/list', payload, options)
   const body = response.data
   return body
 }
@@ -361,19 +363,23 @@ export async function getMttListApi(payload: MttListRequest): Promise<ApiRespons
 // 玩家可见的 MTT/SNG ID 与系列信息（与 Unity UpdateDataSource 对齐）。
 export async function getAllMttSngIdsApi(
   payload: AllMttSngIdsRequest = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<AllMttSngIdsData>> {
   const response = await http.post<ApiResponse<AllMttSngIdsData>>(
     '/roomcenter/user/all/mtt/sng/ids',
     payload,
+    options,
   )
   return response.data
 }
 export async function getGuestAllMttSngIdsApi(
   payload: GuestAllMttSngIdsRequest = {},
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<AllMttSngIdsData>> {
   const response = await http.post<ApiResponse<AllMttSngIdsData>>(
     '/roomcenter/guest/all/mtt/sng/ids',
     payload,
+    options,
   )
   return response.data
 }
@@ -486,15 +492,17 @@ export async function postRoomClubApplyAuditApi(
 
 // 对齐 cocos WebRoomCenterUserMatchList.API
 export async function postRoomCenterUserMatchListApi(
-  payload: RoomCenterUserMatchListRequest = {} as RoomCenterUserMatchListRequest
+  payload: RoomCenterUserMatchListRequest = {} as RoomCenterUserMatchListRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<RoomCenterUserMatchListResponseData>> {
-  const response = await http.post<ApiResponse<RoomCenterUserMatchListResponseData>>('/roomcenter/user/mtt/sng/rooms/list', payload)
+  const response = await http.post<ApiResponse<RoomCenterUserMatchListResponseData>>('/roomcenter/user/mtt/sng/rooms/list', payload, options)
   return response.data
 }
 
 export async function postRoomCenterGuestMatchListApi(
-  payload: RoomCenterGuestMatchListRequest = {} as RoomCenterGuestMatchListRequest
+  payload: RoomCenterGuestMatchListRequest = {} as RoomCenterGuestMatchListRequest,
+  options?: HttpRequestOptionsExt,
 ): Promise<ApiResponse<RoomCenterUserMatchListResponseData>> {
-  const response = await http.post<ApiResponse<RoomCenterUserMatchListResponseData>>('/roomcenter/guest/mtt/sng/rooms/list', payload)
+  const response = await http.post<ApiResponse<RoomCenterUserMatchListResponseData>>('/roomcenter/guest/mtt/sng/rooms/list', payload, options)
   return response.data
 }

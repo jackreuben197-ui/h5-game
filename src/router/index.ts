@@ -25,6 +25,7 @@ import {
 import { preloadMainLayoutStyles, syncMainLayout } from '@/utils/mainLayout'
 import { ensureExperienceSession } from '@/session/experienceSession'
 import { syncPostAuthData } from '@/session/postAuthSync'
+import { refreshAccountBalances } from '@/session/balanceSync'
 import { createOfficialChannelGuard } from '@/features/officialLink/navigation'
 import { getEntryLocation } from '@/utils/entryLocation'
 import { syncZoneDocumentScroll } from '@/utils/zoneDocumentScroll'
@@ -319,6 +320,10 @@ router.afterEach((to, from, failure) => {
     from: from.fullPath || '<init>',
     to: to.fullPath,
   })
+
+  if (from.name && (to.name === 'wallet' || (to.name === 'lobby' && isChannelPackageHost()))) {
+    void refreshAccountBalances()
+  }
 
   // 首页在首帧后统一恢复会话，其他受限路由复用同一个启动入口。
   if (to.meta.requiresAuth && to.name !== 'lobby') {

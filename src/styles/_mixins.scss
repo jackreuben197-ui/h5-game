@@ -174,6 +174,37 @@ $upstream-light-enabled: false;
   }
 }
 
+@mixin version-d-wallet-card {
+  html[data-channel-version='d'][data-theme] & {
+    --c-text: #ffffff;
+    --c-d-accent: #9aff00;
+    --wallet-color-primary: #9aff00;
+    --c-brand: #9aff00;
+    background: #181920 !important;
+    border: 1px solid rgba(255, 255, 255, 0.25) !important;
+    box-shadow: none !important;
+
+    &::before,
+    &::after {
+      display: none !important;
+    }
+  }
+}
+
+@mixin version-d-wallet-button {
+  html[data-channel-version='d'][data-theme] & {
+    background: var(--c-d-btn-bg) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--c-d-btn-text) !important;
+
+    &::before,
+    &::after {
+      display: none !important;
+    }
+  }
+}
+
 @mixin version-d-light {
   html[data-channel-version='d'][data-theme='light'] & {
     @content;

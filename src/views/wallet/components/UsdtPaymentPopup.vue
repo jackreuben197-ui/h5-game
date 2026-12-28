@@ -682,4 +682,18 @@ onUnmounted(() => {
     }
   }
 }
+
+.card {
+  @include version-d-wallet-card;
+}
+
+.option-card__badge--active {
+  @include version-d-wallet-button;
+}
+
+.option-card--active {
+  @include version-d {
+    border: 1px solid var(--c-d-btn-bg);
+  }
+}
 </style>

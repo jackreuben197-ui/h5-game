@@ -1124,4 +1124,22 @@ html[data-keyboard-open='1'] .visual-header {
     opacity: 0.8;
   }
 }
+
+.chat-main-body {
+  @include version-d-wallet-card;
+}
+
+.text-bubble--self {
+  @include version-d-wallet-button;
+}
+
+.transaction-bubble {
+  @include version-d-wallet-button;
+
+  @include version-d {
+    :deep(*) {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+}
 </style>

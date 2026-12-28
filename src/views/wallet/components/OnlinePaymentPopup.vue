@@ -816,4 +816,13 @@ onUnmounted(() => {
   font-size: 14px;
   font-family: "HONOR Sans CN";
 }
+
+.card {
+  @include version-d-wallet-card;
+}
+
+.action-btn--submit,
+.action-btn--paying {
+  @include version-d-wallet-button;
+}
 </style>

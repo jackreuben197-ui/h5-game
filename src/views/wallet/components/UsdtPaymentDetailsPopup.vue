@@ -566,4 +566,13 @@ function onCancel() {
   font-weight: 400;
   opacity: 0.9;
 }
+
+.card {
+  @include version-d-wallet-card;
+}
+
+.copy-btn,
+.btn--paying {
+  @include version-d-wallet-button;
+}
 </style>

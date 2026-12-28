@@ -312,4 +312,18 @@ function onContinue(): void {
   mask-composite: exclude;
   pointer-events: none;
 }
+
+.card {
+  @include version-d-wallet-card;
+}
+
+.btn--continue {
+  @include version-d-wallet-button;
+}
+
+.overlay {
+  @include version-d {
+    background: rgba(0, 0, 0, 0.6) !important;
+  }
+}
 </style>

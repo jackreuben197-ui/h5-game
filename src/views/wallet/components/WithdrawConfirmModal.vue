@@ -299,4 +299,8 @@ const serviceFeePercentage = computed(() => {
 .wcm-fade-leave-to {
   opacity: 0;
 }
+
+.wcm-card {
+  @include version-d-wallet-card;
+}
 </style>

@@ -1,0 +1,324 @@
+$d: "html[data-channel-version='d'][data-theme]:not(#_)";
+$d-light: "html[data-channel-version='d'][data-theme='light']:not(#_)";
+$d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
+
+@mixin d-button {
+  background: var(--c-d-btn-bg) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--c-d-btn-text) !important;
+
+  &::before,
+  &::after {
+    display: none !important;
+  }
+
+  .primary-btn__text {
+    color: var(--c-d-btn-text) !important;
+  }
+
+  &:disabled {
+    opacity: 1 !important;
+    background: var(--d-wallet-btn-off) !important;
+    color: var(--d-wallet-btn-off-text) !important;
+
+    .primary-btn__text {
+      color: var(--d-wallet-btn-off-text) !important;
+    }
+  }
+}
+
+@mixin d-surface {
+  background: var(--d-wallet-card) !important;
+  border: 1px solid var(--d-wallet-card-border) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+
+  &::before,
+  &::after {
+    display: none !important;
+  }
+}
+
+#{$d} {
+  --wallet-color-primary: var(--c-d-accent);
+  --wallet-color-primary-dark: var(--c-d-accent);
+  --wallet-grad-primary: linear-gradient(var(--c-d-btn-bg), var(--c-d-btn-bg));
+  --wallet-l-accent: var(--c-d-btn-bg);
+  --wallet-l-on-accent: var(--c-d-btn-text);
+}
+
+#{$d-dark} {
+  --d-wallet-card: rgba(24, 25, 32, 0.72);
+  --d-wallet-card-border: rgba(255, 255, 255, 0.25);
+  --d-wallet-btn-off: #4b7415;
+  --d-wallet-btn-off-text: rgba(17, 17, 17, 0.75);
+  --d-wallet-selected: rgba(154, 255, 0, 0.12);
+  --d-wallet-selected-border: #9aff00;
+}
+
+#{$d-light} {
+  --d-wallet-card: #ffffff;
+  --d-wallet-card-border: rgba(0, 0, 0, 0.08);
+  --d-wallet-btn-off: #d3f79c;
+  --d-wallet-btn-off-text: rgba(17, 17, 17, 0.5);
+  --d-wallet-selected: rgba(154, 255, 0, 0.2);
+  --d-wallet-selected-border: #6fbf00;
+}
+
+#{$d} {
+  .wallet-screen,
+  .wallet-fixed-deposit-shell,
+  .deposit-screen,
+  .details-page,
+  .wallet-orders-screen,
+  .gift-page,
+  .aua-page,
+  .awa-page,
+  .abc-page {
+    background: none !important;
+  }
+
+  .details-page::before,
+  .wallet-orders-screen::before,
+  .aua-page__blur,
+  .awa-page__blur,
+  .abc-page__blur {
+    display: none !important;
+  }
+
+  .details-page .card__bg-blur,
+  .details-page .user-card__banner-bg {
+    display: none !important;
+  }
+
+  .details-page .user-card,
+  .details-page .transaction-card {
+    @include d-surface;
+    opacity: 1 !important;
+  }
+
+  .wallet-screen .presets-card,
+  .wallet-screen .recharge-method-card,
+  .wallet-screen .wf__card,
+  .wallet-screen .usercard--compact {
+    @include d-surface;
+  }
+
+  .usercard--glass {
+    @include d-surface;
+    aspect-ratio: auto;
+    border-radius: 1.1rem;
+    padding: 0.35rem 0.45rem;
+
+    .usercard__shelf {
+      display: none;
+    }
+
+    .usercard__head {
+      position: relative;
+      top: auto;
+      left: auto;
+      gap: 0.35rem;
+    }
+
+    .usercard__avatar {
+      width: 1.4rem;
+      height: 1.4rem;
+    }
+
+    .usercard__name {
+      font-weight: 700;
+      font-size: 0.4rem;
+    }
+
+    .usercard__id-value {
+      font-size: 0.26rem;
+    }
+
+    .usercard__gbal {
+      position: relative;
+      right: auto;
+      bottom: auto;
+      margin-top: 0.15rem;
+      justify-content: flex-end;
+    }
+
+    .usercard__gbal-value {
+      font-weight: 700;
+    }
+  }
+
+  .wallet-screen .wf__card {
+    border-radius: 0.5rem;
+  }
+
+  .wallet-screen .usercard--compact {
+    border-radius: 0.72rem;
+  }
+
+  .pay-cta,
+  .wf__cta,
+  .club-deposit__cta,
+  .abc-save-btn,
+  .awa-save-btn,
+  .aua-submit-btn,
+  .gift-page .submit-btn,
+  .abc-modal__btn--confirm,
+  .wcm-btn--confirm,
+  .kp__confirm,
+  .details-pill {
+    @include d-button;
+  }
+
+  .details-pill__label {
+    color: var(--c-d-btn-text) !important;
+  }
+
+  .wallet-banner .gb--brand {
+    background: var(--c-d-btn-bg) !important;
+
+    .gb__blur {
+      background: var(--c-d-btn-bg) !important;
+    }
+
+    .gb__label {
+      color: var(--c-d-btn-text) !important;
+    }
+
+    .gb__arrow path {
+      fill: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .wallet-screen .recharge-filter--active,
+  .wallet-screen .wf__tab--active {
+    background: var(--c-d-btn-bg) !important;
+    box-shadow: none !important;
+    color: var(--c-d-btn-text) !important;
+  }
+
+  .wallet-screen .tile--active,
+  .wallet-screen .method--active,
+  .wallet-screen .wf__grid-item--active,
+  .wallet-screen .wf__acct-card--active {
+    background: var(--d-wallet-selected) !important;
+    border-color: var(--d-wallet-selected-border) !important;
+  }
+
+  .wallet-screen .tile__check,
+  .wallet-screen .method__check,
+  .wallet-screen .wf__grid-check,
+  .wallet-screen .wf__acct-check {
+    background: var(--c-d-btn-bg) !important;
+    color: var(--c-d-btn-text) !important;
+
+    svg,
+    svg path {
+      stroke: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .wallet-screen .wf__add-btn-plus {
+    color: #487a00 !important;
+  }
+
+  .aua-qr-box,
+  .abc-qr-box {
+    background: var(--d-wallet-card) !important;
+    border: 1px dashed var(--d-wallet-selected-border) !important;
+    box-shadow: none !important;
+  }
+
+  .aua-qr-text,
+  .abc-qr-text {
+    color: var(--c-text) !important;
+  }
+
+  .aua-qr-icon-wrap > svg,
+  .abc-qr-icon-wrap > svg {
+    rect {
+      stroke: var(--c-text);
+    }
+
+    circle,
+    path {
+      fill: var(--c-text);
+    }
+  }
+
+  .aua-qr-plus-badge,
+  .abc-qr-plus-badge {
+    background: var(--c-d-btn-bg) !important;
+    color: var(--c-d-btn-text) !important;
+
+    svg,
+    svg path {
+      stroke: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .gift-page .player-item__check--on {
+    background: var(--c-d-btn-bg) !important;
+    border-color: transparent !important;
+    color: var(--c-d-btn-text) !important;
+  }
+
+  .kp__key--accent,
+  .kp__key--accent:active {
+    background: rgba(154, 255, 0, 0.3) !important;
+    mix-blend-mode: normal !important;
+  }
+
+  .wallet-orders-screen .tpg__pill--active {
+    background: var(--c-d-btn-bg) !important;
+    box-shadow: none !important;
+
+    &::before {
+      display: none;
+    }
+
+    .tpg__label {
+      color: var(--c-d-btn-text) !important;
+    }
+  }
+
+  .seg__tab--active .seg__label,
+  .wcm-amount-value--final {
+    color: var(--c-d-accent) !important;
+  }
+
+  .seg__indicator {
+    background: var(--c-d-accent) !important;
+  }
+}
+
+#{$d-light} {
+  .aua-field__input-wrap {
+    background: #ffffff !important;
+  }
+
+  .abc-field__input-wrap--dark {
+    background: #e4e4e8 !important;
+  }
+
+  .aua-disclaimer,
+  .abc-disclaimer,
+  .awa-disclaimer {
+    color: rgba(0, 0, 0, 0.85) !important;
+  }
+
+  .wallet-orders-empty {
+    color: rgba(0, 0, 0, 0.85) !important;
+
+    .empty-icon {
+      color: var(--c-d-accent) !important;
+    }
+  }
+
+  .kp__key--accent,
+  .kp__key--accent:active {
+    background: rgba(72, 122, 0, 0.7) !important;
+  }
+}

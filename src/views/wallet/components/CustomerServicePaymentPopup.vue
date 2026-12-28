@@ -401,4 +401,12 @@ const payPrice = computed(() =>
     pointer-events: none;
   }
 }
+
+.card {
+  @include version-d-wallet-card;
+}
+
+.btn-pay {
+  @include version-d-wallet-button;
+}
 </style>

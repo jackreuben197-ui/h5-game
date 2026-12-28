@@ -148,6 +148,10 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']";
 }
 
 #{$d-light} {
+  .board-page .board-input {
+    background: #fff !important;
+  }
+
   .career-page {
     .menu-icon,
     .filter-icon,

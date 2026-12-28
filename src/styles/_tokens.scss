@@ -110,8 +110,8 @@ html[data-channel-version='d'][data-theme='dark'] {
   --c-brand-rgb: 154, 255, 0;
   --c-text: #f8fafc;
   --c-text-muted: #b8b9c0;
-  --c-page: #13121a;
-  --c-d-page: #13121a;
+  --c-page: #12131a;
+  --c-d-page: #12131a;
   --c-d-accent: #9aff00;
   --c-d-accent-rgb: 154, 255, 0;
   --c-surface: #1d1c22;
@@ -119,15 +119,6 @@ html[data-channel-version='d'][data-theme='dark'] {
   --c-divider: rgba(222, 220, 238, 0.1);
   --c-d-btn-bg: #9aff00;
   --c-d-btn-text: #111111;
-  --c-d-page-bg: linear-gradient(
-    180deg,
-    #17161e 0%,
-    #17161e 12.1%,
-    #13121a 13%,
-    #121119 89%,
-    #17161e 91%,
-    #17171e 100%
-  );
 }
 
 html[data-channel-version='d'][data-theme='light'] {
@@ -135,8 +126,8 @@ html[data-channel-version='d'][data-theme='light'] {
   --c-brand-rgb: 72, 122, 0;
   --c-text: #17191e;
   --c-text-muted: #86878e;
-  --c-page: #f5f0ea;
-  --c-d-page: #f5f0ea;
+  --c-page: #f2f2f6;
+  --c-d-page: #f2f2f6;
   --c-d-accent: #487a00;
   --c-d-accent-rgb: 72, 122, 0;
   --c-surface: #faf9f3;
@@ -144,15 +135,6 @@ html[data-channel-version='d'][data-theme='light'] {
   --c-divider: rgba(0, 0, 0, 0.08);
   --c-d-btn-bg: #9aff00;
   --c-d-btn-text: #111111;
-  --c-d-page-bg: linear-gradient(
-    180deg,
-    #f6f2eb 0%,
-    #f6f1eb 12.1%,
-    #f5f0ea 13%,
-    #f5f0ea 89%,
-    #f6f3eb 91%,
-    #f6f3eb 100%
-  );
 }
 
 html[data-channel-version='d'] {
@@ -171,14 +153,32 @@ html[data-channel-version='d'][data-locale='zh'] {
 html[data-channel-version='d'] {
   body,
   #app,
-  .main-bg,
-  .main-layout,
+  .main-bg {
+    background-color: var(--c-page);
+    background-image: url('@/assets/channelD/lobby-bg-dark.svg') !important;
+    background-position: 50% 0;
+    background-size: cover;
+    background-repeat: no-repeat;
+  }
+
   #app > .h5-route-host > div,
   #app > .h5-route-host > section,
   #app > .h5-route-host > main {
-    background-color: var(--c-page);
-    background-image: var(--c-d-page-bg) !important;
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
+    background-color: transparent;
+    background-image: none !important;
+  }
+}
+
+html[data-channel-version='d'][data-theme='light'] {
+  body,
+  #app,
+  .main-bg {
+    background-image: url('@/assets/channelD/lobby-bg-light.svg') !important;
+
+    @media (min-width: 600px) {
+      background-image: url('@/assets/channelD/lobby-bg-light-tile.svg') !important;
+      background-size: 480px auto;
+      background-repeat: repeat;
+    }
   }
 }

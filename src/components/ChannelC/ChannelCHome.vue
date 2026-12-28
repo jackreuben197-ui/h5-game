@@ -626,6 +626,10 @@ watch(
   }
 }
 .channel-c-page .c-filter-row {
+  @include version-d {
+    margin-bottom: 0;
+  }
+
   @include version-d-light {
     margin-bottom: 0.1643rem;
   }

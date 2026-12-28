@@ -145,7 +145,6 @@ function paneClasses(location: RouteLocationNormalizedLoaded) {
     'is-friends-table': location.meta.tabKey === 'friendsTable',
     'main-layout--home': home, 'main-layout--pure-black': home,
     'main-layout--channel-c': search || ((isVersionCOrD.value || isOfficialVersionB.value) && (home || channel)),
-    'main-layout--d-glass': ['lobby', 'channel-c-poker', 'channel-c-mtt', 'mine'].includes(String(location.name)),
     'main-layout--channel-c-list': ['channel-c-mtt', 'channel-c-poker'].includes(String(location.name)),
     'main-layout--search': search, 'main-layout--home-bg': home || search,
     'main-layout--without-tabs': search || isVersionDNoBottomNav.value ||
@@ -364,9 +363,9 @@ watch(
 html[data-channel-version='d'] .main-layout.main-layout {
   --c-page: var(--c-d-page);
   background-color: var(--c-d-page) !important;
-  background-image: var(--c-d-page-bg) !important;
-  background-position: 0 0 !important;
-  background-size: 100% 100% !important;
+  background-image: url('@/assets/channelD/lobby-bg-dark.svg') !important;
+  background-position: 50% 0 !important;
+  background-size: cover !important;
   background-repeat: no-repeat !important;
 
   .main-layout-content {
@@ -374,16 +373,7 @@ html[data-channel-version='d'] .main-layout.main-layout {
   }
 }
 
-html[data-channel-version='d'] .main-layout.main-layout.main-layout--d-glass {
-  background-color: #12131a !important;
-  background-image: url('@/assets/channelD/lobby-bg-dark.svg') !important;
-  background-position: 50% 0 !important;
-  background-size: cover !important;
-}
-
-html[data-channel-version='d'][data-theme='light']
-  .main-layout.main-layout.main-layout--d-glass {
-  background-color: #f2f2f6 !important;
+html[data-channel-version='d'][data-theme='light'] .main-layout.main-layout {
   background-image: url('@/assets/channelD/lobby-bg-light.svg') !important;
 
   @media (min-width: 600px) {

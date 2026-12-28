@@ -227,11 +227,11 @@ function reveal(event: Event) {
   }
 
   @include version-d-light {
-    top: 0.1408rem;
+    top: 0.1643rem;
     height: 1.0094rem;
     box-sizing: border-box;
-    margin: 0.1408rem calc(0.1408rem - var(--c-page-gutter, 0.256rem)) 0.1643rem;
-    padding: 0 0.1526rem;
+    margin: 0.1643rem calc(0.0704rem - var(--c-page-gutter, 0.256rem));
+    padding: 0 0.1174rem;
     border-radius: 0.5047rem;
     background: rgba(44, 46, 54, 0.86);
     box-shadow:
@@ -255,10 +255,6 @@ function reveal(event: Event) {
       height: 0.6808rem;
       border-radius: 0.3521rem;
       font-size: 0.3169rem;
-    }
-
-    @include version-d-light {
-      height: 0.6221rem;
     }
   }
 
@@ -325,7 +321,7 @@ function reveal(event: Event) {
     }
 
     @include version-d-light {
-      margin-inline: 0;
+      margin-inline: -0.1174rem;
     }
   }
 }

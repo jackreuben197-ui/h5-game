@@ -8,13 +8,11 @@ import {
   getVerticalTableSeats,
 } from '@/features/channelC/pokerCard'
 import { getRoomPlayerCount, formatUC } from '@/utils/roomVisibility'
-import { useTheme } from '@/composables/useTheme'
 import defaultAvatar from '@/assets/images/default_avatar.png'
 import handAa from '@/assets/channelD/lobby-hand-aa.svg'
 import micIcon from '@/assets/channelD/lobby-mic.svg'
 import videoIcon from '@/assets/channelD/lobby-video.svg'
-import spadeLight from '@/assets/channelD/lobby-spade-light.svg'
-import spadeDark from '@/assets/channelD/lobby-spade-dark.svg'
+import spadeIcon from '@/assets/channelD/lobby-spade.svg'
 import { t } from '@/i18n'
 
 const props = defineProps<{
@@ -24,7 +22,6 @@ const props = defineProps<{
 }>()
 defineEmits<{ join: [room: RoomRecord] }>()
 
-const { isDark } = useTheme()
 const kind = computed(() => getPokerKind(props.room))
 const gameTypeLabel = computed(
   () => ({ nlh: 'NLH', plo: 'OMAHA', short: 'SHORT DECK' })[kind.value],
@@ -149,7 +146,6 @@ const mediaType = computed<'video' | 'audio' | null>(() =>
       ? 'audio'
       : null,
 )
-const spadeSrc = computed(() => (isDark.value ? spadeDark : spadeLight))
 const nameFontReady = ref(false)
 
 onMounted(() => {
@@ -188,7 +184,7 @@ function fallbackAvatar(event: Event) {
       </span>
 
       <div class="d-table-center">
-        <img class="d-table-spade" :src="spadeSrc" alt="" aria-hidden="true" />
+        <img class="d-table-spade" :src="spadeIcon" alt="" aria-hidden="true" />
         <strong
           v-fit-text
           class="d-table-mode"
@@ -408,11 +404,6 @@ function fallbackAvatar(event: Event) {
   height: 0.4812rem;
   margin-top: -0.0211rem;
   margin-bottom: -0.0493rem;
-
-  @include theme-light-own {
-    margin-top: 0.0704rem;
-    margin-bottom: -0.1408rem;
-  }
 }
 
 .d-table-mode {
@@ -472,10 +463,6 @@ function fallbackAvatar(event: Event) {
   line-height: 0.4225rem;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-
-  @include theme-light-own {
-    margin-top: 0.0939rem;
-  }
 }
 
 .d-hand-aa {
@@ -484,10 +471,6 @@ function fallbackAvatar(event: Event) {
   width: 1.2676rem;
   height: 1.0798rem;
   margin-top: 0.1643rem;
-
-  @include theme-light-own {
-    margin-top: 0.1408rem;
-  }
 }
 
 .d-seat {
@@ -516,6 +499,7 @@ function fallbackAvatar(event: Event) {
 
 .d-seat--empty {
   background:
+    url('@/assets/channelD/lobby-seat.svg') center / 100% 100% no-repeat,
     linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.13)),
     rgba(125, 255, 20, 0.13);
   box-shadow:
@@ -524,38 +508,10 @@ function fallbackAvatar(event: Event) {
     inset 0 1px 0 rgba(255, 255, 255, 0.2);
 
   @include theme-light-own {
-    background: rgba(236, 238, 243, 0.55);
-    box-shadow:
-      0 0 0 0.5px rgba(0, 0, 0, 0.06),
-      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.95),
-      0 0.0939rem 0.2817rem rgba(0, 0, 0, 0.07);
-  }
-
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    background: #bfc1ce;
-    transform: translateX(-50%);
-
-    @include theme-light-own {
-      background: #aaaabb;
-    }
-  }
-
-  &::before {
-    top: 24%;
-    width: 25%;
-    height: 25%;
-    border-radius: 50%;
-  }
-
-  &::after {
-    top: 53.5%;
-    width: 47.2%;
-    height: 22.2%;
-    border-radius: 50% 50% 12% 12% / 100% 100% 25% 25%;
+    background:
+      url('@/assets/channelD/lobby-seat.svg') center / 100% 100% no-repeat,
+      linear-gradient(rgba(125, 255, 20, 0.13), rgba(125, 255, 20, 0.13)),
+      rgba(40, 43, 50, 0.72);
   }
 }
 

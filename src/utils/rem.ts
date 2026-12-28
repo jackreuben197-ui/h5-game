@@ -11,6 +11,7 @@ let teardownRem: (() => void) | null = null
 let pendingTimers: number[] = []
 let refreshFrame: number | null = null
 let notifyHostOnRefresh = false
+let lastMeasuredWidth: number | null = null
 
 function getPositiveWidth(value: number | undefined): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
@@ -42,9 +43,11 @@ function usesAdaptiveMainLayout(width: number): boolean {
   return width >= DESKTOP_BREAKPOINT && Boolean(root.dataset.mainLayout)
 }
 
-function refreshRem(): void {
+function refreshRem(): boolean {
   const docEl = document.documentElement
   const width = getViewportWidth()
+  const widthChanged = lastMeasuredWidth !== null && Math.abs(width - lastMeasuredWidth) > 0.5
+  lastMeasuredWidth = width
   const rem = usesAdaptiveMainLayout(width)
     ? DESKTOP_REM
     : (Math.min(width, MAX_WIDTH) / DESIGN_WIDTH) * BASE_REM_AT_DESIGN
@@ -53,7 +56,9 @@ function refreshRem(): void {
   // 桌面布局始终是 40px；窗口拖动时不重复写相同值，避免整页样式重算。
   if (docEl.style.fontSize !== nextFontSize) {
     docEl.style.fontSize = nextFontSize
+    return true
   }
+  return widthChanged
 }
 
 function dispatchSyntheticResize(): void {
@@ -67,7 +72,7 @@ function dispatchSyntheticResize(): void {
   window.dispatchEvent(resizeEvent)
 }
 
-function notifyCocosResize(): void {
+function notifyCocosResize(viewportChanged: boolean): void {
   const cc = (
     window as unknown as {
       cc?: {
@@ -79,7 +84,10 @@ function notifyCocosResize(): void {
   ).cc
 
   cc?.view?.resizeWithBrowserSize?.(true)
-  dispatchSyntheticResize()
+  // 仅存在 Cocos 宿主或视口实际变化时补发合成 resize，避免前后台切换在 MX 宿主中连发 4 次无意义 resize。
+  if (cc?.view || viewportChanged) {
+    dispatchSyntheticResize()
+  }
 }
 
 function scheduleRefresh(notifyHost = false): void {
@@ -92,9 +100,9 @@ function scheduleRefresh(notifyHost = false): void {
     refreshFrame = null
     const shouldNotifyHost = notifyHostOnRefresh
     notifyHostOnRefresh = false
-    refreshRem()
+    const viewportChanged = refreshRem()
     if (shouldNotifyHost) {
-      notifyCocosResize()
+      notifyCocosResize(viewportChanged)
     }
   })
 }
@@ -117,7 +125,9 @@ export function setupRem(): void {
 
   const handleResize = (): void => scheduleRefresh()
   // 路由布局切换发生在新页面渲染前，根字号需要同步刷新，避免首帧使用旧布局字号。
-  const handleMainLayoutChange = (): void => refreshRem()
+  const handleMainLayoutChange = (): void => {
+    refreshRem()
+  }
   const handleRestore = (): void => scheduleRestoreRefresh()
   const handleVisibilityChange = (): void => {
     if (!document.hidden) {

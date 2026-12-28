@@ -126,16 +126,20 @@ export function createTabbarRefractionRenderer(
   }
   const textures = new Set<WebGLTexture>()
   const deleteTexture = (texture: WebGLTexture): void => {
-    gl.deleteTexture(texture)
+    if (!gl.isContextLost()) gl.deleteTexture(texture)
     textures.delete(texture)
   }
-  const dispose = (): void => {
-    for (const texture of textures) gl.deleteTexture(texture)
+  const dispose = (loseContext = false): void => {
+    if (!gl.isContextLost()) {
+      for (const texture of textures) gl.deleteTexture(texture)
+      gl.deleteBuffer(vertices)
+      gl.deleteProgram(program)
+      if (loseContext) gl.getExtension('WEBGL_lose_context')?.loseContext()
+    }
     textures.clear()
-    gl.deleteBuffer(vertices)
-    gl.deleteProgram(program)
   }
   const upload = (source: TexImageSource, unit: number, premultiply = false): WebGLTexture => {
+    if (gl.isContextLost()) throw new Error('WebGL context lost')
     const texture = gl.createTexture()
     if (!texture) throw new Error('Unable to allocate a refraction texture')
     textures.add(texture)
@@ -179,16 +183,28 @@ export function createTabbarRefractionRenderer(
     mapCanvas.width = map.naturalWidth
     mapCanvas.height = map.naturalHeight
     const mapContext = mapCanvas.getContext('2d')
-    if (!mapContext) throw new Error('Unable to rasterize the refraction map')
-    mapContext.drawImage(map, 0, 0)
-    upload(mapCanvas, 0)
+    if (!mapContext) {
+      mapCanvas.width = 0
+      mapCanvas.height = 0
+      throw new Error('Unable to rasterize the refraction map')
+    }
+    try {
+      mapContext.drawImage(map, 0, 0)
+      upload(mapCanvas, 0)
+    } finally {
+      // 上传完成后立即释放临时 2D Canvas 的 IOSurface 显存。
+      mapCanvas.width = 0
+      mapCanvas.height = 0
+    }
 
     return {
+      isContextLost: () => gl.isContextLost(),
       uploadArtwork: (source: HTMLCanvasElement, softPokerGlass: boolean) => upload(source, 1, softPokerGlass),
       uploadBackground: (source: HTMLImageElement | HTMLCanvasElement) => upload(source, 2),
       deleteTexture,
       dispose,
       draw(lens: RefractionRect, background: RefractionTile, sourceClip: RefractionRect, tiles: RefractionTile[], softPokerGlass: boolean) {
+        if (gl.isContextLost()) return
         gl.viewport(0, 0, canvas.width, canvas.height)
         gl.clear(gl.COLOR_BUFFER_BIT)
         gl.uniform4f(lensUniform, lens.x, lens.y, lens.width, lens.height)

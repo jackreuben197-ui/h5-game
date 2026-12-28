@@ -16,16 +16,6 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
   .primary-btn__text {
     color: var(--c-d-btn-text) !important;
   }
-
-  &:disabled {
-    opacity: 1 !important;
-    background: var(--d-wallet-btn-off) !important;
-    color: var(--d-wallet-btn-off-text) !important;
-
-    .primary-btn__text {
-      color: var(--d-wallet-btn-off-text) !important;
-    }
-  }
 }
 
 @mixin d-surface {
@@ -52,8 +42,6 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
 #{$d-dark} {
   --d-wallet-card: rgba(24, 25, 32, 0.72);
   --d-wallet-card-border: rgba(255, 255, 255, 0.25);
-  --d-wallet-btn-off: #4b7415;
-  --d-wallet-btn-off-text: rgba(17, 17, 17, 0.75);
   --d-wallet-selected: rgba(154, 255, 0, 0.12);
   --d-wallet-selected-border: #9aff00;
 }
@@ -61,8 +49,6 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
 #{$d-light} {
   --d-wallet-card: #ffffff;
   --d-wallet-card-border: rgba(0, 0, 0, 0.08);
-  --d-wallet-btn-off: #d3f79c;
-  --d-wallet-btn-off-text: rgba(17, 17, 17, 0.5);
   --d-wallet-selected: rgba(154, 255, 0, 0.2);
   --d-wallet-selected-border: #6fbf00;
 }
@@ -104,58 +90,6 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
   .wallet-screen .wf__card,
   .wallet-screen .usercard--compact {
     @include d-surface;
-  }
-
-  .usercard--glass {
-    @include d-surface;
-    aspect-ratio: auto;
-    border-radius: 1.1rem;
-    padding: 0.35rem 0.45rem;
-
-    .usercard__shelf {
-      display: none;
-    }
-
-    .usercard__head {
-      position: relative;
-      top: auto;
-      left: auto;
-      gap: 0.35rem;
-    }
-
-    .usercard__avatar {
-      width: 1.4rem;
-      height: 1.4rem;
-    }
-
-    .usercard__name {
-      font-weight: 700;
-      font-size: 0.4rem;
-    }
-
-    .usercard__id-value {
-      font-size: 0.26rem;
-    }
-
-    .usercard__gbal {
-      position: relative;
-      right: auto;
-      bottom: auto;
-      margin-top: 0.15rem;
-      justify-content: flex-end;
-    }
-
-    .usercard__gbal-value {
-      font-weight: 700;
-    }
-  }
-
-  .wallet-screen .wf__card {
-    border-radius: 0.5rem;
-  }
-
-  .wallet-screen .usercard--compact {
-    border-radius: 0.72rem;
   }
 
   .pay-cta,
@@ -224,51 +158,10 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
     color: #487a00 !important;
   }
 
-  .aua-qr-box,
-  .abc-qr-box {
-    background: var(--d-wallet-card) !important;
-    border: 1px dashed var(--d-wallet-selected-border) !important;
-    box-shadow: none !important;
-  }
-
-  .aua-qr-text,
-  .abc-qr-text {
-    color: var(--c-text) !important;
-  }
-
-  .aua-qr-icon-wrap > svg,
-  .abc-qr-icon-wrap > svg {
-    rect {
-      stroke: var(--c-text);
-    }
-
-    circle,
-    path {
-      fill: var(--c-text);
-    }
-  }
-
-  .aua-qr-plus-badge,
-  .abc-qr-plus-badge {
-    background: var(--c-d-btn-bg) !important;
-    color: var(--c-d-btn-text) !important;
-
-    svg,
-    svg path {
-      stroke: var(--c-d-btn-text) !important;
-    }
-  }
-
   .gift-page .player-item__check--on {
     background: var(--c-d-btn-bg) !important;
     border-color: transparent !important;
     color: var(--c-d-btn-text) !important;
-  }
-
-  .kp__key--accent,
-  .kp__key--accent:active {
-    background: rgba(154, 255, 0, 0.3) !important;
-    mix-blend-mode: normal !important;
   }
 
   .wallet-orders-screen .tpg__pill--active {
@@ -295,30 +188,7 @@ $d-dark: "html[data-channel-version='d'][data-theme='dark']:not(#_)";
 }
 
 #{$d-light} {
-  .aua-field__input-wrap {
-    background: #ffffff !important;
-  }
-
-  .abc-field__input-wrap--dark {
-    background: #e4e4e8 !important;
-  }
-
-  .aua-disclaimer,
-  .abc-disclaimer,
-  .awa-disclaimer {
-    color: rgba(0, 0, 0, 0.85) !important;
-  }
-
-  .wallet-orders-empty {
-    color: rgba(0, 0, 0, 0.85) !important;
-
-    .empty-icon {
-      color: var(--c-d-accent) !important;
-    }
-  }
-
-  .kp__key--accent,
-  .kp__key--accent:active {
-    background: rgba(72, 122, 0, 0.7) !important;
+  .wallet-orders-empty .empty-icon {
+    color: var(--c-d-accent) !important;
   }
 }

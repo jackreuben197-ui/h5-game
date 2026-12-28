@@ -322,7 +322,7 @@ function onContinue(): void {
 }
 
 .overlay {
-  @include version-d {
+  @include version-d-dark {
     background: rgba(0, 0, 0, 0.6) !important;
   }
 }

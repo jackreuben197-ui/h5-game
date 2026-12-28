@@ -174,12 +174,19 @@ $upstream-light-enabled: false;
   }
 }
 
-@mixin version-d-wallet-card {
+@mixin version-d-wallet-popup-colors {
   html[data-channel-version='d'][data-theme] & {
-    --c-text: #ffffff;
+    --c-text: #f8fafc;
+    --c-brand: #9aff00;
     --c-d-accent: #9aff00;
     --wallet-color-primary: #9aff00;
-    --c-brand: #9aff00;
+  }
+}
+
+@mixin version-d-wallet-card {
+  @include version-d-wallet-popup-colors;
+
+  html[data-channel-version='d'][data-theme='dark'] & {
     background: #181920 !important;
     border: 1px solid rgba(255, 255, 255, 0.25) !important;
     box-shadow: none !important;

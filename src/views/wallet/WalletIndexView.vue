@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
-import { ref, computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue'
+import { ref, computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showSuccessToast, showToast } from 'vant'
 import ava1 from '@/assets/images/wallet/avatars/ava1.png'
@@ -45,15 +45,19 @@ import {
   postOrderUserClubOrderCancelApi,
 } from '@/api/order'
 import { postChatSupportChannelListApi } from '@/api/chat'
-import { getUserClubApi, getUserInfoApi } from '@/api/user'
-import type { ClubFundOrderListOrderInfo } from '@/api/models/order'
+import type { ClubFundOrderListOrderInfo, RechargeGoldData } from '@/api/models/order'
 import type { PropGoldPriceListPayType } from '@/api/models/prop'
 import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 import { useOfficialLobbyBalance } from '@/composables/useOfficialLobbyBalance'
 import { useGameStore } from '@/stores/game'
 import { requireRealUser, type PendingRealUserAction } from '@/session/realUserGate'
+import { refreshAccountBalances } from '@/session/balanceSync'
+import { h5InForeground, subscribeForegroundSync } from '@/session/foregroundSync'
 import { resolveWalletClub, resolveWalletClubGold, resolveWalletClubId } from '@/utils/walletClub'
+
+const ORDER_CHECK_INTERVAL_MS = 7000
+const silentRequest = { timeout: 10000, suppressBusinessToast: true, suppressErrorToast: true }
 
 const router = useRouter()
 const route = useRoute()
@@ -147,7 +151,9 @@ const unfinishedOrder = ref<ClubFundOrderListOrderInfo | null>(null)
 const showUnfinishedPopup = ref(false)
 
 const usdtDetailsPopupOpen = ref(false)
-const rechargeResult = ref<any>(null)
+const rechargeResult = ref<RechargeGoldData | null>(null)
+const pendingApiOrderNo = ref('')
+const walletActive = ref(false)
 
 const csPopupOpen = ref(false)
 const csPopupProps = ref({
@@ -167,6 +173,7 @@ const activeCsOrder = computed(() => {
 const hasSeenRechargeNotification = ref(false)
 const hasSeenWithdrawNotification = ref(false)
 let stopRechargeOrderSucceededListener: (() => void) | null = null
+let stopWalletRecovery: (() => void) | undefined
 
 const currentHasSeen = computed(() => {
   return activeTab.value === 0
@@ -183,42 +190,117 @@ function firstPresent(...values: unknown[]): unknown {
 }
 
 function rechargeResultOrderNo(): string {
-  const result = asRecord(rechargeResult.value)
-  const order = asRecord(result.order)
-  return String(firstPresent(result.order_no, order.order_no) || '')
+  const result = rechargeResult.value
+  return String(result?.order_no || result?.order?.order_no || '').trim()
 }
 
-function onRechargeOrderSucceeded(detail: RechargeOrderSucceededDetail): void {
-  // Discard in-flight pricing too: it may still contain first-recharge-only channels.
-  walletStore.clearPriceList()
-  void walletStore.loadPriceList(walletClubId.value).catch(() => {})
+function settleWalletOrder(orderNo: string): void {
   const activeOrderNo = rechargeResultOrderNo()
-  if (usdtDetailsPopupOpen.value && (!activeOrderNo || activeOrderNo === detail.orderNo)) {
+  if (usdtDetailsPopupOpen.value && activeOrderNo === orderNo) {
     usdtDetailsPopupOpen.value = false
     rechargeResult.value = null
   }
-
-  const unfinishedOrderNo = String(unfinishedOrder.value?.order_no || '')
-  if (showUnfinishedPopup.value && unfinishedOrderNo === detail.orderNo) {
+  if (String(unfinishedOrder.value?.order_no || '') === orderNo) {
     showUnfinishedPopup.value = false
     unfinishedOrder.value = null
   }
-
-  if (gameStore.isRealUser) {
-    // 余额变更通知可能晚于订单审核通知，主动刷新用户及俱乐部余额，避免支付弹窗
-    // 已关闭但钱包卡片仍显示旧值。
-    void Promise.allSettled([getUserInfoApi(), getUserClubApi()])
-    void refreshLobbyBalance()
-    void checkUnfinishedOrders(false)
-    void refreshPendingCsOrder()
-  }
+  if (pendingApiOrderNo.value === orderNo) pendingApiOrderNo.value = ''
 }
 
+function refreshWalletAfterAudit(): void {
+  // 新订单状态可能改变首充渠道，需要替换审核前发出的价格请求。
+  void walletStore.loadPriceList(walletClubId.value, { force: true, request: silentRequest })
+    .catch(() => {})
+  void refreshLobbyBalance(true)
+  void checkUnfinishedOrders(false)
+  void refreshPendingCsOrder(true)
+}
+
+function onRechargeOrderSucceeded(detail: RechargeOrderSucceededDetail): void {
+  if (!walletActive.value || !gameStore.isRealUser) return
+  settleWalletOrder(detail.orderNo)
+  refreshWalletAfterAudit()
+}
+
+const orderToCheck = computed(() => {
+  if (usdtDetailsPopupOpen.value) return rechargeResultOrderNo()
+  if (showUnfinishedPopup.value) return String(unfinishedOrder.value?.order_no || '')
+  return pendingApiOrderNo.value
+})
+let orderCheck: { key: string; promise: Promise<void> } | undefined
+
+function checkRechargeOrder(): Promise<void> | undefined {
+  const orderNo = orderToCheck.value
+  const clubId = walletClubId.value
+  const token = gameStore.sessionToken.trim()
+  if (!orderNo || !clubId || !walletActive.value || !h5InForeground.value || !gameStore.isRealUser) return
+  const key = JSON.stringify([token, clubId, orderNo])
+  if (orderCheck?.key === key) return orderCheck.promise
+
+  const promise = postClubFundOrderListApi(
+    { order_type: 1, my_order: true, order_no: orderNo, limit: 1, offset: 0 },
+    clubId,
+    { ...silentRequest, authToken: token },
+  ).then((result) => {
+    if (result.code !== 0 || orderCheck?.promise !== promise || !walletActive.value ||
+      !h5InForeground.value || !gameStore.isRealUser || token !== gameStore.sessionToken.trim() ||
+      clubId !== walletClubId.value || orderNo !== orderToCheck.value) return
+
+    // 只信任指定订单的明确终态，分页、空列表或失败响应都不能关掉支付弹窗。
+    const order = result.data?.list?.find((entry) => String(entry.order_no) === orderNo)
+    if (![2, 3, 4, 5].includes(Number(order?.status))) return
+    settleWalletOrder(orderNo)
+    void refreshAccountBalances(true)
+    refreshWalletAfterAudit()
+  }).catch(() => {
+    // 弱网下保留订单和弹窗，下次恢复或轮询继续确认。
+  }).finally(() => {
+    if (orderCheck?.promise === promise) orderCheck = undefined
+  })
+  orderCheck = { key, promise }
+  return promise
+}
+
+watch(
+  [walletActive, h5InForeground, orderToCheck, walletClubId, () => gameStore.sessionToken, () => gameStore.isRealUser],
+  ([active, foreground, orderNo, clubId, , isRealUser], _previous, onCleanup) => {
+    if (!active || !foreground || !orderNo || !clubId || !isRealUser) return
+    const timer = window.setInterval(() => { void checkRechargeOrder() }, ORDER_CHECK_INTERVAL_MS)
+    onCleanup(() => window.clearInterval(timer))
+  },
+  { flush: 'sync' },
+)
+
+function activateWallet(): void {
+  walletActive.value = true
+  stopWalletRecovery ??= subscribeForegroundSync(async () => {
+    if (!walletActive.value || !gameStore.isRealUser) return
+    await Promise.allSettled([checkRechargeOrder(), refreshPendingCsOrder(true)])
+  })
+}
+
+function deactivateWallet(): void {
+  walletActive.value = false
+  orderCheck = undefined
+  stopWalletRecovery?.()
+  stopWalletRecovery = undefined
+}
+
+onActivated(() => {
+  if (!walletActive.value) {
+    activateWallet()
+    void refreshPendingCsOrder(true)
+  }
+})
+onDeactivated(deactivateWallet)
+
 onMounted(() => {
+  activateWallet()
   stopRechargeOrderSucceededListener = subscribeRechargeOrderSucceeded(onRechargeOrderSucceeded)
 })
 
 onBeforeUnmount(() => {
+  deactivateWallet()
   stopRechargeOrderSucceededListener?.()
   stopRechargeOrderSucceededListener = null
 })
@@ -305,9 +387,12 @@ async function openMatchOrderChat(
   }
 }
 
-async function refreshPendingCsOrder() {
+async function refreshPendingCsOrder(silent = false) {
   if (!gameStore.isRealUser) return
-  await walletStore.refreshPendingCsOrder(walletClubId.value)
+  await walletStore.refreshPendingCsOrder(walletClubId.value, silent ? {
+    ...silentRequest,
+    authToken: gameStore.sessionToken.trim(),
+  } : undefined)
 }
 
 function handleWalletBack(): void {
@@ -354,6 +439,7 @@ async function openCsChat() {
 async function checkUnfinishedOrders(showPopup = true) {
   if (!requireRealUser(() => checkUnfinishedOrders(showPopup))) return
   const clubId = walletClubId.value
+  const token = gameStore.sessionToken.trim()
 
   try {
     const res = await postClubFundOrderListApi(
@@ -362,13 +448,17 @@ async function checkUnfinishedOrders(showPopup = true) {
         my_order: true,
         limit: 1,
         offset: 0,
-        status: 1, // Pending
+        order_status: 1,
       },
       clubId,
+      showPopup ? undefined : { ...silentRequest, authToken: token },
     )
 
-    if (res.code === 0 && res.data?.list?.length) {
-      unfinishedOrder.value = res.data.list[0]
+    if (!walletActive.value || clubId !== walletClubId.value || token !== gameStore.sessionToken.trim() ||
+      res.code !== 0 || (!showPopup && showUnfinishedPopup.value)) return
+    const pending = res.data?.list?.find((order) => Number(order.status) === 1)
+    if (pending) {
+      unfinishedOrder.value = pending
       if (showPopup) {
         showUnfinishedPopup.value = true
       }
@@ -388,9 +478,7 @@ async function handleCancelOrder(orderNo: string) {
       club_id: walletClubId.value,
     })
     if (res.code === 0) {
-      showUnfinishedPopup.value = false
-      usdtDetailsPopupOpen.value = false
-      unfinishedOrder.value = null
+      settleWalletOrder(orderNo)
       // Refresh the list but don't show popup
       await checkUnfinishedOrders(false)
       await refreshPendingCsOrder()
@@ -411,6 +499,8 @@ async function handleUnfinishedContinue(order: ClubFundOrderListOrderInfo) {
     (order as any).qrcode || (order as any).qr_code || (order as any).pay_type_qr_code || ''
   const result = {
     order_no: order.order_no,
+    create_time: order.create_time,
+    expire_time: order.expire_time,
     gold_num: order.gold_num,
     pay_price: order.pay_price,
     order: {
@@ -428,8 +518,8 @@ async function handleUnfinishedContinue(order: ClubFundOrderListOrderInfo) {
   rechargeResult.value = result
 
   // If it's a Customer Service order (Type 3 or api_type 3), open Chat Popup
-  const orderType = (order as any).pay_type || (order as any).api_type || (order as any).type
-  if (orderType === 3 || (order as any).pay_type_name?.includes(t('UIWallet_Text4'))) {
+  const orderType = order.pay_api_type ?? order.api_type ?? order.pay_type ?? order.type
+  if (Number(orderType) === 3 || order.pay_type_name?.includes(t('UIWallet_Text4'))) {
     const opened = await openMatchOrderChat(result, 1)
     if (!opened) {
       // Fallback to USDT details if no chat channel found
@@ -448,9 +538,17 @@ async function handleUnfinishedContinue(order: ClubFundOrderListOrderInfo) {
 }
 
 watch(
-  [walletClubId, () => gameStore.sessionToken, () => gameStore.isRealUser],
-  ([clubId, sessionToken, isRealUser]) => {
+  [walletClubId, () => gameStore.sessionToken, () => gameStore.isRealUser, () => gameStore.loginUserId],
+  ([clubId, sessionToken, isRealUser, userId], [previousClubId, , , previousUserId]) => {
     walletStore.clearCsOrders()
+    if (clubId !== previousClubId || (previousUserId && userId !== previousUserId) || !isRealUser) {
+      orderCheck = undefined
+      showUnfinishedPopup.value = false
+      unfinishedOrder.value = null
+      usdtDetailsPopupOpen.value = false
+      rechargeResult.value = null
+      pendingApiOrderNo.value = ''
+    }
     if (!sessionToken) {
       walletStore.clearPriceList()
       unfinishedOrder.value = null
@@ -855,6 +953,7 @@ async function onCsSubmit() {
           usdtDetailsPopupOpen.value = true
         }
       } else {
+        pendingApiOrderNo.value = rechargeResultOrderNo()
         showSuccessToast(t('UIMineMallUSDTShop_APIOrderSubmitTip'))
       }
 

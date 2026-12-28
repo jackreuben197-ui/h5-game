@@ -18,6 +18,7 @@ import {
   resolveTemplateTextByKey,
 } from '@/utils/multiLanguageTemplate'
 import {
+  formatWalletDetailTime,
   resolveWalletClub,
   resolveWalletClubGold,
   resolveWalletClubId,
@@ -52,8 +53,7 @@ function formatBalance(val?: number): string {
 }
 
 function formatTime(raw?: string): string {
-  if (!raw) return '-'
-  return raw.replace('T', ' ').slice(11, 16)
+  return formatWalletDetailTime(raw)
 }
 
 function formatOpCode(record: UserGoldChangeLogRecord): string {
@@ -704,6 +704,7 @@ watch(
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.24rem;
   align-self: stretch;
 }
 
@@ -711,12 +712,15 @@ watch(
   display: flex;
   align-items: center;
   gap: 0.16rem;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .clock-icon {
   width: 0.53rem;
   height: 0.53rem;
   color: var(--c-text);
+  flex-shrink: 0;
 }
 
 .time-text {
@@ -726,12 +730,15 @@ watch(
   font-weight: 400;
   line-height: 78%;
   letter-spacing: 0.24px;
+  white-space: nowrap;
 }
 
 .balance {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0.08rem;
+  min-width: 0;
 }
 
 .balance-text {
@@ -740,11 +747,16 @@ watch(
   font-size: 0.3562rem;
   font-weight: 590;
   line-height: 140%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .icon-chip {
   width: 0.8rem;
   height: 0.8rem;
   object-fit: contain;
+  flex-shrink: 0;
 }
 </style>

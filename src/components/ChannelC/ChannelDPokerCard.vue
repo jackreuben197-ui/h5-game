@@ -499,7 +499,7 @@ function fallbackAvatar(event: Event) {
 
 .d-seat--empty {
   background:
-    url('@/assets/channelD/lobby-seat.svg') center / 100% 100% no-repeat,
+    url('@/assets/channelD/lobby-seat-dark.svg') center / 100% 100% no-repeat,
     linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.13)),
     rgba(125, 255, 20, 0.13);
   box-shadow:
@@ -509,9 +509,12 @@ function fallbackAvatar(event: Event) {
 
   @include theme-light-own {
     background:
-      url('@/assets/channelD/lobby-seat.svg') center / 100% 100% no-repeat,
-      linear-gradient(rgba(125, 255, 20, 0.13), rgba(125, 255, 20, 0.13)),
-      rgba(40, 43, 50, 0.72);
+      url('@/assets/channelD/lobby-seat-light.svg') center / 100% 100% no-repeat,
+      rgba(211, 217, 222, 0.55);
+    box-shadow:
+      0 0 0 0.0117rem rgba(0, 0, 0, 0.06),
+      0 0.0939rem 0.2817rem rgba(0, 0, 0, 0.07),
+      inset 0 0 0 max(0.5px, 0.0117rem) rgba(255, 255, 255, 0.95);
   }
 }
 

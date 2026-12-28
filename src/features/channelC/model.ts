@@ -228,8 +228,7 @@ export function estimateCardHeight(card: LobbyCard, official = false, versionD =
   if (card.kind === 'mtt') return MTT_ARTWORK_HEIGHT[card.size] + 60
   if (versionD) {
     const descCount = roomDescription(card.room).length
-    const artHeight = Number(card.room.seat_count) >= 9 ? 255 : 233
-    return artHeight + 55 + (descCount > 0 ? 8 + descCount * 19 : 0)
+    return (descCount > 0 ? 238 + descCount * 17.5 : 264) + 56
   }
   return (
     92.5 +

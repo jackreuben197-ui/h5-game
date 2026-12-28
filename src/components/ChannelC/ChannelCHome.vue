@@ -616,19 +616,25 @@ watch(
     margin-bottom: 0;
   }
 }
+.channel-c-page .c-filter-row {
+  @include version-d-light {
+    margin-bottom: 0.1643rem;
+  }
+}
 @media (max-width: 599px) {
-  .channel-c-page--poker {
+  .channel-c-page--poker,
+  .channel-c-page--mtt {
     @include version-d {
-      --c-page-gutter: 0.154rem;
-      --c-waterfall-column-gap: 0.103rem;
-      --c-waterfall-row-gap: 0.154rem;
+      --c-page-gutter: 0.1174rem;
+      --c-waterfall-column-gap: 0.1174rem;
+      --c-waterfall-row-gap: 0.1408rem;
     }
   }
   .channel-c-page--home .c-waterfall {
     @include version-d {
-      --c-waterfall-column-gap: 0.103rem;
-      --c-waterfall-row-gap: 0.154rem;
-      margin-inline: calc(0.154rem - var(--c-page-gutter, 0.256rem));
+      --c-waterfall-column-gap: 0.1174rem;
+      --c-waterfall-row-gap: 0.1408rem;
+      margin-inline: calc(0.1174rem - var(--c-page-gutter, 0.256rem));
     }
   }
 }

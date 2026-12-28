@@ -259,7 +259,8 @@ function openAccount(path: string) {
   }
   .c-theme-btn,
   .c-search {
-    background: #202028;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
 
     img {
       width: 0.462rem;
@@ -268,7 +269,8 @@ function openAccount(path: string) {
     }
 
     @include theme-light-own {
-      background: #fff;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.07);
     }
   }
   .c-header-actions .c-user {

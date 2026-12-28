@@ -237,75 +237,41 @@ const actionText = computed(() =>
   }
 
   @include version-d-dark {
-    border-radius: 5px;
-    background: linear-gradient(
-      180deg,
-      rgb(26, 27, 32) 0%,
-      rgb(24, 25, 30) 13%,
-      rgb(25, 26, 31) 38%,
-      rgb(24, 25, 30) 69%,
-      rgb(23, 24, 30) 79%,
-      rgb(23, 24, 30) 100%
-    );
-    box-shadow: 0 1px 3px rgba(6, 6, 11, 0.18);
+    border-radius: 0.2582rem;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 0.1408rem 0.3521rem rgba(0, 0, 0, 0.3),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+    backdrop-filter: blur(0.3286rem) saturate(150%);
     color: #ffffff;
   }
 
   @include version-d-light {
-    border-radius: 8px;
-    background: linear-gradient(
-      180deg,
-      rgb(246, 243, 237) 0%,
-      rgb(231, 230, 219) 13%,
-      rgb(232, 231, 220) 38%,
-      rgb(233, 232, 220) 69%,
-      rgb(235, 233, 224) 79%,
-      rgb(235, 233, 224) 100%
-    );
-    box-shadow: 0 2px 4px rgba(88, 71, 53, 0.29);
-    color: #0d0e13;
+    border-radius: 0.446rem;
+    background: rgba(72, 75, 84, 0.66);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.07),
+      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(0.2582rem) saturate(170%);
+    backdrop-filter: blur(0.2582rem) saturate(170%);
+    color: #ffffff;
   }
 }
 .c-mtt-details {
-  @include version-d-dark {
-    background: linear-gradient(180deg, #1d1d22 0%, #1e1e23 50%, #1e1e23 100%);
+  @include version-d {
+    background: rgba(255, 255, 255, 0.08);
   }
 
-  @include version-d-light {
-    background:
-      linear-gradient(
-        180deg,
-        rgba(255, 254, 255, 0) 0%,
-        rgba(255, 254, 255, 0) 66%,
-        rgba(255, 254, 255, 0.018) 85%,
-        rgba(255, 254, 255, 0.09) 94.5%,
-        rgba(255, 254, 255, 0.21) 100%
-      ),
-      linear-gradient(
-        90deg,
-        rgba(255, 254, 255, 0.169) 0%,
-        rgba(255, 254, 255, 0.106) 0.8%,
-        rgba(255, 254, 255, 0.068) 1.6%,
-        rgba(255, 254, 255, 0.046) 2.9%,
-        rgba(255, 254, 255, 0.03) 4.9%,
-        rgba(255, 254, 255, 0) 9.2%,
-        rgba(255, 254, 255, 0) 91.4%,
-        rgba(255, 254, 255, 0.022) 95.8%,
-        rgba(255, 254, 255, 0.047) 97.7%,
-        rgba(255, 254, 255, 0.117) 99.2%,
-        rgba(255, 254, 255, 0.177) 100%
-      ),
-      linear-gradient(180deg, #f6f4ee 0%, #ecebe2 55%, #efede5 82%, #efede5 92%, #f1efe9 100%);
+  @include version-d-dark {
+    box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
   }
 }
 .c-mtt-name {
   @include version-d {
     font-family: var(--c-d-font-strong);
     font-weight: var(--c-d-strong);
-  }
-
-  @include version-d-dark {
-    text-shadow: 0 0.48px 0.85px rgba(0, 0, 0, 0.63);
   }
 }
 .c-mtt-status,
@@ -317,7 +283,7 @@ const actionText = computed(() =>
 .c-mtt-status i,
 .c-mtt-status i.registered {
   @include version-d {
-    background: #9aff00;
+    background: #7dff14;
   }
 }
 .c-prize,
@@ -328,16 +294,12 @@ const actionText = computed(() =>
 }
 .c-prize {
   @include version-d {
-    color: #86878e;
+    color: #d0d3dc;
   }
 }
 .c-mtt-time {
-  @include version-d-dark {
-    color: #b8b9c0;
-  }
-
-  @include version-d-light {
-    color: #86878e;
+  @include version-d {
+    color: #d0d3dc;
   }
 }
 .c-prize b {
@@ -348,6 +310,10 @@ const actionText = computed(() =>
   @include version-d {
     color: #e78632;
   }
+
+  @include version-d-light {
+    color: #ffd27a;
+  }
 }
 .c-mtt-action {
   @include version-d {
@@ -356,22 +322,13 @@ const actionText = computed(() =>
     font-weight: var(--c-d-strong);
   }
 
-  @include version-d-dark {
-    background: linear-gradient(
-      180deg,
-      #90ff28 0%,
-      #82f81b 10%,
-      #81f919 50%,
-      #82f91a 92%,
-      #75eb15 100%
-    );
-    box-shadow: 0 0.65px 1px rgba(0, 0, 0, 0.65);
-    color: #030602;
-  }
-
-  @include version-d-light {
-    background: linear-gradient(180deg, #94ff0e 0%, #89fb09 50%, #82f800 100%);
-    color: #101010;
+  @include version-d {
+    border-radius: 0.1995rem;
+    background: rgba(125, 255, 20, 0.92);
+    box-shadow:
+      0 0.0469rem 0.2113rem rgba(125, 255, 20, 0.35),
+      inset 0 0 0 0.5px #d5ffb0;
+    color: #0b1402;
   }
 }
 </style>

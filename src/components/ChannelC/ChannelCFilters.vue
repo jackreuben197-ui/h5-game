@@ -220,4 +220,113 @@ function reveal(event: Event) {
     padding-inline: 0.3rem;
   }
 }
+.c-filter-row {
+  @include version-d {
+    gap: 0.1878rem;
+    padding: 0.3286rem 0.1878rem;
+  }
+
+  @include version-d-light {
+    top: 0.1408rem;
+    height: 1.0094rem;
+    box-sizing: border-box;
+    margin: 0.1408rem calc(0.1408rem - var(--c-page-gutter, 0.256rem)) 0.1643rem;
+    padding: 0 0.1526rem;
+    border-radius: 0.5047rem;
+    background: rgba(44, 46, 54, 0.86);
+    box-shadow:
+      0 0.1408rem 0.3286rem rgba(0, 0, 0, 0.28),
+      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    -webkit-backdrop-filter: blur(0.3521rem) saturate(180%);
+    backdrop-filter: blur(0.3521rem) saturate(180%);
+  }
+
+  .c-filter-options {
+    @include version-d {
+      gap: 0.1526rem;
+      border-radius: 0.3521rem;
+    }
+  }
+
+  .c-filter,
+  :deep(.c-multiselect) {
+    @include version-d {
+      height: 0.6808rem;
+      border-radius: 0.3521rem;
+      font-size: 0.3169rem;
+    }
+
+    @include version-d-light {
+      height: 0.6221rem;
+    }
+  }
+
+  .c-filter {
+    @include version-d {
+      min-width: 1.2441rem;
+      padding-inline: 0.2347rem;
+      background: rgba(255, 255, 255, 0.09);
+      box-shadow:
+        inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+      backdrop-filter: blur(0.3286rem) saturate(150%);
+    }
+
+    @include version-d-light {
+      background: rgba(255, 255, 255, 0.16);
+      box-shadow: inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.95);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  .c-filter.selected,
+  :deep(.c-multiselect),
+  :deep(.c-multiselect.selected) {
+    @include version-d {
+      background: #7dff14;
+      box-shadow: 0 0.0469rem 0.2347rem rgba(125, 255, 20, 0.45);
+      color: #0b1402;
+      font-family: var(--c-d-font-strong);
+      font-weight: 700;
+    }
+  }
+
+  :deep(.c-multiselect) {
+    @include version-d {
+      min-width: 2.1244rem;
+      max-width: 3.6rem;
+      padding-inline: 0.3169rem 0.27rem;
+      font-size: 0.3052rem;
+    }
+
+    .c-multiselect-chevron--black {
+      @include version-d {
+        display: block;
+        width: 0.2347rem;
+        height: 0.1408rem;
+        content: url('@/assets/channelD/lobby-chevron.svg');
+      }
+    }
+
+    .c-multiselect-chevron--white {
+      @include version-d {
+        display: none;
+      }
+    }
+  }
+}
+@media (min-width: 600px) {
+  .c-filter-row {
+    @include version-d-dark {
+      padding-inline: var(--c-page-gutter, 0.333rem);
+    }
+
+    @include version-d-light {
+      margin-inline: 0;
+    }
+  }
+}
 </style>

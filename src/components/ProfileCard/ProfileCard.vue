@@ -239,10 +239,15 @@ html[data-channel-version='d'] .profile-card--glass {
   background: transparent;
 
   .profile-card__outer {
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 0;
     border-radius: 0.872rem;
-    background: rgba(255, 255, 255, 0.02);
-    box-shadow: none;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 0.1408rem 0.3521rem rgba(0, 0, 0, 0.3),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+    backdrop-filter: blur(0.3286rem) saturate(150%);
   }
 
   .card-line1 {
@@ -262,8 +267,8 @@ html[data-channel-version='d'] .profile-card--glass {
   .id-tag {
     padding: 0.0747rem 0.1307rem;
     border-radius: 0.112rem;
-    background-color: #9aff00;
-    color: #172003;
+    background-color: #7dff14;
+    color: #0b1402;
     font-size: 0.2155rem;
     font-weight: 600;
     line-height: 1;
@@ -284,31 +289,17 @@ html[data-channel-version='d'][data-theme='light'] .profile-card--glass {
   background: transparent;
 
   .profile-card__outer {
-    border-color: rgba(255, 255, 255, 0.91);
-    background-color: transparent;
-    background-image: linear-gradient(
-      165.47deg,
-      rgb(248, 252, 235) 0%,
-      rgb(252, 251, 246) 47.619%,
-      rgb(235, 235, 225) 95.238%
-    ) !important;
+    background: rgba(72, 75, 84, 0.66);
     box-shadow:
-      0 2.6px 5px rgba(81, 67, 51, 0.14),
-      0 1px 2px rgba(73, 62, 50, 0.19),
-      inset 0 1px 1.6px rgba(255, 255, 255, 0.6);
+      0 0 0 0.5px rgba(0, 0, 0, 0.07),
+      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(0.2582rem) saturate(170%);
+    backdrop-filter: blur(0.2582rem) saturate(170%);
   }
 
-  .user-name {
-    color: #18191d;
-  }
-
-  .id-tag {
-    background-color: #94ed00;
-    color: #172003;
-  }
-
+  .user-name,
   .id-value {
-    color: #18191d;
+    color: #ffffff;
   }
 }
 </style>

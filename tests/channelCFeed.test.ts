@@ -113,7 +113,7 @@ test('version D vertical poker card helpers compute elapsed time, 2-9 seats, and
     room: room(203, { seat_count: 9 }),
   }
   assert.ok(estimateCardHeight(cardWithDesc, false, true) > estimateCardHeight(cardWithoutDesc, false, true))
-  assert.ok(estimateCardHeight(nineSeatCard, false, true) > estimateCardHeight(cardWithoutDesc, false, true))
+  assert.equal(estimateCardHeight(nineSeatCard, false, true), estimateCardHeight(cardWithoutDesc, false, true))
 })
 
 const now = Date.parse('2026-10-27T08:00:00Z')

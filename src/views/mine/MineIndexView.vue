@@ -346,6 +346,39 @@ const displayUser = computed(() => {
   }
 }
 
+.mine-page .box-gallery {
+  @include version-d {
+    margin-top: 0.3521rem;
+    padding: 0.4695rem 0.2347rem;
+    box-sizing: border-box;
+    gap: 0.4695rem 0.2347rem;
+    border-radius: 0.872rem;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 0.1408rem 0.3521rem rgba(0, 0, 0, 0.3),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+    backdrop-filter: blur(0.3286rem) saturate(150%);
+  }
+
+  @include version-d-light {
+    border-radius: 0.872rem;
+    background: rgba(72, 75, 84, 0.66);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.07),
+      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(0.2582rem) saturate(170%);
+    backdrop-filter: blur(0.2582rem) saturate(170%);
+  }
+}
+
+.mine-page .box-gallery .box-item {
+  @include version-d {
+    width: calc((100% - 0.7041rem) / 4);
+  }
+}
+
 .mine-page .box-gallery .box-item .text {
   @include version-d {
     color: #fcfcff;
@@ -355,7 +388,7 @@ const displayUser = computed(() => {
   }
 
   @include version-d-light {
-    color: #18191d;
+    color: #fcfcff;
   }
 }
 

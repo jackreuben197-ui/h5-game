@@ -48,6 +48,16 @@ const showCover = computed(() => Boolean(cover.value) && !failedCover.value)
   @include theme-dark {
     background: rgba(255, 255, 255, 0.19);
   }
+
+  @include version-d-dark {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow:
+      0 0.1408rem 0.3521rem rgba(0, 0, 0, 0.3),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+    backdrop-filter: blur(0.3286rem) saturate(150%);
+  }
 }
 .c-game-cover {
   display: block;
@@ -113,6 +123,15 @@ const showCover = computed(() => Boolean(cover.value) && !failedCover.value)
   font-size: 0.291rem;
   font-weight: 500;
   cursor: pointer;
+
+  @include version-d {
+    background: rgba(125, 255, 20, 0.92);
+    box-shadow:
+      0 0.0469rem 0.2113rem rgba(125, 255, 20, 0.35),
+      inset 0 0 0 0.5px #d5ffb0;
+    color: #0b1402;
+    font-weight: 700;
+  }
 
   span {
     display: block;

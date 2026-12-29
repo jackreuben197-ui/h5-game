@@ -31,6 +31,7 @@ import {
   openGlobalCustomerServiceChat,
   type MatchSupportOrderMessagePayload,
 } from '@/components/GlobalCustomerServiceChat/channel'
+import { selectMatchOrderChannel } from '@/components/GlobalCustomerServiceChat/matchOrderChannel'
 import { t } from '@/i18n'
 import { useWalletStore } from '@/stores/wallet'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -368,18 +369,26 @@ async function openMatchOrderChat(
   subType: number,
 ): Promise<boolean> {
   try {
+    const clubId = Number(walletClubId.value || 0)
+    const expectedTribeId =
+      walletClub.value?.deposit_switch === 1 ? Number(walletClub.value?.tribe_id || 0) : 0
     const channelRes = await postChatSupportChannelListApi({
       im_service_types: [4],
-      limit: 1,
+      limit: 100,
       offset: 0,
     })
-    const channel = channelRes.code === 0 ? channelRes.data?.list?.[0] : undefined
+    const channelList =
+      channelRes.code === 0 && Array.isArray(channelRes.data?.list) ? channelRes.data.list : []
+    const channel = selectMatchOrderChannel(channelList, {
+      clubId,
+      tribeId: expectedTribeId,
+    })
     if (!channel) return false
 
     openGlobalCustomerServiceChat({
       imServiceType: 4,
-      clubId: Number(channel.club_id || walletClubId.value || 0),
-      tribeId: Number(channel.tribe_id || 0),
+      clubId: Number(channel.club_id || clubId || 0),
+      tribeId: Number(channel.tribe_id || expectedTribeId || 0),
       supportUserId: Number(channel.support_user_id || 0),
       orderMessage: buildMatchOrderMessage(orderData, subType),
     })

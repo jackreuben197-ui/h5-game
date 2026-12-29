@@ -27,6 +27,7 @@ import {
   type MatchSupportOrderMessagePayload,
   type OpenGlobalCustomerServiceChatPayload,
 } from './channel'
+import { selectMatchOrderChannel } from './matchOrderChannel'
 import {
   ensureOfficialServiceProfileCache,
   getOfficialServiceProfileCache,
@@ -250,7 +251,14 @@ const availableChannels = computed(() => {
   }
 
   if (contextType === MATCH_ORDER_IM_SERVICE_TYPE) {
-    return channels.value.filter((item) => isMatchOrderChannel(item))
+    const requestedClubId = Number(chatContext.value.clubId || 0)
+    const requestedTribeId = Number(chatContext.value.tribeId || 0)
+    return channels.value.filter((item) => {
+      if (!isMatchOrderChannel(item)) return false
+      if (requestedClubId > 0 && Number(item.club_id || 0) !== requestedClubId) return false
+      if (requestedTribeId > 0 && Number(item.tribe_id || 0) !== requestedTribeId) return false
+      return true
+    })
   }
 
   const existsClubIds = new Set<string>()
@@ -371,13 +379,23 @@ function pickChannel(
 ): ChatSupportChannelListServiceData | null {
   if (!list.length) return null
 
+  const contextType = Number(chatContext.value.imServiceType || 0)
+  const clubId = targetClubId.value
+  const tribeId = Number(chatContext.value.tribeId || 0)
+  if (contextType === MATCH_ORDER_IM_SERVICE_TYPE && clubId > 0) {
+    return selectMatchOrderChannel(list, {
+      clubId,
+      tribeId,
+      supportUserId: chatContext.value.supportUserId,
+    })
+  }
+
   const supportUserId = chatContext.value.supportUserId
   if (supportUserId > 0) {
     const bySupportUser = list.find((item) => Number(item.support_user_id || 0) === supportUserId)
     if (bySupportUser) return bySupportUser
   }
 
-  const clubId = targetClubId.value
   if (clubId > 0) {
     const byClub = list.find((item) => Number(item.club_id || 0) === clubId)
     if (byClub) return byClub
@@ -586,10 +604,18 @@ async function fetchChannel(silent = false): Promise<void> {
   hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
   if (unreadOnly) return
   const requestedClubId = Number(chatContext.value.clubId || 0)
-  const requestedByClubService = contextType === CLUB_IM_SERVICE_TYPE
+  const requestedTribeId = Number(chatContext.value.tribeId || 0)
+  const requestedByClubService =
+    contextType === CLUB_IM_SERVICE_TYPE || contextType === MATCH_ORDER_IM_SERVICE_TYPE
   const requestedClubMatched =
     requestedByClubService && requestedClubId > 0
-      ? sortedList.find((item) => Number(item.club_id || 0) === requestedClubId) || null
+      ? contextType === MATCH_ORDER_IM_SERVICE_TYPE
+        ? selectMatchOrderChannel(sortedList, {
+            clubId: requestedClubId,
+            tribeId: requestedTribeId,
+            supportUserId: chatContext.value.supportUserId,
+          })
+        : sortedList.find((item) => Number(item.club_id || 0) === requestedClubId) || null
       : null
   requestedClubMissing.value =
     requestedByClubService && requestedClubId > 0 && !requestedClubMatched

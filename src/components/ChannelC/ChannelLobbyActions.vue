@@ -100,7 +100,11 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
       :icon="isDark ? inviteShareDark : inviteShareLight"
     />
   </LobbyQuickActions>
-  <div v-if="showBanner" class="c-banner-wrap" :class="{ 'c-banner-wrap--d': versionD && !isApiV3 }">
+  <div
+    v-if="showBanner"
+    class="c-banner-wrap"
+    :class="{ 'c-banner-wrap--borderless': versionD, 'c-banner-wrap--d': versionD && !isApiV3 }"
+  >
     <CasinoPromoBanner
       class="c-banner"
       :banners="banners"
@@ -128,23 +132,15 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
 .casino-promo-banner-container.c-banner {
   margin: 0;
 }
+.c-banner-wrap--borderless .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
+  border: 0;
+}
 .c-banner-wrap--d {
   margin-bottom: 0.205rem;
 
   .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
     aspect-ratio: 372 / 236;
-    border: 0;
     border-radius: 0.256rem;
-
-    &::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 5;
-      border: 1px solid #9aff00;
-      border-radius: inherit;
-      pointer-events: none;
-    }
   }
 }
 .c-banner-theme-switch {

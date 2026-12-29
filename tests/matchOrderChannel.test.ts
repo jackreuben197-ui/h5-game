@@ -65,4 +65,7 @@ test('WalletIndexView and GlobalCustomerServiceChat strictly filter match-order 
     chatSource,
     /contextType === CLUB_IM_SERVICE_TYPE \|\| contextType === MATCH_ORDER_IM_SERVICE_TYPE/,
   )
+  assert.doesNotMatch(chatSource, /if \(isMatchOrderChannel\(channel\)\) return t\('UIClub_Creat_2LvGNmS7'\)/)
+  assert.doesNotMatch(chatSource, /watch\(\s*\[\s*targetClubId/)
+  assert.match(chatSource, /while \(latestChannelFetchPromise\)/)
 })

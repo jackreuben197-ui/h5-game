@@ -14,6 +14,7 @@ import {
 type EnterTablePayload = Parameters<typeof enterTable>[0]
 import { setLocale, t } from '@/i18n'
 import { useAppConfigStore } from '@/stores/appConfig'
+import { configReady, resolveApiBaseUrl } from '@/utils/appConfig'
 import { forwardGlobalConfigToCocos } from '@/bridge/sync/h5BusinessSync'
 import { syncPartnerModeToCocos } from '@/bridge/sync/partnerSync'
 import {
@@ -129,24 +130,21 @@ export function ensurePartnerMode2MaskEarly(): void {
   }
 }
 
-function resolveOpenApiOrigin(): string {
+async function resolveOpenApiOrigin(): Promise<string> {
   const envOpenApi = String(import.meta.env?.VITE_OPENAPI_BASE_URL || '').trim()
   if (envOpenApi) {
     return envOpenApi.replace(/\/+$/, '')
   }
-  const envApi = String(import.meta.env?.VITE_API_BASE_URL || '').trim()
-  if (/^https?:\/\//i.test(envApi)) {
-    try {
-      return new URL(envApi).origin
-    } catch {
-      // fall through
+  try {
+    await configReady
+    const runtimeApi = String(resolveApiBaseUrl() || '').trim()
+    if (/^https?:\/\//i.test(runtimeApi)) {
+      return new URL(runtimeApi).origin
     }
+  } catch {
+    // fall through
   }
   if (typeof window !== 'undefined') {
-    const host = window.location.hostname.toLowerCase()
-    if (host === 'test2-game.awanptest.com' || host.endsWith('.test2-game.awanptest.com')) {
-      return 'https://test2.awanptest.com'
-    }
     return window.location.origin
   }
   return ''
@@ -176,7 +174,15 @@ export async function fetchPartnerH5Features(options: {
   else if (options.clubId) qs.set('club_id', String(options.clubId))
   else if (options.host) qs.set('host', options.host)
   try {
-    const origin = resolveOpenApiOrigin()
+    const origin = await resolveOpenApiOrigin()
+    if (
+      controller.signal.aborted ||
+      revision !== featureRequestRevision ||
+      token !== gameStore.sessionToken ||
+      partnerId !== gameStore.partnerId ||
+      clubId !== gameStore.partnerClubId
+    )
+      throw new Error('partner feature session superseded')
     if (!origin || !qs.size) throw new Error('partner feature origin missing')
     const response = await fetch(`${origin}/open/v1/h5/features?${qs}`, {
       method: 'GET',

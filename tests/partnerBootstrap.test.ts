@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module'
 const fixture = `data:text/javascript,${encodeURIComponent(`
   export const state = { ticketCalls: 0, syncCalls: 0, roomCalls: 0, enters: [], returns: [], bridge: [], requests: [], listeners: new Set(),
     identity: { userInfoSynced:true, userClubSynced:true, websocketRequired:true, websocketSynced:true },
-    configReady:true, wsPort:1234, rooms:[{rid:501,club_id:49,room_type:1,name:'Fixture'}],
+    configReady:true, apiBaseUrl:'', wsPort:1234, rooms:[{rid:501,club_id:49,room_type:1,name:'Fixture'}],
     fetchTask:null, ticketTask:null, syncTask:null, response:null };
   export const game = {
     sessionToken:'', partnerId:0, partnerClubId:0, partnerEntryMode:0, partnerRoomId:0, partnerMatchId:0, partnerReturnUrl:'', partnerFeatureMap:{},
@@ -21,6 +21,8 @@ const fixture = `data:text/javascript,${encodeURIComponent(`
   export const useUserInfoStore=()=>({setCurrentClubById(){}});
   export const useLoginModalStore=()=>({close(){}});
   export const useAppConfigStore=()=>({globalConfig:{},ensureFreshGlobalConfig:async()=>state.configReady});
+  export const configReady=Promise.resolve({});
+  export const resolveApiBaseUrl=()=>state.apiBaseUrl;
   export const syncPostAuthData=async()=>state.identity;
   export const suspendExperienceSessionInitialization=()=>()=>{};
   export const setLocale=()=>{};
@@ -56,6 +58,7 @@ const mocks = new Set(
     'stores/game',
     'stores/loginModal',
     'stores/userInfo',
+    'utils/appConfig',
     'utils/logger',
   ].map((name) => `@/${name}`),
 )
@@ -176,6 +179,7 @@ test.beforeEach(() => {
     websocketSynced: true,
   }
   state.configReady = true
+  state.apiBaseUrl = ''
   state.wsPort = 1234
   state.rooms = [{ rid: 501, club_id: 49, room_type: 1, name: 'Fixture' }]
   state.fetchTask = null
@@ -210,6 +214,7 @@ test.beforeEach(() => {
 })
 
 test('the public merchant feature response supplies the session bottom navigation count', async () => {
+  state.apiBaseUrl = 'https://test2.awanptest.com/api'
   state.fetchTask = Promise.resolve({
     ok: true,
     json: async () => ({ code: 0, data: { partner_id: 1, bottom_nav_count: 4, features: [] } }),
@@ -228,6 +233,38 @@ test('the public merchant feature response supplies the session bottom navigatio
     await session.fetchPartnerH5Features({ partnerId: 1 })
     assert.equal(game.partnerBottomNavCount, expected)
   }
+})
+
+test('the public merchant feature request uses the runtime config API origin', async () => {
+  state.apiBaseUrl = 'https://api.recognitionway.com/api'
+  window.location.hostname = 'ufpnyqnm.dsakk.csahj1.com'
+  window.location.origin = 'https://ufpnyqnm.dsakk.csahj1.com'
+  game.partnerId = 3
+  state.fetchTask = Promise.resolve({
+    ok: true,
+    json: async () => ({ code: 0, data: { partner_id: 3, bottom_nav_count: 4, features: [] } }),
+  })
+  await session.fetchPartnerH5Features({ partnerId: 3 })
+  const [{ url, options }] = state.requests
+  assert.equal(url, 'https://api.recognitionway.com/open/v1/h5/features?partner_id=3')
+  assert.equal(options.method, 'GET')
+  assert.equal(options.credentials, 'omit')
+})
+
+test('when runtime config API base is relative or empty, feature request falls back to current origin without hardcoded domains', async () => {
+  state.apiBaseUrl = '/api'
+  window.location.hostname = 'club.test2-game.awanptest.com'
+  window.location.origin = 'https://club.test2-game.awanptest.com'
+  game.partnerId = 1
+  state.fetchTask = Promise.resolve({
+    ok: true,
+    json: async () => ({ code: 0, data: { partner_id: 1, features: [] } }),
+  })
+  await session.fetchPartnerH5Features({ partnerId: 1 })
+  assert.equal(
+    state.requests[0].url,
+    'https://club.test2-game.awanptest.com/open/v1/h5/features?partner_id=1',
+  )
 })
 
 test('failed identity initialization never enters; retry reuses the issued token without consuming the ticket twice', async () => {

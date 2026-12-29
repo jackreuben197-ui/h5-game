@@ -5,7 +5,6 @@
 <radialGradient id="cyan" gradientUnits="userSpaceOnUse" cx="440" cy="930" r="296.98"><stop stop-color="#0f8f9e"/><stop offset=".7" stop-color="#0f8f9e" stop-opacity="0"/></radialGradient>
 <radialGradient id="pink" gradientUnits="userSpaceOnUse" cx="870" cy="1290" r="325.27"><stop stop-color="#b0329a"/><stop offset=".7" stop-color="#b0329a" stop-opacity="0"/></radialGradient>
 <radialGradient id="blue" gradientUnits="userSpaceOnUse" cx="130" cy="1600" r="311.13"><stop stop-color="#3457e8"/><stop offset=".7" stop-color="#3457e8" stop-opacity="0"/></radialGradient>
-<radialGradient id="lime" gradientUnits="userSpaceOnUse" cx="590" cy="1840" r="268.70"><stop stop-color="#4fae14"/><stop offset=".7" stop-color="#4fae14" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="852" height="1848" fill="#12131a"/>
 <circle cx="110" cy="410" r="230" fill="url(#green)"/>
@@ -13,5 +12,4 @@
 <circle cx="440" cy="930" r="210" fill="url(#cyan)"/>
 <circle cx="870" cy="1290" r="230" fill="url(#pink)"/>
 <circle cx="130" cy="1600" r="220" fill="url(#blue)"/>
-<circle cx="590" cy="1840" r="190" fill="url(#lime)"/>
 </svg>

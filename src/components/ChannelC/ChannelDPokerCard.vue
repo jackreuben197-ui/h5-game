@@ -107,22 +107,6 @@ const seatSlots = computed(() => {
     return [{ ...slot, left, top }]
   })
 })
-const ringMask = computed(() => {
-  const holes = seatSlots.value
-    .filter((slot) => !slot.user)
-    .map(
-      (slot) =>
-        `radial-gradient(ellipse 8.6% calc(3535% / var(--d-art-h)) at ${slot.left} ${slot.top}, transparent 97%, #000 100%)`,
-    )
-  if (!holes.length) return undefined
-  const image = holes.join(', ')
-  return {
-    maskImage: image,
-    maskComposite: 'intersect',
-    WebkitMaskImage: image,
-    WebkitMaskComposite: 'source-in',
-  }
-})
 const playerCount = computed(() => getRoomPlayerCount(props.room))
 const seatCount = computed(() => Math.max(2, Number(props.room.seat_count) || 8))
 const elapsedTimeText = computed(() => getRoomElapsedTimeText(props.room, props.now))
@@ -172,7 +156,7 @@ function fallbackAvatar(event: Event) {
     @click="!joining && $emit('join', room)"
   >
     <div class="d-table-art">
-      <div class="d-table-ring" :style="ringMask" aria-hidden="true"></div>
+      <div class="d-table-ring" aria-hidden="true"></div>
 
       <span class="d-status-dot" aria-hidden="true"></span>
       <span class="d-playing">{{ t('UIChannelC_Playing', playerCount, seatCount) }}</span>
@@ -500,8 +484,9 @@ function fallbackAvatar(event: Event) {
 .d-seat--empty {
   background:
     url('@/assets/channelD/lobby-seat-dark.svg') center / 100% 100% no-repeat,
-    linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.13)),
-    rgba(125, 255, 20, 0.13);
+    rgba(255, 255, 255, 0.09);
+  -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+  backdrop-filter: blur(0.3286rem) saturate(150%);
   box-shadow:
     0 0.1408rem 0.3521rem rgba(0, 0, 0, 0.3),
     inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
@@ -510,7 +495,9 @@ function fallbackAvatar(event: Event) {
   @include theme-light-own {
     background:
       url('@/assets/channelD/lobby-seat-light.svg') center / 100% 100% no-repeat,
-      rgba(211, 217, 222, 0.55);
+      rgba(236, 238, 243, 0.55);
+    -webkit-backdrop-filter: blur(0.3521rem) saturate(180%);
+    backdrop-filter: blur(0.3521rem) saturate(180%);
     box-shadow:
       0 0 0 0.0117rem rgba(0, 0, 0, 0.06),
       0 0.0939rem 0.2817rem rgba(0, 0, 0, 0.07),

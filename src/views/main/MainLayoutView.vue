@@ -363,9 +363,19 @@ watch(
 html[data-channel-version='d'] .main-layout.main-layout {
   --c-page: var(--c-d-page);
   background-color: var(--c-d-page) !important;
-  background-image: url('@/assets/channelD/lobby-bg-dark.svg') !important;
-  background-position: 50% 0 !important;
-  background-size: cover !important;
+  background-image:
+    radial-gradient(
+      circle at 69.249vw calc(100% - 0.939vw),
+      #4fae14,
+      rgba(79, 174, 20, 0) 22.076vw
+    ),
+    url('@/assets/channelD/lobby-bg-dark.svg') !important;
+  background-position:
+    0 0,
+    50% var(--c-d-bg-y) !important;
+  background-size:
+    100% 100%,
+    100% auto !important;
   background-repeat: no-repeat !important;
 
   .main-layout-content {
@@ -375,6 +385,8 @@ html[data-channel-version='d'] .main-layout.main-layout {
 
 html[data-channel-version='d'][data-theme='light'] .main-layout.main-layout {
   background-image: url('@/assets/channelD/lobby-bg-light.svg') !important;
+  background-position: 50% var(--c-d-bg-y) !important;
+  background-size: 100% auto !important;
 
   @media (min-width: 600px) {
     background-image: url('@/assets/channelD/lobby-bg-light-tile.svg') !important;

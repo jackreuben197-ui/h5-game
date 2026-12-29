@@ -151,13 +151,30 @@ html[data-channel-version='d'][data-locale='zh'] {
 }
 
 html[data-channel-version='d'] {
+  --c-d-bg-anchor: calc(var(--app-content-safe-area-top, env(safe-area-inset-top, 0px)) + 1.338rem);
+  --c-d-bg-y: calc(var(--c-d-bg-anchor) - 28.404vw);
+
+  @media (min-width: 600px) {
+    --c-d-bg-anchor: 2rem;
+  }
+
   body,
   #app,
   .main-bg {
     background-color: var(--c-page);
-    background-image: url('@/assets/channelD/lobby-bg-dark.svg') !important;
-    background-position: 50% 0;
-    background-size: cover;
+    background-image:
+      radial-gradient(
+        circle at 69.249vw calc(100% - 0.939vw),
+        #4fae14,
+        rgba(79, 174, 20, 0) 22.076vw
+      ),
+      url('@/assets/channelD/lobby-bg-dark.svg') !important;
+    background-position:
+      0 0,
+      50% var(--c-d-bg-y);
+    background-size:
+      100% 100%,
+      100% auto;
     background-repeat: no-repeat;
   }
 
@@ -170,10 +187,16 @@ html[data-channel-version='d'] {
 }
 
 html[data-channel-version='d'][data-theme='light'] {
+  @media (min-width: 600px) {
+    --c-d-bg-y: calc(var(--c-d-bg-anchor) - 136.338px);
+  }
+
   body,
   #app,
   .main-bg {
     background-image: url('@/assets/channelD/lobby-bg-light.svg') !important;
+    background-position: 50% var(--c-d-bg-y);
+    background-size: 100% auto;
 
     @media (min-width: 600px) {
       background-image: url('@/assets/channelD/lobby-bg-light-tile.svg') !important;

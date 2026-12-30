@@ -1,5 +1,10 @@
+<script lang="ts">
+// 同一套海报跨页面切换时记住当前轮播下标，避免切页后从第 1 张重新播放。
+const sharedSwipeIndexes = new Map<string, number>()
+</script>
+
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import type { SwipeInstance } from 'vant'
 import ThemeQuickSwitch from '@/components/ThemeQuickSwitch.vue'
 import LobbyBannerImage from '@/components/LobbyBannerImage.vue'
@@ -35,14 +40,86 @@ const imageClass = computed(() =>
       : 'home-banner__img',
 )
 const singleImage = computed(() => props.banners[0]?.imageUrl || props.fallback)
+const bannersSignature = computed(() =>
+  props.banners.map((item) => `${item.id}:${item.imageUrl}`).join('|'),
+)
+function readSyncedIndex(signature: string, length: number): number {
+  if (length <= 1 || !signature) return 0
+  const saved = sharedSwipeIndexes.get(signature) ?? 0
+  return saved >= 0 && saved < length ? saved : 0
+}
+const containerRef = ref<HTMLElement | null>(null)
 const swipe = ref<SwipeInstance>()
+const activeIndex = ref(readSyncedIndex(bannersSignature.value, props.banners.length))
+const isViewActive = ref(true)
+const isDocumentVisible = ref(
+  typeof document === 'undefined' ? true : document.visibilityState !== 'hidden',
+)
+const isInViewport = ref(true)
+const isPlaybackVisible = computed(
+  () => isViewActive.value && isDocumentVisible.value && isInViewport.value,
+)
 const mouseDrag = ref<{ id: number; x: number; y: number } | null>(null)
 const suppressClick = ref(false)
+let intersectionObserver: IntersectionObserver | null = null
+
+function handleVisibilityChange() {
+  isDocumentVisible.value = document.visibilityState !== 'hidden'
+}
+
+function handleSwipeChange(index: number) {
+  activeIndex.value = index
+  if (bannersSignature.value) {
+    sharedSwipeIndexes.set(bannersSignature.value, index)
+  }
+}
+
+onMounted(() => {
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+  }
+  if (typeof IntersectionObserver !== 'undefined' && containerRef.value) {
+    intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (entry) isInViewport.value = entry.isIntersecting
+      },
+      { threshold: 0.01 },
+    )
+    intersectionObserver.observe(containerRef.value)
+  }
+})
+
+onActivated(() => {
+  isViewActive.value = true
+  const synced = readSyncedIndex(bannersSignature.value, props.banners.length)
+  if (synced !== activeIndex.value) {
+    activeIndex.value = synced
+    swipe.value?.swipeTo(synced, { immediate: true })
+  }
+})
+
+onDeactivated(() => {
+  isViewActive.value = false
+})
+
+onBeforeUnmount(() => {
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', handleVisibilityChange)
+  }
+  intersectionObserver?.disconnect()
+  intersectionObserver = null
+})
 
 watch(
   () => props.banners,
-  () => {
+  (list) => {
     mouseDrag.value = null
+    const synced = readSyncedIndex(bannersSignature.value, list.length)
+    activeIndex.value = synced
+    if (list.length > 1) {
+      swipe.value?.swipeTo(synced, { immediate: true })
+    }
   },
 )
 
@@ -84,7 +161,7 @@ function guardBannerClick(event: MouseEvent) {
 </script>
 
 <template>
-  <div :class="containerClass">
+  <div ref="containerRef" :class="containerClass" data-banner-swipe="1">
     <van-swipe
       v-if="banners.length > 1"
       ref="swipe"
@@ -92,7 +169,9 @@ function guardBannerClick(event: MouseEvent) {
       loop
       lazy-render
       touchable
-      :autoplay="mouseDrag ? 0 : 3000"
+      :initial-swipe="activeIndex"
+      :autoplay="mouseDrag || !isPlaybackVisible ? 0 : 3000"
+      @change="handleSwipeChange"
       @touchstart.capture="suppressClick = false"
       @drag-start="suppressClick = true"
       @pointerdown="startMouseDrag"
@@ -112,6 +191,7 @@ function guardBannerClick(event: MouseEvent) {
           :refresh="refresh"
           :alt="alt"
           :fallback="fallback"
+          :active="isPlaybackVisible && activeIndex === index"
         />
       </van-swipe-item>
       <template #indicator="{ active, total }">
@@ -133,6 +213,7 @@ function guardBannerClick(event: MouseEvent) {
       :refresh="refresh"
       :alt="alt"
       :fallback="fallback"
+      :active="isPlaybackVisible"
     />
     <ThemeQuickSwitch
       v-if="showThemeSwitch"
@@ -167,7 +248,7 @@ function guardBannerClick(event: MouseEvent) {
 }
 
 .home-banner--api-d {
-  aspect-ratio: 372 / 236;
+  aspect-ratio: 372 / 177;
   margin: 0.1rem 0 0.205rem;
   border-radius: 0.256rem;
 

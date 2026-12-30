@@ -50,6 +50,8 @@ export interface WsUserMttRecord {
   name: string
   game_type: number
   poker_type: number
+  hunter_on: number
+  hunter_bonus?: number
   participants: number
   apply_start_time: number
   max_delay_apply_bl: number
@@ -134,6 +136,9 @@ function mapTribeClubRelate(item: PbRoomTribeClubRelate): WsRoomTribeClubRelate 
 }
 
 function mapUserMttRecord(record: PbUserMttRecord): WsUserMttRecord {
+  const rawHunterBonus = (
+    record as PbUserMttRecord & { getHunterBonus?: () => number }
+  ).getHunterBonus?.()
   return {
     ...readMttDisplayFields(record as PbUserMttRecord & Parameters<typeof readMttDisplayFields>[0]),
     is_top: toSafeInt(record.getIsTop()),
@@ -147,6 +152,8 @@ function mapUserMttRecord(record: PbUserMttRecord): WsUserMttRecord {
     name: record.getName() || '',
     game_type: toSafeInt(record.getGameType()),
     poker_type: toSafeInt(record.getPokerType()),
+    hunter_on: toSafeInt(record.getHunterOn?.()),
+    ...(rawHunterBonus !== undefined ? { hunter_bonus: toSafeInt(rawHunterBonus) } : {}),
     participants: toSafeInt(record.getParticipants()),
     apply_start_time: toSafeInt(record.getApplyStartTime()),
     max_delay_apply_bl: toSafeInt(record.getMaxDelayApplyBl()),

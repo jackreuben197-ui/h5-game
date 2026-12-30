@@ -6,7 +6,9 @@ import { getRoomBuyIn, roomDescription } from '@/features/channelC/pokerCard'
 
 export type ChannelCSection = 'home' | 'poker' | 'mtt'
 export type CardSize = 'large' | 'medium' | 'small'
-export type PokerFilter = 'nlh' | 'plo' | 'short'
+export type PokerBaseKind = 'nlh' | 'plo' | 'short'
+export type PokerFilter = PokerBaseKind | 'aof'
+export type MttGameplayFilter = PokerBaseKind
 export type MttFilter = 'free' | 'paid' | 'hunter' | 'snowball'
 export type LobbyCard =
   | { key: string; kind: 'poker'; room: RoomRecord }
@@ -23,12 +25,30 @@ export function getCardSize(seriesType: unknown): CardSize {
 }
 
 // 和现有牌桌分组一致：poker_type=2 是短牌，game_type=1/2/3 是奥马哈。
-export function getPokerKind(room: RoomRecord): PokerFilter {
-  return Number(room.poker_type) === 2
+export function getPokerKind(record: { game_type?: number; poker_type?: number }): PokerBaseKind {
+  return Number(record.poker_type) === 2
     ? 'short'
-    : Number(room.game_type) >= 1 && Number(room.game_type) <= 3
+    : Number(record.game_type) >= 1 && Number(record.game_type) <= 3
       ? 'plo'
       : 'nlh'
+}
+
+export function isAofRoom(room: Pick<RoomRecord, 'limit_bet_type'>): boolean {
+  return Number(room.limit_bet_type) === 2
+}
+
+export function matchesPokerGameplay(room: RoomRecord, gameplay: PokerFilter | null): boolean {
+  if (!gameplay) return true
+  if (gameplay === 'aof') return isAofRoom(room)
+  return getPokerKind(room) === gameplay
+}
+
+export function matchesMttGameplay(
+  match: MttListRecord,
+  gameplay: MttGameplayFilter | null,
+): boolean {
+  if (!gameplay) return true
+  return getPokerKind(match) === gameplay
 }
 
 export function getMttStage(

@@ -34,6 +34,7 @@ import {
 import ChannelCHeader from './ChannelCHeader.vue'
 import ChannelCFilters from './ChannelCFilters.vue'
 import ChannelCWaterfall from './ChannelCWaterfall.vue'
+import HomeBannerSwiper from '@/components/HomeBannerSwiper.vue'
 
 const ChannelCOverlays = defineAsyncComponent(() => import('./ChannelCOverlays.vue'))
 const OfficialActivityDialog = defineAsyncComponent(() => import('@/components/OfficialActivityDialog.vue'))
@@ -99,6 +100,45 @@ function handleAction(action: ChannelCAction) {
 const isVersionDHomeMatches = computed(
   () => isChannelD.value && !showVersionDMatchTab.value && !isApiV3.value && section.value === 'home',
 )
+const showVersionDSectionBanner = computed(
+  () => isChannelD.value && !isApiV3.value && section.value !== 'home' && banners.value.length > 0,
+)
+let sectionSwipeStart: { x: number; y: number; time: number } | null = null
+
+function handleSectionTouchStart(event: TouchEvent) {
+  if (!isApiV3.value || !showOfficialTabs.value || event.touches.length !== 1) {
+    sectionSwipeStart = null
+    return
+  }
+  const target = event.target as Element | null
+  if (target?.closest('[data-banner-swipe], input, textarea, [data-swipe-lock]')) {
+    sectionSwipeStart = null
+    return
+  }
+  const touch = event.touches[0]
+  sectionSwipeStart = { x: touch.clientX, y: touch.clientY, time: Date.now() }
+}
+
+function handleSectionTouchEnd(event: TouchEvent) {
+  const start = sectionSwipeStart
+  sectionSwipeStart = null
+  if (!start || !isApiV3.value || !showOfficialTabs.value || event.changedTouches.length !== 1) return
+  const touch = event.changedTouches[0]
+  const dx = touch.clientX - start.x
+  const dy = touch.clientY - start.y
+  const elapsed = Date.now() - start.time
+  if (Math.abs(dx) < 56 || Math.abs(dx) <= Math.abs(dy) * 1.5 || elapsed > 600) return
+  const tabs = officialTabs.value
+  const currentIndex = tabs.findIndex((item) => item.name === section.value)
+  if (currentIndex < 0) return
+  const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1
+  const nextTab = tabs[nextIndex]
+  if (nextTab) changeSection(nextTab.name)
+}
+
+function resetSectionTouch() {
+  sectionSwipeStart = null
+}
 useRoomListPageActive(
   () => (isChannelD.value || !lobbyContent.value) &&
     section.value !== 'mtt' && !isVersionDHomeMatches.value,
@@ -115,14 +155,20 @@ const persistFilters = computed(
 const {
   pokerFilter,
   blindFilter,
-  tournamentFilter,
+  mttGameplayFilter,
   mttFilter,
+  pokerGameplays,
+  showPokerGameplayRow,
   blinds,
-  tournamentTypes,
+  showBlindRow,
+  mttGameplays,
+  showMttGameplayRow,
+  mttCategories,
+  showMttCategoryRow,
   filteredRooms,
   filteredMatches,
   resetFilters,
-} = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
+} = useChannelCFilters(visibleRooms, visibleMatches, persistFilters)
 const now = ref(Date.now())
 let clock: ReturnType<typeof setInterval> | undefined
 
@@ -230,10 +276,13 @@ function deactivate() {
 
 onMounted(() => {
   activate()
-  if ((section.value === 'home' || isApiV3.value) && !props.official) void fetchLobbyBannerImages()
+  if ((section.value === 'home' || isApiV3.value || isChannelD.value) && !props.official) {
+    void fetchLobbyBannerImages()
+  }
 })
 onActivated(() => {
   activate()
+  if (isChannelD.value && !props.official) void fetchLobbyBannerImages()
   if (isApiV3.value) void refreshAccountBalances(true)
 })
 onDeactivated(deactivate)
@@ -262,6 +311,9 @@ watch(
     ref="root"
     class="channel-c-page"
     :class="{ 'channel-c-page--club-management': section === 'home' && clubManagement }"
+    @touchstart.passive="handleSectionTouchStart"
+    @touchend.passive="handleSectionTouchEnd"
+    @touchcancel.passive="resetSectionTouch"
   >
     <ChannelCHeader
       v-if="official || isApiV3 || section === 'home'"
@@ -272,6 +324,15 @@ watch(
       :club-name="club?.club_name || ''"
       @action="handleAction"
       @ready="$emit('ready')"
+    />
+    <HomeBannerSwiper
+      v-if="showVersionDSectionBanner"
+      variant="d"
+      :show-theme-switch="false"
+      :banners="banners"
+      :alt="club?.club_name || 'Banner'"
+      fallback=""
+      :refresh="refreshLobbyBanner"
     />
     <div v-if="(official || isApiV3) && showOfficialTabs && contentReady" class="official-sections" role="tablist" :aria-label="t('UILobby_Menu_menu_btn_lobby')">
       <button
@@ -289,11 +350,17 @@ watch(
       v-if="section !== 'home' || isVersionDHomeMatches"
       v-model:poker="pokerFilter"
       v-model:blind="blindFilter"
+      v-model:mtt-gameplay="mttGameplayFilter"
       v-model:mtt="mttFilter"
-      v-model:tournament="tournamentFilter"
       :section="isVersionDHomeMatches ? 'mtt' : section === 'poker' ? 'poker' : 'mtt'"
+      :poker-gameplays="pokerGameplays"
+      :show-poker-gameplay-row="showPokerGameplayRow"
       :blinds="blinds"
-      :tournament-types="tournamentTypes"
+      :show-blind-row="showBlindRow"
+      :mtt-gameplays="mttGameplays"
+      :show-mtt-gameplay-row="showMttGameplayRow"
+      :mtt-categories="mttCategories"
+      :show-mtt-category-row="showMttCategoryRow"
     />
     <div v-if="!contentReady" class="c-empty"><van-loading size="24" />{{ t('UIChannelC_Loading') }}</div>
     <ChannelCWaterfall

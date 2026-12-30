@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { RouterView, useRoute } from 'vue-router'
+import { RouterView, useRoute, useRouter } from 'vue-router'
 import mainBgUrl from '@/assets/images/main_bg.webp'
 import mainBgLightUrl from '@/assets/images/main_bg_light.png'
 import { useMainTabsStore, type MainTabKey } from '@/stores/mainTabs'
@@ -9,9 +9,10 @@ import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { useOfficialWebsite } from '@/composables/useOfficialWebsite'
 
 const route = useRoute()
+const router = useRouter()
 const tabsStore = useMainTabsStore()
 const gameStore = useGameStore()
-const { isVersionCOrD, isVersionDNoBottomNav } = useChannelBottomMenu()
+const { isVersionCOrD, isVersionD, isVersionDNoBottomNav, showVersionDMatchTab } = useChannelBottomMenu()
 const { isOfficialVersionB } = useOfficialWebsite()
 
 // 背景素材由 CSS 根据 data-theme 选择，切换主题时无需重建页面。
@@ -38,6 +39,54 @@ const isChannelCPage = computed(
 const isPrimaryLayout = computed(() => route.meta.desktopLayout === 'primary')
 const isGuestPreview = computed(() => !gameStore.isRealUser)
 const mainContent = ref<HTMLElement | null>(null)
+const versionDSwipePaths = computed<string[]>(() => {
+  if (!isVersionD.value || hideBottomMenu.value) return []
+  const paths: string[] = []
+  if (!gameStore.isPartnerFeatureHidden('lobby')) paths.push('/home')
+  paths.push('/channel/tables')
+  if (showVersionDMatchTab.value) paths.push('/channel/matches')
+  paths.push('/mine')
+  return paths
+})
+let tabSwipeStart: { x: number; y: number; time: number } | null = null
+
+function handleTabSwipeStart(event: TouchEvent): void {
+  if (versionDSwipePaths.value.length <= 1 || event.touches.length !== 1) {
+    tabSwipeStart = null
+    return
+  }
+  const target = event.target as Element | null
+  // 在海报区域左右滑动时优先切换海报，不触发一级页面切换。
+  if (target?.closest('[data-banner-swipe], input, textarea, [data-swipe-lock]')) {
+    tabSwipeStart = null
+    return
+  }
+  const touch = event.touches[0]
+  tabSwipeStart = { x: touch.clientX, y: touch.clientY, time: Date.now() }
+}
+
+function handleTabSwipeEnd(event: TouchEvent): void {
+  const start = tabSwipeStart
+  tabSwipeStart = null
+  if (!start || event.changedTouches.length !== 1) return
+  const paths = versionDSwipePaths.value
+  if (paths.length <= 1) return
+  const touch = event.changedTouches[0]
+  const dx = touch.clientX - start.x
+  const dy = touch.clientY - start.y
+  const elapsed = Date.now() - start.time
+  if (Math.abs(dx) < 56 || Math.abs(dx) <= Math.abs(dy) * 1.5 || elapsed > 600) return
+  const currentIndex = paths.indexOf(route.path)
+  if (currentIndex < 0) return
+  const nextPath = paths[dx < 0 ? currentIndex + 1 : currentIndex - 1]
+  if (nextPath && nextPath !== route.path) {
+    void router.push(nextPath)
+  }
+}
+
+function resetTabSwipe(): void {
+  tabSwipeStart = null
+}
 
 const isBottomTabCompact = ref(false)
 const SCROLL_COLLAPSE_DISTANCE = 24
@@ -127,7 +176,14 @@ watch(
     }"
     :style="backgroundStyle"
   >
-    <div ref="mainContent" class="main-layout-content" @scroll.capture.passive="handleContentScroll">
+    <div
+      ref="mainContent"
+      class="main-layout-content"
+      @scroll.capture.passive="handleContentScroll"
+      @touchstart.passive="handleTabSwipeStart"
+      @touchend.passive="handleTabSwipeEnd"
+      @touchcancel.passive="resetTabSwipe"
+    >
       <!-- 首页首次完成服务端初始化后保活，底部导航返回时直接恢复最终布局，不再出现空白帧。 -->
       <section class="module-slot">
         <RouterView v-slot="{ Component }">

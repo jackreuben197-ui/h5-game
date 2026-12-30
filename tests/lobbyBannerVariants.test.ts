@@ -391,3 +391,40 @@ test('the official package can show the platform traditional Chinese configurati
   await new Promise<void>((resolve) => setImmediate(resolve))
   assert.deepEqual(state.calls.map(([source]) => source), ['cms'])
 })
+
+test('API version D shares loaded banners immediately across tabs and syncs admin replacements or deletions', async (t) => {
+  state.channel = false
+  state.realUser = true
+  state.partnerUser = true
+  state.partnerClubId = 212
+  state.language = 'zh_CN'
+  state.calls = []
+  state.scene = [
+    banner(212, { id: 401, image_url_api: 'api-v1.gif' }),
+    banner(212, { id: 402, image_url_api: 'api-v2.webp' }),
+  ]
+  t.after(() => {
+    state.channel = true
+    state.partnerUser = false
+    state.partnerClubId = 0
+  })
+
+  const home = mountBanners(t)
+  await home.fetchLobbyBannerImages()
+  assert.deepEqual(home.banners.value.map((item) => item.imageUrl), ['api-v1.gif', 'api-v2.webp'])
+
+  // 切换到牌桌/比赛页时立即复用已加载的海报列表，避免空白闪烁
+  const tables = mountBanners(t)
+  assert.deepEqual(tables.banners.value.map((item) => item.imageUrl), ['api-v1.gif', 'api-v2.webp'])
+
+  // 后台更换或删除海报后，切页刷新可同步更新所有已挂载页面
+  state.scene = [banner(212, { id: 403, image_url_api: 'api-updated.gif' })]
+  await tables.fetchLobbyBannerImages()
+  assert.deepEqual(tables.banners.value.map((item) => item.imageUrl), ['api-updated.gif'])
+  assert.deepEqual(home.banners.value.map((item) => item.imageUrl), ['api-updated.gif'])
+
+  state.scene = []
+  await tables.fetchLobbyBannerImages()
+  assert.deepEqual(tables.banners.value, [])
+  assert.deepEqual(home.banners.value, [])
+})

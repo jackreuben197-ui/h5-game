@@ -1,78 +1,324 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import type { MttFilter, PokerFilter } from '@/features/channelC/model'
+import type { MttFilter, MttGameplayFilter, PokerFilter } from '@/features/channelC/model'
 import {
+  computeCollapsedBlindsLayout,
   formatRoomBlind,
-  toggleFilterValue,
-  type ChannelCFilterOption,
+  type CollapsedBlindsLayout,
 } from '@/features/channelC/filters'
-import ChannelCMultiSelect from './ChannelCMultiSelect.vue'
 
 const props = defineProps<{
   section: 'poker' | 'mtt'
+  pokerGameplays: PokerFilter[]
+  showPokerGameplayRow: boolean
   blinds: number[]
-  tournamentTypes: ChannelCFilterOption<number>[]
+  showBlindRow: boolean
+  mttGameplays: MttGameplayFilter[]
+  showMttGameplayRow: boolean
+  mttCategories: MttFilter[]
+  showMttCategoryRow: boolean
 }>()
-const poker = defineModel<PokerFilter[]>('poker', { required: true })
-const blind = defineModel<number[]>('blind', { required: true })
-const tournament = defineModel<number[]>('tournament', { required: true })
-const mtt = defineModel<MttFilter[]>('mtt', { required: true })
-const pokerOptions = computed<ChannelCFilterOption<PokerFilter>[]>(() => [
-  { value: 'nlh', label: t('adaptation10022') },
-  { value: 'plo', label: t('adaptation10009') },
-  { value: 'short', label: t('PokerType_2') },
-])
-const tournamentOptions = computed(() =>
-  props.tournamentTypes.map((option) => ({ ...option, label: t(option.label) })),
+
+const poker = defineModel<PokerFilter | null>('poker', { required: true })
+const blind = defineModel<number | null>('blind', { required: true })
+const mttGameplay = defineModel<MttGameplayFilter | null>('mttGameplay', { required: true })
+const mtt = defineModel<MttFilter | null>('mtt', { required: true })
+
+const GAMEPLAY_LABEL_KEYS: Record<PokerFilter, string> = {
+  nlh: 'adaptation10022',
+  plo: 'adaptation10009',
+  short: 'PokerType_2',
+  aof: 'BetType_2',
+}
+
+const MTT_CATEGORY_LABEL_KEYS: Record<MttFilter, string> = {
+  free: 'MTT_List_Freegame',
+  paid: 'UIChannelC_PaidMatches',
+  hunter: 'MTT_List_Huntergame',
+  snowball: 'UIChannelC_SnowballMatches',
+}
+
+const allLabel = computed(() => t('UIMatch_GtO8YEdb'))
+const moreLabel = computed(() => t('UITexasMenu_More'))
+const collapseLabel = computed(() => t('UIMinePutAway'))
+
+const pokerGameplayOptions = computed(() =>
+  props.pokerGameplays.map((value) => ({ value, label: t(GAMEPLAY_LABEL_KEYS[value]) })),
 )
-const mttOptions = [
-  { value: 'free', label: 'MTT_List_Freegame' },
-  { value: 'paid', label: 'UIChannelC_PaidMatches' },
-  { value: 'hunter', label: 'MTT_List_Huntergame' },
-  { value: 'snowball', label: 'UIChannelC_SnowballMatches' },
-] as const
+const mttGameplayOptions = computed(() =>
+  props.mttGameplays.map((value) => ({ value, label: t(GAMEPLAY_LABEL_KEYS[value]) })),
+)
+const mttCategoryOptions = computed(() =>
+  props.mttCategories.map((value) => ({ value, label: t(MTT_CATEGORY_LABEL_KEYS[value]) })),
+)
+
+const hasVisibleRows = computed(() =>
+  props.section === 'poker'
+    ? props.showPokerGameplayRow || props.showBlindRow
+    : props.showMttGameplayRow || props.showMttCategoryRow,
+)
+
+const blindsExpanded = ref(false)
+const blindsRowRef = ref<HTMLElement | null>(null)
+const measureAllRef = ref<HTMLElement | null>(null)
+const measureMoreRef = ref<HTMLElement | null>(null)
+const measureBlindEls = new Map<number, HTMLElement>()
+const collapsedLayout = ref<CollapsedBlindsLayout>({
+  overflow: false,
+  visibleBlinds: [...props.blinds],
+})
+
+let resizeObserver: ResizeObserver | null = null
+
+function setMeasureBlindRef(value: number, el: unknown): void {
+  if (el instanceof HTMLElement) {
+    measureBlindEls.set(value, el)
+  } else {
+    measureBlindEls.delete(value)
+  }
+}
+
+function measureBlinds(): void {
+  if (props.section !== 'poker' || !props.showBlindRow || !props.blinds.length) {
+    collapsedLayout.value = { overflow: false, visibleBlinds: [] }
+    blindsExpanded.value = false
+    return
+  }
+
+  const rowEl = blindsRowRef.value
+  const allEl = measureAllRef.value
+  const moreEl = measureMoreRef.value
+  if (!rowEl || !allEl || !moreEl) {
+    collapsedLayout.value = { overflow: false, visibleBlinds: [...props.blinds] }
+    return
+  }
+
+  const containerWidth = rowEl.clientWidth
+  const gap = parseFloat(getComputedStyle(rowEl).columnGap || '0') || 0
+  const allWidth = allEl.getBoundingClientRect().width
+  const moreWidth = moreEl.getBoundingClientRect().width
+  const items = props.blinds.map((value) => ({
+    value,
+    width: measureBlindEls.get(value)?.getBoundingClientRect().width ?? 0,
+  }))
+
+  const layout = computeCollapsedBlindsLayout(
+    containerWidth,
+    allWidth,
+    moreWidth,
+    gap,
+    items,
+    blind.value,
+  )
+  collapsedLayout.value = layout
+  if (!layout.overflow) {
+    blindsExpanded.value = false
+  }
+}
+
+const displayedBlinds = computed(() =>
+  blindsExpanded.value ? props.blinds : collapsedLayout.value.visibleBlinds,
+)
+
+function selectBlind(value: number | null): void {
+  blind.value = value
+  blindsExpanded.value = false
+}
+
+function bindResizeObserver(): void {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  if (typeof ResizeObserver === 'undefined' || !blindsRowRef.value) return
+  resizeObserver = new ResizeObserver(() => {
+    measureBlinds()
+  })
+  resizeObserver.observe(blindsRowRef.value)
+}
+
+onMounted(() => {
+  void nextTick(() => {
+    bindResizeObserver()
+    measureBlinds()
+  })
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
+
+watch(blindsRowRef, () => {
+  bindResizeObserver()
+  void nextTick(measureBlinds)
+})
+
+watch(
+  [() => props.section, () => props.showBlindRow, () => props.blinds, blind],
+  () => {
+    void nextTick(measureBlinds)
+  },
+  { flush: 'post' },
+)
+
+watch([poker, () => props.section], () => {
+  blindsExpanded.value = false
+})
 </script>
 
 <template>
-  <div class="c-filter-row">
+  <div v-if="hasVisibleRows" class="c-filter-bar">
     <template v-if="section === 'poker'">
-      <ChannelCMultiSelect
-        v-model="poker"
-        :all-label="t('UIChannelC_AllTables')"
-        :options="pokerOptions"
-      />
-      <div class="c-filter-options" role="group" :aria-label="t('adaptation20006')">
+      <div
+        v-if="showPokerGameplayRow"
+        class="c-filter-line c-filter-line--stretch"
+        role="group"
+        :aria-label="t('UIChannelC_AllTables')"
+      >
         <button
-          v-for="value in blinds"
-          :key="value"
           type="button"
           class="c-filter"
-          :class="{ selected: blind.includes(value) }"
-          :aria-pressed="blind.includes(value)"
-          @click="blind = toggleFilterValue(blind, value)"
+          :class="{ selected: poker === null }"
+          :aria-pressed="poker === null"
+          @click="poker = null"
         >
-          {{ formatRoomBlind(value) }}
+          {{ allLabel }}
         </button>
-      </div>
-    </template>
-    <template v-else>
-      <ChannelCMultiSelect
-        v-model="tournament"
-        :all-label="t('UIChannelC_AllMatches')"
-        :options="tournamentOptions"
-      />
-      <div class="c-filter-options" role="group" :aria-label="t('UIChannelC_AllMatches')">
         <button
-          v-for="option in mttOptions"
+          v-for="option in pokerGameplayOptions"
           :key="option.value"
           type="button"
           class="c-filter"
-          :class="{ selected: mtt.includes(option.value) }"
-          :aria-pressed="mtt.includes(option.value)"
-          @click="mtt = toggleFilterValue(mtt, option.value)"
+          :class="{ selected: poker === option.value }"
+          :aria-pressed="poker === option.value"
+          @click="poker = option.value"
         >
-          {{ t(option.label) }}
+          {{ option.label }}
+        </button>
+      </div>
+
+      <div
+        v-if="showBlindRow"
+        ref="blindsRowRef"
+        class="c-filter-line"
+        :class="blindsExpanded ? 'c-filter-line--expanded' : 'c-filter-line--collapsed c-filter-line--stretch'"
+        role="group"
+        :aria-label="t('adaptation20006')"
+      >
+        <button
+          type="button"
+          class="c-filter"
+          :class="{ selected: blind === null }"
+          :aria-pressed="blind === null"
+          @click="selectBlind(null)"
+        >
+          {{ allLabel }}
+        </button>
+        <button
+          v-for="value in displayedBlinds"
+          :key="value"
+          type="button"
+          class="c-filter"
+          :class="{ selected: blind === value }"
+          :aria-pressed="blind === value"
+          @click="selectBlind(value)"
+        >
+          {{ formatRoomBlind(value) }}
+        </button>
+        <button
+          v-if="!blindsExpanded && collapsedLayout.overflow"
+          type="button"
+          class="c-filter c-filter--toggle"
+          :aria-expanded="false"
+          @click="blindsExpanded = true"
+        >
+          <span>{{ moreLabel }}</span>
+          <van-icon name="arrow-down" />
+        </button>
+        <button
+          v-else-if="blindsExpanded && collapsedLayout.overflow"
+          type="button"
+          class="c-filter c-filter--toggle"
+          :aria-expanded="true"
+          @click="blindsExpanded = false"
+        >
+          <span>{{ collapseLabel }}</span>
+          <van-icon name="arrow-up" />
+        </button>
+
+        <!-- 离屏测量行：保持与真实胶囊相同字号与内边距，精确判断一行能否放下。 -->
+        <div class="c-measure-row" aria-hidden="true">
+          <span ref="measureAllRef" class="c-filter">{{ allLabel }}</span>
+          <span
+            v-for="value in blinds"
+            :key="`m-${value}`"
+            :ref="(el) => setMeasureBlindRef(value, el)"
+            class="c-filter"
+          >
+            {{ formatRoomBlind(value) }}
+          </span>
+          <span ref="measureMoreRef" class="c-filter c-filter--toggle">
+            <span>{{ moreLabel }}</span>
+            <van-icon name="arrow-down" />
+          </span>
+        </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <div
+        v-if="showMttGameplayRow"
+        class="c-filter-line c-filter-line--stretch"
+        role="group"
+        :aria-label="t('UIChannelC_AllMatches')"
+      >
+        <button
+          type="button"
+          class="c-filter"
+          :class="{ selected: mttGameplay === null }"
+          :aria-pressed="mttGameplay === null"
+          @click="mttGameplay = null"
+        >
+          {{ allLabel }}
+        </button>
+        <button
+          v-for="option in mttGameplayOptions"
+          :key="option.value"
+          type="button"
+          class="c-filter"
+          :class="{ selected: mttGameplay === option.value }"
+          :aria-pressed="mttGameplay === option.value"
+          @click="mttGameplay = option.value"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
+      <div
+        v-if="showMttCategoryRow"
+        class="c-filter-line c-filter-line--stretch"
+        role="group"
+        :aria-label="t('UIChannelC_AllMatches')"
+      >
+        <button
+          type="button"
+          class="c-filter"
+          :class="{ selected: mtt === null }"
+          :aria-pressed="mtt === null"
+          @click="mtt = null"
+        >
+          {{ allLabel }}
+        </button>
+        <button
+          v-for="option in mttCategoryOptions"
+          :key="option.value"
+          type="button"
+          class="c-filter"
+          :class="{ selected: mtt === option.value }"
+          :aria-pressed="mtt === option.value"
+          @click="mtt = option.value"
+        >
+          {{ option.label }}
         </button>
       </div>
     </template>
@@ -82,52 +328,57 @@ const mttOptions = [
 <style scoped lang="scss">
 @use '@/styles/mixins' as *;
 
-.c-filter-row {
+.c-filter-bar {
   position: sticky;
   top: var(--app-content-safe-area-top, env(safe-area-inset-top, 0px));
   z-index: 3;
   display: flex;
-  align-items: center;
-  gap: 0.128rem;
+  flex-direction: column;
+  gap: 0.14rem;
   min-width: 0;
   margin: 0 -0.256rem;
-  padding: 0 0.256rem 0.25rem;
+  padding: 0 0.256rem 0.22rem;
   background: transparent;
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
 }
-.c-filter-options {
-  display: flex;
-  flex: 1;
-  gap: 0.128rem;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
 
-  &::-webkit-scrollbar {
-    display: none;
-  }
+.c-filter-line {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.128rem;
+  width: 100%;
+  min-width: 0;
 }
+
+.c-filter-line--collapsed {
+  flex-wrap: nowrap;
+}
+
+.c-filter-line--expanded {
+  flex-wrap: wrap;
+}
+
 .c-filter {
   flex: 0 0 auto;
-  min-width: max-content;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  padding: 0.227rem 0.15rem;
+  min-width: max-content;
+  padding: 0.19rem 0.24rem;
   border: 0;
-  border-radius: 0.44rem;
+  border-radius: 999px;
   background: #fff;
   color: #17191e;
   font: inherit;
-  font-size: 0.29rem;
+  font-size: 0.27rem;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
-
-  @include version-d {
-    flex: 1 0 auto;
-  }
 
   @include version-d-dark {
     background: #373448;
@@ -139,11 +390,52 @@ const mttOptions = [
     color: #181c23;
   }
 }
-.c-filter.selected {
-  box-shadow: inset 0 0 0 2px #69beff;
 
+.c-filter-line--stretch > .c-filter {
   @include version-d {
-    box-shadow: inset 0 0 0 2px var(--c-brand);
+    flex: 1 0 auto;
+  }
+}
+
+.c-filter.selected {
+  background: #69beff;
+  color: #fff;
+
+  @include version-d-dark {
+    background: #bca4ff;
+    color: #14181f;
+  }
+
+  @include version-d-light {
+    background: #7455d8;
+    color: #fff;
+  }
+}
+
+.c-filter--toggle {
+  gap: 0.05rem;
+
+  .van-icon {
+    flex: none;
+    font-size: 0.24rem;
+  }
+}
+
+.c-measure-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.128rem;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+
+  .c-filter {
+    flex: 0 0 auto;
   }
 }
 </style>

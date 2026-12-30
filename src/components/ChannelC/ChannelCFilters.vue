@@ -171,7 +171,7 @@ watch([poker, () => props.section], () => {
     <template v-if="section === 'poker'">
       <div
         v-if="showPokerGameplayRow"
-        class="c-filter-line c-filter-line--stretch"
+        class="c-filter-line c-filter-line--primary c-filter-line--stretch"
         role="group"
         :aria-label="t('UIChannelC_AllTables')"
       >
@@ -182,7 +182,7 @@ watch([poker, () => props.section], () => {
           :aria-pressed="poker === null"
           @click="poker = null"
         >
-          {{ allLabel }}
+          <span class="c-filter-label">{{ allLabel }}</span>
         </button>
         <button
           v-for="option in pokerGameplayOptions"
@@ -193,14 +193,14 @@ watch([poker, () => props.section], () => {
           :aria-pressed="poker === option.value"
           @click="poker = option.value"
         >
-          {{ option.label }}
+          <span class="c-filter-label">{{ option.label }}</span>
         </button>
       </div>
 
       <div
         v-if="showBlindRow"
         ref="blindsRowRef"
-        class="c-filter-line"
+        class="c-filter-line c-filter-line--secondary"
         :class="blindsExpanded ? 'c-filter-line--expanded' : 'c-filter-line--collapsed c-filter-line--stretch'"
         role="group"
         :aria-label="t('adaptation20006')"
@@ -212,7 +212,7 @@ watch([poker, () => props.section], () => {
           :aria-pressed="blind === null"
           @click="selectBlind(null)"
         >
-          {{ allLabel }}
+          <span class="c-filter-label">{{ allLabel }}</span>
         </button>
         <button
           v-for="value in displayedBlinds"
@@ -223,7 +223,7 @@ watch([poker, () => props.section], () => {
           :aria-pressed="blind === value"
           @click="selectBlind(value)"
         >
-          {{ formatRoomBlind(value) }}
+          <span class="c-filter-label">{{ formatRoomBlind(value) }}</span>
         </button>
         <button
           v-if="!blindsExpanded && collapsedLayout.overflow"
@@ -232,7 +232,7 @@ watch([poker, () => props.section], () => {
           :aria-expanded="false"
           @click="blindsExpanded = true"
         >
-          <span>{{ moreLabel }}</span>
+          <span class="c-filter-label">{{ moreLabel }}</span>
           <van-icon name="arrow-down" />
         </button>
         <button
@@ -242,7 +242,7 @@ watch([poker, () => props.section], () => {
           :aria-expanded="true"
           @click="blindsExpanded = false"
         >
-          <span>{{ collapseLabel }}</span>
+          <span class="c-filter-label">{{ collapseLabel }}</span>
           <van-icon name="arrow-up" />
         </button>
 
@@ -268,7 +268,7 @@ watch([poker, () => props.section], () => {
     <template v-else>
       <div
         v-if="showMttGameplayRow"
-        class="c-filter-line c-filter-line--stretch"
+        class="c-filter-line c-filter-line--primary c-filter-line--stretch"
         role="group"
         :aria-label="t('UIChannelC_AllMatches')"
       >
@@ -279,7 +279,7 @@ watch([poker, () => props.section], () => {
           :aria-pressed="mttGameplay === null"
           @click="mttGameplay = null"
         >
-          {{ allLabel }}
+          <span class="c-filter-label">{{ allLabel }}</span>
         </button>
         <button
           v-for="option in mttGameplayOptions"
@@ -290,13 +290,13 @@ watch([poker, () => props.section], () => {
           :aria-pressed="mttGameplay === option.value"
           @click="mttGameplay = option.value"
         >
-          {{ option.label }}
+          <span class="c-filter-label">{{ option.label }}</span>
         </button>
       </div>
 
       <div
         v-if="showMttCategoryRow"
-        class="c-filter-line c-filter-line--stretch"
+        class="c-filter-line c-filter-line--secondary c-filter-line--stretch"
         role="group"
         :aria-label="t('UIChannelC_AllMatches')"
       >
@@ -307,7 +307,7 @@ watch([poker, () => props.section], () => {
           :aria-pressed="mtt === null"
           @click="mtt = null"
         >
-          {{ allLabel }}
+          <span class="c-filter-label">{{ allLabel }}</span>
         </button>
         <button
           v-for="option in mttCategoryOptions"
@@ -318,7 +318,7 @@ watch([poker, () => props.section], () => {
           :aria-pressed="mtt === option.value"
           @click="mtt = option.value"
         >
-          {{ option.label }}
+          <span class="c-filter-label">{{ option.label }}</span>
         </button>
       </div>
     </template>
@@ -334,7 +334,7 @@ watch([poker, () => props.section], () => {
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 0.14rem;
+  gap: 0.16rem;
   min-width: 0;
   margin: 0 -0.256rem;
   padding: 0 0.256rem 0.22rem;
@@ -348,12 +348,13 @@ watch([poker, () => props.section], () => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.128rem;
+  gap: 0.16rem;
   width: 100%;
   min-width: 0;
 }
 
-.c-filter-line--collapsed {
+.c-filter-line--collapsed,
+.c-filter-line--stretch {
   flex-wrap: nowrap;
 }
 
@@ -368,15 +369,16 @@ watch([poker, () => props.section], () => {
   justify-content: center;
   box-sizing: border-box;
   min-width: max-content;
-  padding: 0.19rem 0.24rem;
+  height: 0.7467rem;
+  padding: 0 0.24rem;
   border: 0;
   border-radius: 999px;
   background: #fff;
   color: #17191e;
   font: inherit;
-  font-size: 0.27rem;
+  font-size: 0.3467rem;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1;
   white-space: nowrap;
   cursor: pointer;
 
@@ -391,10 +393,27 @@ watch([poker, () => props.section], () => {
   }
 }
 
+.c-filter-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-filter-line--primary .c-filter {
+  height: 0.8533rem;
+  font-size: 0.3733rem;
+}
+
+.c-filter-line--secondary .c-filter {
+  height: 0.7467rem;
+  font-size: 0.3467rem;
+}
+
 .c-filter-line--stretch > .c-filter {
-  @include version-d {
-    flex: 1 0 auto;
-  }
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 0.1rem;
 }
 
 .c-filter.selected {
@@ -417,7 +436,7 @@ watch([poker, () => props.section], () => {
 
   .van-icon {
     flex: none;
-    font-size: 0.24rem;
+    font-size: 0.28rem;
   }
 }
 
@@ -428,7 +447,7 @@ watch([poker, () => props.section], () => {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.128rem;
+  gap: 0.16rem;
   height: 0;
   overflow: hidden;
   visibility: hidden;
@@ -436,6 +455,8 @@ watch([poker, () => props.section], () => {
 
   .c-filter {
     flex: 0 0 auto;
+    min-width: max-content;
+    padding: 0 0.24rem;
   }
 }
 </style>

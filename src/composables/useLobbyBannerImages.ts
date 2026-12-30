@@ -97,11 +97,13 @@ function bannerImageUrl(item: MiscBannerListBannerInfo, variant: LobbyBannerVari
   if (variant === 'd') {
     return typeof item.image_url_api === 'string' ? item.image_url_api.trim() : ''
   }
+  // 俱乐部 A/B/C 共用同一张主图（image_url），仅在主图为空时兼容旧数据 image_url_c。
+  const mainUrl = typeof item.image_url === 'string' ? item.image_url.trim() : ''
+  if (mainUrl) return mainUrl
   if (variant === 'c' && typeof item.image_url_c === 'string') {
-    const compactUrl = item.image_url_c.trim()
-    if (compactUrl) return compactUrl
+    return item.image_url_c.trim()
   }
-  return typeof item.image_url === 'string' ? item.image_url.trim() : ''
+  return ''
 }
 
 function createRuntimeBannerKey(

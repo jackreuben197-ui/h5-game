@@ -242,21 +242,35 @@ function guardBannerClick(event: MouseEvent) {
 }
 
 .home-banner--compact {
-  aspect-ratio: 372 / 69;
+  height: 3.68rem;
   margin: 0.2rem 0 0.25rem;
-  border-radius: 0.282rem;
+  border-radius: 0.8rem;
 }
 
 .home-banner--api-d {
-  aspect-ratio: 372 / 177;
-  margin: 0.1rem 0 0.205rem;
-  border-radius: 0.256rem;
+  width: calc(100% + 0.512rem);
+  aspect-ratio: 372 / 236;
+  margin: 0 -0.256rem 0.205rem;
+  border-radius: 0;
 
   // 三项和四项底栏共用这个画幅，单图和轮播都填满同一个容器。
   > .home-banner__swipe,
   > .home-banner__img--api-d {
     position: absolute;
     inset: 0;
+  }
+
+  // 底部渐隐融合蒙层，跟随当前页面背景色平滑过渡。
+  &::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+    height: 24%;
+    background: linear-gradient(to bottom, transparent 0%, var(--c-page, #181820) 100%);
+    pointer-events: none;
   }
 }
 
@@ -273,30 +287,13 @@ function guardBannerClick(event: MouseEvent) {
   height: 100%;
 }
 
-.home-banner__img {
+.home-banner__img,
+.home-banner__img--compact {
   border-radius: 0.8rem;
 }
 
-.home-banner__img--compact {
-  border-radius: 0.282rem;
-
-  :deep(.lobby-banner-image__art) {
-    border: 1px solid #69beff;
-    @include version-d {
-      border-color: transparent;
-    }
-  }
-}
-
 .home-banner__img--api-d {
-  border-radius: 0.256rem;
-
-  :deep(.lobby-banner-image__art) {
-    border: 1px solid #7455d8;
-    @include theme-dark {
-      border-color: rgba(188, 164, 255, 0.45);
-    }
-  }
+  border-radius: 0;
 }
 
 .home-banner__theme-switch {
@@ -308,16 +305,11 @@ function guardBannerClick(event: MouseEvent) {
   transform-origin: top right;
 }
 
-.home-banner--compact .home-banner__theme-switch {
-  top: 0.16rem;
-  right: 0.16rem;
-  transform: scale(1.5);
-}
-
 .home-banner__dots {
   position: absolute;
   bottom: 0.16rem;
   left: 50%;
+  z-index: 2;
   transform: translateX(-50%);
   display: flex;
   align-items: center;

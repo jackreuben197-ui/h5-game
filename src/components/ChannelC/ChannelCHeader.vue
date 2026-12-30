@@ -55,6 +55,9 @@ function toggleTheme() {
 const user = useUserInfoStore()
 const gameStore = useGameStore()
 const isApiV3 = computed(() => Boolean(props.versionD && gameStore.partnerBottomNavCount === 0))
+const isApiImmersive = computed(() =>
+  Boolean(props.versionD && !isApiV3.value && props.banners.length > 0),
+)
 const avatar = computed(() => user.userInfo?.user?.avatar || defaultAvatar)
 function openAccount(path: string) {
   if (requireRealUser(() => openAccount(path))) void router.push(path)
@@ -63,15 +66,17 @@ function openAccount(path: string) {
 </script>
 
 <template>
-  <header
-    class="c-header"
-    :class="{
-      'c-header--channel': !official,
-      'c-header--version-d': versionD,
-      'c-header--api-v3': isApiV3,
-      'c-header--lobby-wallet': lobbyWalletClubId,
-    }"
-  >
+  <div class="c-header-shell" :class="{ 'c-header-shell--immersive': isApiImmersive }">
+    <header
+      class="c-header"
+      :class="{
+        'c-header--channel': !official,
+        'c-header--version-d': versionD,
+        'c-header--api-v3': isApiV3,
+        'c-header--immersive': isApiImmersive,
+        'c-header--lobby-wallet': lobbyWalletClubId,
+      }"
+    >
     <img
       class="c-logo"
       :src="logo"
@@ -156,15 +161,32 @@ function openAccount(path: string) {
     @vue:mounted="$emit('ready')"
     @action="$emit('action', $event)"
   />
+  </div>
 </template>
 
 <style scoped lang="scss">
 @use '@/styles/mixins' as *;
+.c-header-shell--immersive {
+  position: relative;
+}
 .c-header {
   height: 1.333rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.c-header--immersive {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  pointer-events: none;
+
+  .c-logo,
+  .c-header-actions {
+    pointer-events: auto;
+  }
 }
 .c-logo {
   width: 3.795rem;

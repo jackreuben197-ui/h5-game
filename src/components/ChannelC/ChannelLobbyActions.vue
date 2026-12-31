@@ -110,6 +110,7 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
       :banners="banners"
       fallback-image=""
       :loaded="bannerLoaded"
+      :immersive="versionD && !isApiV3"
       :refresh="refreshBanner"
     />
     <ChannelCThemeSwitch
@@ -149,6 +150,15 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
   top: 0.16rem;
   right: 0.16rem;
   z-index: 5;
+}
+@media (max-width: 599px) {
+  .c-banner-wrap--d {
+    margin: 0 calc(var(--c-page-gutter, 0.256rem) * -1) 0.05rem;
+
+    .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
+      border-radius: 0;
+    }
+  }
 }
 @media (min-width: 600px) {
   .casino-promo-banner-container.c-banner :deep(.banner-viewport) {

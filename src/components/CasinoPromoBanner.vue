@@ -20,12 +20,14 @@ const props = withDefaults(
     banners: LobbyBanner[]
     fallbackImage: string
     loaded: boolean
+    immersive?: boolean
     refresh?: RefreshLobbyBanner
     autoplayDuration?: number
     transitionDuration?: number
   }>(),
   {
     refresh: undefined,
+    immersive: false,
     autoplayDuration: 3500,
     transitionDuration: 600,
   },
@@ -404,7 +406,7 @@ onBeforeUnmount(() => {
     <div
       ref="viewportRef"
       class="banner-viewport"
-      :class="{ 'is-dragging': isDragging, 'is-static': !loop }"
+      :class="{ 'is-dragging': isDragging, 'is-static': !loop, 'is-immersive': immersive }"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
       @pointerup="finishDrag"
@@ -600,6 +602,39 @@ onBeforeUnmount(() => {
 
   &.is-paused {
     animation-play-state: paused;
+  }
+}
+
+@media (max-width: 599px) {
+  .banner-viewport.is-immersive {
+    --banner-fade: linear-gradient(
+      to bottom,
+      #000 0%,
+      rgba(0, 0, 0, 1) 80%,
+      rgba(0, 0, 0, 0.997) 82%,
+      rgba(0, 0, 0, 0.977) 84%,
+      rgba(0, 0, 0, 0.928) 86%,
+      rgba(0, 0, 0, 0.84) 88%,
+      rgba(0, 0, 0, 0.713) 90%,
+      rgba(0, 0, 0, 0.553) 92%,
+      rgba(0, 0, 0, 0.373) 94%,
+      rgba(0, 0, 0, 0.197) 96%,
+      rgba(0, 0, 0, 0.058) 98%,
+      rgba(0, 0, 0, 0) 100%
+    );
+
+    .banner-slide {
+      -webkit-mask-image: var(--banner-fade);
+      mask-image: var(--banner-fade);
+    }
+
+    .banner-progress-track {
+      right: 40%;
+      bottom: 8%;
+      left: 40%;
+      border-radius: 2px;
+      background: rgba(128, 128, 128, 0.35);
+    }
   }
 }
 

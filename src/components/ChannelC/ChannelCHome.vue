@@ -524,6 +524,7 @@ watch(
       :banners="banners"
       fallback-image=""
       :loaded="isBannerLoaded"
+      immersive
       :refresh="refreshLobbyBanner"
     />
     <div
@@ -701,7 +702,11 @@ watch(
 }
 @media (max-width: 599px) {
   .casino-promo-banner-container.c-section-banner {
-    margin-inline: calc(0.231rem - var(--c-page-gutter, 0.256rem));
+    margin: 0 calc(var(--c-page-gutter, 0.256rem) * -1) 0.05rem;
+
+    :deep(.banner-viewport) {
+      border-radius: 0;
+    }
   }
 }
 @media (min-width: 600px) {

@@ -50,6 +50,9 @@ function toggleTheme() {
 const user = useUserInfoStore()
 const gameStore = useGameStore()
 const isApiV3 = computed(() => Boolean(props.versionD && gameStore.partnerBottomNavCount === 0))
+const isApiImmersive = computed(() =>
+  Boolean(props.versionD && !isApiV3.value && props.banners.length > 0),
+)
 const avatar = computed(() => user.userInfo?.user?.avatar || defaultAvatar)
 const homeLogo = computed(() =>
   props.official ? officialLink.value?.lobby_icon || '' : user.channelDefaultClub?.home_logo || '',
@@ -64,103 +67,112 @@ function openAccount(path: string) {
 </script>
 
 <template>
-  <header
-    class="c-header"
-    :class="{
-      'c-header--channel': !official,
-      'c-header--version-d': versionD,
-      'c-header--api-v3': isApiV3,
-      'c-header--lobby-wallet': lobbyWalletClubId,
-    }"
-  >
-    <div class="c-logo" role="img" :aria-label="homeLogo ? logoLabel : 'PARTY HOLDEM'">
-      <img v-if="homeLogo" class="c-logo-cms" :src="homeLogo" alt="" />
-      <template v-else-if="isDark">
-        <span class="c-logo-mark"><img :src="logo" alt="" /></span>
-        <img class="c-logo-text" :src="logoTextDark" alt="" />
-      </template>
-      <span v-else class="c-logo-full"><img :src="logo" alt="" /></span>
-    </div>
-    <div class="c-header-actions">
-      <ChannelClubBalance v-if="!official" />
-      <OfficialLobbyBalance v-else-if="lobbyWalletClubId" :club-id="lobbyWalletClubId" />
-      <GuestAuthActions class="c-auth-actions" />
-      <button
-        v-if="versionD"
-        type="button"
-        class="c-theme-btn"
-        :aria-label="
-          t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
-        "
-        :title="
-          t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
-        "
-        @click="toggleTheme"
+  <div class="c-header-shell" :class="{ 'c-header-shell--immersive': isApiImmersive }">
+    <header
+      class="c-header"
+      :class="{
+        'c-header--channel': !official,
+        'c-header--version-d': versionD,
+        'c-header--api-v3': isApiV3,
+        'c-header--lobby-wallet': lobbyWalletClubId,
+      }"
+    >
+      <div
+        class="c-logo"
+        :class="{ 'c-logo--adaptive': !isDark && isApiImmersive }"
+        role="img"
+        :aria-label="homeLogo ? logoLabel : 'PARTY HOLDEM'"
       >
-        <img :src="isDark ? themeSunD : themeMoonD" alt="" />
-      </button>
-      <button
-        v-if="gameStore.isRealUser"
-        type="button"
-        class="c-search"
-        :aria-label="t('search')"
-        @click="router.push('/channel/search')"
-      >
-        <img :src="versionD ? (isDark ? searchDDark : searchDLight) : search" alt="" />
-      </button>
-      <button
-        v-if="gameStore.isRealUser && !official && !versionD"
-        type="button"
-        class="c-message"
-        :aria-label="t('UIMine_MsgSystemContent')"
-        @click="openAccount('/message')"
-      >
-        <img :src="isDark ? messageDark : messageLight" alt="" />
-      </button>
-      <button
-        v-if="gameStore.isRealUser && isApiV3"
-        type="button"
-        class="c-user"
-        :aria-label="t('UIMine_title')"
-        @click="openAccount('/mine')"
-      >
-        <img
-          :src="avatar"
-          alt=""
-          @error="($event.target as HTMLImageElement).src = defaultAvatar"
-        />
-      </button>
-      <button
-        v-else-if="gameStore.isRealUser"
-        type="button"
-        class="c-user"
-        :aria-label="t('UIMine_UserInfoSetting_title')"
-        v-partner-feature="'account_modify'"
-        @click="openAccount('/mine/profile/edit')"
-      >
-        <img
-          :src="avatar"
-          alt=""
-          @error="($event.target as HTMLImageElement).src = defaultAvatar"
-        />
-      </button>
-    </div>
-  </header>
-  <OfficialLobbyActions
-    v-if="official"
-    @vue:mounted="$emit('ready')"
-    @notice="$emit('action', 'notice')"
-  />
-  <ChannelLobbyActions
-    v-else
-    :version-d="versionD"
-    :banners="banners"
-    :banner-loaded="bannerLoaded"
-    :club-name="clubName"
-    :refresh-banner="refreshBanner"
-    @vue:mounted="$emit('ready')"
-    @action="$emit('action', $event)"
-  />
+        <img v-if="homeLogo" class="c-logo-cms" :src="homeLogo" alt="" />
+        <template v-else>
+          <template v-if="isDark || isApiImmersive">
+            <span class="c-logo-mark"><img :src="logo" alt="" /></span>
+            <img class="c-logo-text" :src="logoTextDark" alt="" />
+          </template>
+          <span v-if="!isDark" class="c-logo-full"><img :src="logo" alt="" /></span>
+        </template>
+      </div>
+      <div class="c-header-actions">
+        <ChannelClubBalance v-if="!official" />
+        <OfficialLobbyBalance v-else-if="lobbyWalletClubId" :club-id="lobbyWalletClubId" />
+        <GuestAuthActions class="c-auth-actions" />
+        <button
+          v-if="versionD"
+          type="button"
+          class="c-theme-btn"
+          :aria-label="
+            t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
+          "
+          :title="
+            t('UIComponent_Text8') + targetThemeLabel + t('UIGameplaySetting_DesktopSetting_Theme')
+          "
+          @click="toggleTheme"
+        >
+          <img :src="isDark ? themeSunD : themeMoonD" alt="" />
+        </button>
+        <button
+          v-if="gameStore.isRealUser"
+          type="button"
+          class="c-search"
+          :aria-label="t('search')"
+          @click="router.push('/channel/search')"
+        >
+          <img :src="versionD ? (isDark ? searchDDark : searchDLight) : search" alt="" />
+        </button>
+        <button
+          v-if="gameStore.isRealUser && !official && !versionD"
+          type="button"
+          class="c-message"
+          :aria-label="t('UIMine_MsgSystemContent')"
+          @click="openAccount('/message')"
+        >
+          <img :src="isDark ? messageDark : messageLight" alt="" />
+        </button>
+        <button
+          v-if="gameStore.isRealUser && isApiV3"
+          type="button"
+          class="c-user"
+          :aria-label="t('UIMine_title')"
+          @click="openAccount('/mine')"
+        >
+          <img
+            :src="avatar"
+            alt=""
+            @error="($event.target as HTMLImageElement).src = defaultAvatar"
+          />
+        </button>
+        <button
+          v-else-if="gameStore.isRealUser"
+          type="button"
+          class="c-user"
+          :aria-label="t('UIMine_UserInfoSetting_title')"
+          v-partner-feature="'account_modify'"
+          @click="openAccount('/mine/profile/edit')"
+        >
+          <img
+            :src="avatar"
+            alt=""
+            @error="($event.target as HTMLImageElement).src = defaultAvatar"
+          />
+        </button>
+      </div>
+    </header>
+    <OfficialLobbyActions
+      v-if="official"
+      @vue:mounted="$emit('ready')"
+      @notice="$emit('action', 'notice')"
+    />
+    <ChannelLobbyActions
+      v-else
+      :version-d="versionD"
+      :banners="banners"
+      :banner-loaded="bannerLoaded"
+      :club-name="clubName"
+      :refresh-banner="refreshBanner"
+      @vue:mounted="$emit('ready')"
+      @action="$emit('action', $event)"
+    />
+  </div>
 </template>
 
 <style scoped lang="scss">
@@ -351,5 +363,77 @@ function openAccount(path: string) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.c-logo--adaptive {
+  .c-logo-mark,
+  .c-logo-text {
+    display: none;
+  }
+}
+@media (max-width: 599px) {
+  .c-header-shell--immersive {
+    position: relative;
+
+    .c-header {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .c-logo,
+    .c-header-actions {
+      pointer-events: auto;
+    }
+
+    .c-header.c-header--version-d .c-header-actions :deep(.club-balance),
+    .c-header.c-header--version-d .c-header-actions .c-theme-btn,
+    .c-header.c-header--version-d .c-header-actions .c-search {
+      background: rgba(12, 13, 18, 0.7);
+      box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22);
+      -webkit-backdrop-filter: blur(0.25rem);
+      backdrop-filter: blur(0.25rem);
+    }
+
+    .c-header.c-header--version-d .c-header-actions :deep(.club-balance) {
+      align-items: center;
+      height: 0.82rem;
+      padding: 0 0.22rem;
+      border-radius: 0.18rem;
+    }
+
+    .c-header.c-header--version-d .c-header-actions :deep(.club-balance__label) {
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .c-header.c-header--version-d .c-header-actions :deep(.club-balance__amount) {
+      color: #9aff00;
+    }
+
+    .c-logo--adaptive {
+      .c-logo-mark,
+      .c-logo-text {
+        display: block;
+      }
+
+      .c-logo-full {
+        display: none;
+      }
+    }
+
+    .c-theme-btn img {
+      @include theme-light-own {
+        content: url('@/assets/channelD/theme-moon-lime-bright.svg');
+      }
+    }
+
+    .c-search img {
+      @include theme-light-own {
+        content: url('@/assets/channelD/search-lime-dark.svg');
+      }
+    }
+  }
 }
 </style>

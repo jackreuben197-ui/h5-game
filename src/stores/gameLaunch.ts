@@ -5,7 +5,7 @@ interface GameLaunchState {
   url: string
 }
 
-export const useGameLaunchStore = defineStore('h5-game-launch-store', {
+export const useGameLaunchStore = defineStore('game-launch', {
   state: (): GameLaunchState => ({
     visible: false,
     url: '',

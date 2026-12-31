@@ -1,7 +1,7 @@
 export {}
 
 declare global {
-  const __APP_INFO__: { pkg: { name: string; version: string }; lastBuildTime: string }
+  const __APP_INFO__: { pkg: { version: string }; lastBuildTime: string }
   type BridgeReceiveFn = (
     type: string,
     payload?: unknown,

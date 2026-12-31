@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
-import { extname } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { extname, join, resolve } from 'node:path'
+import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import vue from '@vitejs/plugin-vue'
 import legacy from '@vitejs/plugin-legacy'
@@ -167,29 +167,44 @@ function webpackBundleStatsPlugin(): Plugin {
   }
 }
 
-interface PackageJsonLike {
-  name?: string
-  version?: string
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-}
-
 // 统一解析布尔环境变量，兼容 true/1/yes/on 等写法。
 function toBoolean(value: string | undefined): boolean {
   return ['true', '1', 'yes', 'on'].includes((value || '').toLowerCase())
 }
 
-// 读取 package.json 的关键信息，注入给运行时代码做版本/构建信息展示。
-function readAppPkgInfo(): Required<PackageJsonLike> {
+// 公开信息白名单。依赖中可能包含私有仓库地址，不能把包清单注入客户端。
+function readAppPkgInfo(): { version: string } {
   const packageJsonPath = fileURLToPath(new URL('./package.json', import.meta.url))
-  const packageJsonText = readFileSync(packageJsonPath, 'utf-8')
-  const pkg = JSON.parse(packageJsonText) as PackageJsonLike
+  const { version } = JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as { version?: unknown }
+  return { version: typeof version === 'string' && version ? version : '0.0.0' }
+}
 
+// 仅重命名构建副本，保留开发环境和其他客户端共用的语言包接口。
+function publicLocalesPlugin(): Plugin {
+  const runtime = 'h5-cc-i18n.min.js'
+  const publicName = 'locales.min.js'
   return {
-    name: pkg.name || 'h5-game',
-    version: pkg.version || '0.0.0',
-    dependencies: pkg.dependencies || {},
-    devDependencies: pkg.devDependencies || {},
+    name: 'public-locales',
+    apply: 'build',
+    transformIndexHtml(html) {
+      return html.replace('./' + runtime, './' + publicName)
+    },
+    writeBundle({ dir }, bundle) {
+      // legacy 和 modern 分别输出，只处理生成入口的那一轮。
+      if (!dir || !bundle['index.html']) return
+      if (resolve(dir) === resolve('public')) throw new Error('语言包输出目录不能是 public')
+      const path = join(dir, runtime)
+      const code = readFileSync(path, 'utf8').replaceAll('i18n/h5-cc-i18n.', 'i18n/locale.')
+      const localeDir = join(dir, 'i18n')
+      for (const file of readdirSync(localeDir)) {
+        if (!file.startsWith('h5-cc-i18n.')) continue
+        const name = file.replace('h5-cc-i18n.', 'locale.')
+        if (!code.includes('i18n/' + name)) throw new Error('语言包清单与文件不一致 ' + name)
+        renameSync(join(localeDir, file), join(localeDir, name))
+      }
+      writeFileSync(path, code)
+      renameSync(path, join(dir, publicName))
+    },
   }
 }
 
@@ -222,10 +237,11 @@ export default defineConfig(({ mode, command }) => {
     // 纯 H5 模式单独缓存，避免与 Cocos 联调的依赖预构建互相覆盖。
     cacheDir: mode === 'h5' ? 'node_modules/.vite-h5' : undefined,
     define: {
-      // 运行时可读取构建元信息（版本号、依赖、构建时间）。
+      // 诊断日志和版本展示只需要版本号与构建时间。
       __APP_INFO__: JSON.stringify(appInfo),
     },
     plugins: [
+      publicLocalesPlugin(),
       holdemPbInjectPlugin(),
       vue(),
       Components({

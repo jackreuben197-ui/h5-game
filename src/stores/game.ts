@@ -47,7 +47,7 @@ interface GameState {
   partnerWalletMode: string
 }
 
-export const useGameStore = defineStore('h5-game-store', {
+export const useGameStore = defineStore('game-session', {
     state: (): GameState => ({
       // 启动时从 dzpk_TOKEN 恢复 token，保证与 Cocos 键名一致。
       sessionToken: localStore.getItem<string>(StorageKey.TOKEN, '') || '',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import hunterIcon from '@/assets/icons/icon_mtt_hunter.png'
-import chipsIcon from '@/assets/icons/icon_chip_red.png'
+import chipsIcon from '@/assets/icons/icon_chips.png'
 import diamondIcon from '@/assets/icons/icon_diamond.png'
 import type { RoomcenterMttDetailData, RoomcenterMttRanksData } from '@/api/models/roomcenter'
 import { formatDateTime, toUnixSeconds } from '@/utils/time'

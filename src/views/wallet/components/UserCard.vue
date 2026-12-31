@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import bannerBgUrl from '@/assets/images/img_user_banner_bg.png'
-import icCoins from '@/assets/icons/wallet/ic_coins.png'
-import icChipRed from '@/assets/icons/icon_chip_red.png'
+import icCoins from '@/assets/icons/icon_chips.png'
 import TagPill from '@/components/wallet/TagPill.vue'
 import { computed } from 'vue'
 import { useUserInfoStore } from '@/stores/userInfo'
@@ -84,7 +83,7 @@ const bannerBg = `url(${bannerBgUrl})`
     >
       <span class="usercard__gbal-value">{{ displayBalance }}</span>
       <img
-        :src="icChipRed"
+        :src="icCoins"
         alt=""
         class="usercard__gbal-chip"
       />

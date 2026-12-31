@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { t, ucLabel } from '@/i18n'
 import type { RewardBundle } from '@/features/channelC/rewards'
 import { rewardItemName } from '@/features/rechargeReward/display'
-import coin from '@/assets/icons/wallet/ic_coins.png'
+import coin from '@/assets/icons/icon_chips.png'
 import ticket from '@/assets/channelC/reward-ticket.svg'
 import gameTicket from '@/assets/channelC/reward-ticket-game.svg'
 const props = withDefaults(

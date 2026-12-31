@@ -11,14 +11,17 @@ const stubs: Record<string, string> = {
     'export const localStore = { getItem: () => "", setItem() {}, removeItem() {} }',
   ),
   '@/utils/channelHost': new URL('../src/utils/channelHost.ts', import.meta.url).href,
+  '@/utils/playerInvitation': new URL('../src/utils/playerInvitation.ts', import.meta.url).href,
+  '@/utils/entryLocation': new URL('../src/utils/entryLocation.ts', import.meta.url).href,
+  '@/utils/homeShortcut': new URL('../src/utils/homeShortcut.ts', import.meta.url).href,
   '@/utils/appConfig': moduleUrl('export const appConfig = { channelMainDomain: "" }'),
   '@/utils/telegramStartParam': moduleUrl(
     'export const isTelegramMiniAppEnv = () => false; export const readTelegramStartParam = () => ""; export const resolveTelegramClubInviteCode = () => ""; export const resolveTelegramClubRandomId = () => ""',
   ),
   '@/utils/iosWebClip': moduleUrl('export const isIos = () => false'),
   '@/utils/channelPackage': new URL('../src/utils/channelPackage.ts', import.meta.url).href,
-  '@/assets/icons/NEX-GAME.png': moduleUrl('export default "/icons/NEX-GAME.png"'),
-  '@/assets/icons/Official_web_logo.jpeg': moduleUrl('export default "/icons/Official_web_logo.jpeg"'),
+  '/icons/NEX-GAME.png?url': moduleUrl('export default "/icons/NEX-GAME.png"'),
+  '/icons/Official_web_logo.jpeg?url': moduleUrl('export default "/icons/Official_web_logo.jpeg"'),
 }
 
 const hooks = registerHooks({

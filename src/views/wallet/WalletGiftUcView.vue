@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { showFailToast, showSuccessToast } from 'vant'
 import mainBgUrl from '@/assets/images/main_bg.webp'
-import iconChips from '@/assets/icons/wallet/ic_coins.png'
+import iconChips from '@/assets/icons/icon_chips.png'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import NumericKeypad from '@/components/KeyBoard/NumericKeypad.vue'
 import {

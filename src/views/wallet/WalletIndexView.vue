@@ -7,7 +7,7 @@ import mainBgUrl from '@/assets/images/main_bg.webp'
 // design; keep this reference commented so the original implementation can
 // be restored without deleting the asset path.
 // import ava1 from '@/assets/images/wallet/avatars/ava1.png'
-import icCoins from '@/assets/icons/wallet/ic_coins.png'
+import icCoins from '@/assets/icons/icon_chips.png'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import SegmentedToggle from '@/views/wallet/components/SegmentedToggle.vue'
 import UserCard from '@/views/wallet/components/UserCard.vue'

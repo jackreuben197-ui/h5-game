@@ -9,8 +9,8 @@ import {
   writeHomeShortcutCache,
   type HomeShortcutGlobalConfig,
 } from '@/utils/homeShortcut'
-import nexGameIcon from '@/assets/icons/NEX-GAME.png'
-import officialLogoIcon from '@/assets/icons/Official_web_logo.jpeg'
+import nexGameIcon from '/icons/NEX-GAME.png?url'
+import officialLogoIcon from '/icons/Official_web_logo.jpeg?url'
 
 export const DEFAULT_CLUB_NAME = 'NEW-GAME'
 export const DEFAULT_CLUB_ICON = nexGameIcon || '/icons/NEX-GAME.png'

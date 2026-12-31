@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import icCoins from '@/assets/icons/icon_chip_red.png'
+import icCoins from '@/assets/icons/icon_chips.png'
 import CryptoChip from './CryptoChip.vue'
 
 interface Props {

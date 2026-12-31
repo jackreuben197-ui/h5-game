@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import refractionMapUrl from '@/assets/icons/tabbar-refraction-map.svg?inline'
-import defaultAvatarUrl from '@/assets/images/club_default_logo.png'
+import defaultAvatarUrl from '@/assets/images/default_avatar_for_club.png'
 import { canReadImageUrl, rasterizeClubCard, rasterizeTabbarBand } from './tabbarRefractionArtwork'
 import { createTabbarRefractionRenderer, type RefractionRect, type RefractionTile } from './tabbarRefractionRenderer'
 

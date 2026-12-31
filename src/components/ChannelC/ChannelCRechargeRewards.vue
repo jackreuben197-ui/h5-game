@@ -8,7 +8,7 @@ import ChannelCRewardLoadState from './ChannelCRewardLoadState.vue'
 import ChannelCRewardFrame from './ChannelCRewardFrame.vue'
 import ChannelCRewardItems from './ChannelCRewardItems.vue'
 import PrimaryButton from '@/components/Button/PrimaryButton.vue'
-import coin from '@/assets/icons/wallet/ic_coins.png'
+import coin from '@/assets/icons/icon_chips.png'
 const props = defineProps<{
   tournamentName: string
   data: { first: RechargeActivityTier[]; daily: RechargeActivityTier[] }

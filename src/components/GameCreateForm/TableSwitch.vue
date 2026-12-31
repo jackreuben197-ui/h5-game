@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getIcon } from './tableIcon'
 import FieldTip from './FieldTip.vue'
 
 interface Props {
@@ -29,9 +30,6 @@ const emit = defineEmits<{
 function onChange(value: boolean | string | number) {
   emit('update:modelValue', value)
   emit('change', value)
-}
-const getIcon = (name: string) => {
-  return new URL(`../../assets/icons/${name}.png`, import.meta.url).href
 }
 </script>
 

@@ -5,7 +5,7 @@ import { showFailToast } from 'vant'
 import { postMiscArtiCleInfoApi } from '@/api/misc'
 import { getLocale } from '@/i18n'
 import mainBgUrl from '@/assets/images/main_bg.webp'
-import imgFishLogo from '@/assets/icons/NEX-GAME.png'
+import imgFishLogo from '/icons/NEX-GAME.png?url'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import { t, toServerLang } from '@/i18n'
 

@@ -21,7 +21,7 @@ import {
 import { useTextI18n } from '@/i18n/useTextI18n'
 import PopupCloseButton from '@/views/wallet/components/PopupCloseButton.vue'
 import { rewardItemName } from '@/features/rechargeReward/display'
-import rewardCoin from '@/assets/icons/wallet/ic_coins.png'
+import rewardCoin from '@/assets/icons/icon_chips.png'
 import { useGameStore } from '@/stores/game'
 
 const SEEN_ORDER_STORAGE_PREFIX = 'h5_recharge_reward_seen_v1'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import icCoins from '@/assets/icons/wallet/ic_coins.png'
+import icCoins from '@/assets/icons/icon_chips.png'
 import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
 import GlassCard from '@/components/wallet/GlassCard.vue'
 import TagPill from '@/components/wallet/TagPill.vue'

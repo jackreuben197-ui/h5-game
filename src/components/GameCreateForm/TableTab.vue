@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getIcon } from './tableIcon'
 import { computed } from 'vue'
 import FilterTabbar, { type FilterTabOption } from '@/components/Tabbar/FilterTabbar.vue'
 import AppSvgIcon from '@/components/Icon/AppSvgIcon.vue'
@@ -41,9 +42,6 @@ const tabs = computed<TabOption[]>(() =>
 
 const activeName = computed(() => String(props.modelValue))
 
-const getIcon = (name: string) => {
-  return new URL(`../../assets/icons/${name}.png`, import.meta.url).href
-}
 
 function resolveIcon(iconName: string): string {
   if (!iconName) return ''

@@ -3,7 +3,7 @@ import { ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { postOrgClubGetApi } from '@/api/org'
 import type { OrgClubData } from '@/api/models/org'
-import iconChipRed from '@/assets/icons/icon_chip_red.png'
+import iconChipRed from '@/assets/icons/icon_chips.png'
 import { isPrivateDomainMode } from '@/utils/channelPackage'
 import { useUserInfoStore } from '@/stores/userInfo'
 

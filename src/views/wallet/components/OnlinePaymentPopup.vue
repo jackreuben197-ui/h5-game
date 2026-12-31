@@ -6,7 +6,7 @@ import { useWalletStore } from '@/stores/wallet'
 import { useUserInfoStore } from '@/stores/userInfo'
 import { postRechargeGoldApi, postOrderUserClubOrderCancelApi } from '@/api/order'
 import sharpBgUrl from '@/assets/images/wallet/bg_sharp.webp'
-import icCoins from '@/assets/icons/wallet/ic_coins.png'
+import icCoins from '@/assets/icons/icon_chips.png'
 import PopupCloseButton from './PopupCloseButton.vue'
 import { generateQrCodeUrl } from '@/utils/qrcode'
 

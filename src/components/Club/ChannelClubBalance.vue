@@ -6,7 +6,7 @@ import { useChannelBottomMenu } from '@/composables/useChannelBottomMenu'
 import { handlePartnerFeatureAction } from '@/session/partnerFeatures'
 import { useGameStore } from '@/stores/game'
 import { t } from '@/i18n'
-import chipIcon from '@/assets/icons/icon_chip_red.png'
+import chipIcon from '@/assets/icons/icon_chips.png'
 
 const router = useRouter()
 const game = useGameStore()

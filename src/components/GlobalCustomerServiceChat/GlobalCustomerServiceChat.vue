@@ -27,6 +27,7 @@ import {
   type MatchSupportOrderMessagePayload,
   type OpenGlobalCustomerServiceChatPayload,
 } from './channel'
+import { selectMatchOrderChannel } from './matchOrderChannel'
 import {
   ensureOfficialServiceProfileCache,
   getOfficialServiceProfileCache,
@@ -96,6 +97,9 @@ let voiceTicker: number | null = null
 let stopWsListener: (() => void) | null = null
 let stopOpenListener: (() => void) | null = null
 let channelRequestVersion = 0
+let openPanelVersion = 0
+let panelOpening = false
+let latestChannelFetchPromise: Promise<void> | null = null
 let messagesRequestVersion = 0
 let mediaRecorder: MediaRecorder | null = null
 let mediaStream: MediaStream | null = null
@@ -194,7 +198,16 @@ function createOfficialDisplayChannel(
 
 function resolveChannelDisplayName(channel: ChatSupportChannelListServiceData): string {
   if (isOfficialChannel(channel)) return t('UIMatch_ServerHead')
-  if (isMatchOrderChannel(channel)) return t('UIClub_Creat_2LvGNmS7')
+  if (isMatchOrderChannel(channel)) {
+    if (isCurrentUserSupportInChannel(channel)) {
+      return channel.user_nickname || t('UIMine_RecordItemMatch_2TZCjaqM')
+    }
+    const clubName = String(channel.club_name || '').trim()
+    if (clubName) return clubName
+    const tribeName = String((channel as Record<string, unknown>).tribe_name || '').trim()
+    if (tribeName) return tribeName
+    return t('UIMineMain01')
+  }
   return channel.user_id !== userInfoStore.userInfo?.user?.p_u_id
     ? channel.user_nickname || t('UIMine_RecordItemMatch_2TZCjaqM')
     : channel.club_name || t('UILobby_Menu_menu_btn_club')
@@ -205,7 +218,10 @@ function resolveChannelDisplayAvatar(channel: ChatSupportChannelListServiceData)
     return officialServiceAvatar.value
   }
   if (isMatchOrderChannel(channel)) {
-    return customerServiceIcon
+    return (
+      (isCurrentUserSupportInChannel(channel) ? channel.user_avatar : channel.club_logo) ||
+      customerServiceIcon
+    )
   }
 
   return (
@@ -348,13 +364,23 @@ function pickChannel(
 ): ChatSupportChannelListServiceData | null {
   if (!list.length) return null
 
+  const contextType = Number(chatContext.value.imServiceType || 0)
+  const clubId = targetClubId.value
+  const tribeId = Number(chatContext.value.tribeId || 0)
+  if (contextType === MATCH_ORDER_IM_SERVICE_TYPE && clubId > 0) {
+    return selectMatchOrderChannel(list, {
+      clubId,
+      tribeId,
+      supportUserId: chatContext.value.supportUserId,
+    })
+  }
+
   const supportUserId = chatContext.value.supportUserId
   if (supportUserId > 0) {
     const bySupportUser = list.find((item) => Number(item.support_user_id || 0) === supportUserId)
     if (bySupportUser) return bySupportUser
   }
 
-  const clubId = targetClubId.value
   if (clubId > 0) {
     const byClub = list.find((item) => Number(item.club_id || 0) === clubId)
     if (byClub) return byClub
@@ -522,114 +548,134 @@ function sortChannels(
 async function fetchChannel(silent = false): Promise<void> {
   const token = gameStore.sessionToken.trim()
   const request = ++channelRequestVersion
-  if (!token) {
-    channels.value = []
-    activeChannel.value = null
-    hasUnread.value = false
-    requestedClubMissing.value = false
-    return
-  }
-
-  // 关闭聊天时刷新全部会话的红点，避免上次打开的是单个俱乐部或撮合会话。
-  const unreadOnly = silent && !visible.value
-  const contextType = unreadOnly ? 0 : Number(chatContext.value.imServiceType || 0)
-  const queryTypes = contextType > 0 ? [contextType] : [1, 2, 3, MATCH_ORDER_IM_SERVICE_TYPE]
-  if (!unreadOnly && (contextType === OFFICIAL_IM_SERVICE_TYPE || contextType === 0)) {
-    await ensureOfficialServiceProfileLoaded().catch(() => undefined)
-  }
-  if (request !== channelRequestVersion || token !== gameStore.sessionToken.trim()) return
-  const response = await postChatSupportChannelListApi({
-    im_service_types: queryTypes,
-    limit: 100,
-    offset: 0,
-  }, silent ? { ...foregroundRequestOptions, authToken: token } : { suppressBusinessToast: true, authToken: token }).catch(() => undefined)
-  if (!response || request !== channelRequestVersion || token !== gameStore.sessionToken.trim() ||
-    (unreadOnly && visible.value)) return
-
-  if (response.code !== 0) {
-    if (silent) return
-    channels.value = []
-    activeChannel.value = null
-    hasUnread.value = false
-    requestedClubMissing.value = false
-    return
-  }
-
-  const list = Array.isArray(response.data?.list) ? response.data.list : []
-  const validList = list.filter((item) => {
-    if (!item || typeof item !== 'object') return false
-
-    if (contextType === OFFICIAL_IM_SERVICE_TYPE) {
-      return isOfficialChannel(item)
+  const task = (async () => {
+    if (!token) {
+      channels.value = []
+      activeChannel.value = null
+      hasUnread.value = false
+      requestedClubMissing.value = false
+      return
     }
+
+    // 关闭聊天时刷新全部会话的红点，避免上次打开的是单个俱乐部或撮合会话。
+    const unreadOnly = silent && !visible.value && !panelOpening
+    const contextType = unreadOnly ? 0 : Number(chatContext.value.imServiceType || 0)
+    const queryTypes = contextType > 0 ? [contextType] : [1, 2, 3, MATCH_ORDER_IM_SERVICE_TYPE]
+    if (!unreadOnly && (contextType === OFFICIAL_IM_SERVICE_TYPE || contextType === 0)) {
+      await ensureOfficialServiceProfileLoaded().catch(() => undefined)
+    }
+    if (request !== channelRequestVersion || token !== gameStore.sessionToken.trim()) return
+    const response = await postChatSupportChannelListApi(
+      {
+        im_service_types: queryTypes,
+        limit: 100,
+        offset: 0,
+      },
+      silent ? { ...foregroundRequestOptions, authToken: token } : { suppressBusinessToast: true, authToken: token },
+    ).catch(() => undefined)
+    if (
+      !response ||
+      request !== channelRequestVersion ||
+      token !== gameStore.sessionToken.trim() ||
+      (unreadOnly && visible.value)
+    ) {
+      return
+    }
+
+    if (response.code !== 0) {
+      if (silent) return
+      channels.value = []
+      activeChannel.value = null
+      hasUnread.value = false
+      requestedClubMissing.value = false
+      return
+    }
+
+    const list = Array.isArray(response.data?.list) ? response.data.list : []
+    const validList = list.filter((item) => {
+      if (!item || typeof item !== 'object') return false
+
+      if (contextType === OFFICIAL_IM_SERVICE_TYPE) {
+        return isOfficialChannel(item)
+      }
+
+      if (contextType === MATCH_ORDER_IM_SERVICE_TYPE) {
+        return isMatchOrderChannel(item)
+      }
+
+      if (isOfficialChannel(item)) {
+        return contextType === 0
+      }
+
+      if (contextType === 0 && isMatchOrderChannel(item)) {
+        return true
+      }
+
+      const clubId = Number(item.club_id || 0)
+      const clubName = String(item.club_name || '').trim()
+      return clubId > 0 && !!clubName
+    })
+
+    const sortedList = sortChannels(validList)
+    channels.value = sortedList
+    hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
+    if (unreadOnly) return
 
     if (contextType === MATCH_ORDER_IM_SERVICE_TYPE) {
-      return isMatchOrderChannel(item)
+      requestedClubMissing.value = false
+      activeChannel.value = pickMatchOrderChannel(sortedList)
+      return
+    }
+    const requestedClubId = Number(chatContext.value.clubId || 0)
+    const requestedByClubService = contextType === CLUB_IM_SERVICE_TYPE
+    const requestedClubMatched =
+      requestedByClubService && requestedClubId > 0
+        ? sortedList.find((item) => Number(item.club_id || 0) === requestedClubId) || null
+        : null
+    requestedClubMissing.value =
+      requestedByClubService && requestedClubId > 0 && !requestedClubMatched
+
+    const officialChannel = sortedList.find((item) => isOfficialChannel(item)) || null
+
+    if (contextType === OFFICIAL_IM_SERVICE_TYPE) {
+      activeChannel.value = officialChannel || createOfficialDisplayChannel(null)
+      return
     }
 
-    if (isOfficialChannel(item)) {
-      return contextType === 0
+    const preferred =
+      requestedClubId <= 0
+        ? sortedList[0] || null
+        : requestedClubMissing.value
+          ? null
+          : pickChannel(sortedList)
+    const currentSupportId = Number(activeChannel.value?.support_user_id || 0)
+    const byCurrent = sortedList.find(
+      (item) =>
+        Number(item.support_user_id || 0) === currentSupportId &&
+        Number(item.user_id || 0) === Number(activeChannel.value?.user_id || 0),
+    )
+    const channel =
+      preferred ||
+      (!requestedClubMissing.value && requestedClubId > 0 ? byCurrent : null) ||
+      (requestedClubMissing.value ? null : sortedList[0] || null)
+    if (channel) {
+      activeChannel.value = isOfficialChannel(channel)
+        ? createOfficialDisplayChannel(channel)
+        : channel
+    } else if (contextType === 0 && officialChannel) {
+      activeChannel.value = createOfficialDisplayChannel(officialChannel)
+    } else {
+      activeChannel.value = null
     }
+  })()
 
-    if (contextType === 0 && isMatchOrderChannel(item)) {
-      return true
+  latestChannelFetchPromise = task
+  try {
+    await task
+  } finally {
+    if (latestChannelFetchPromise === task) {
+      latestChannelFetchPromise = null
     }
-
-    const clubId = Number(item.club_id || 0)
-    const clubName = String(item.club_name || '').trim()
-    return clubId > 0 && !!clubName
-  })
-
-  const sortedList = sortChannels(validList)
-  channels.value = sortedList
-  hasUnread.value = sortedList.some((item) => Number(item.unread_count || 0) > 0)
-  if (unreadOnly) return
-
-  if (contextType === MATCH_ORDER_IM_SERVICE_TYPE) {
-    requestedClubMissing.value = false
-    activeChannel.value = pickMatchOrderChannel(sortedList)
-    return
-  }
-  const requestedClubId = Number(chatContext.value.clubId || 0)
-  const requestedByClubService = contextType === CLUB_IM_SERVICE_TYPE
-  const requestedClubMatched =
-    requestedByClubService && requestedClubId > 0
-      ? sortedList.find((item) => Number(item.club_id || 0) === requestedClubId) || null
-      : null
-  requestedClubMissing.value =
-    requestedByClubService && requestedClubId > 0 && !requestedClubMatched
-
-  const officialChannel = sortedList.find((item) => isOfficialChannel(item)) || null
-
-  if (contextType === OFFICIAL_IM_SERVICE_TYPE) {
-    activeChannel.value = officialChannel || createOfficialDisplayChannel(null)
-    return
-  }
-
-  const preferred =
-    requestedClubId <= 0
-      ? sortedList[0] || null
-      : requestedClubMissing.value
-        ? null
-        : pickChannel(sortedList)
-  const currentSupportId = Number(activeChannel.value?.support_user_id || 0)
-  const byCurrent = sortedList.find(
-    (item) =>
-      Number(item.support_user_id || 0) === currentSupportId &&
-      Number(item.user_id || 0) === Number(activeChannel.value?.user_id || 0),
-  )
-  const channel =
-    preferred ||
-    (requestedClubId > 0 ? byCurrent : null) ||
-    (requestedClubMissing.value ? null : sortedList[0] || null)
-  if (channel) {
-    activeChannel.value = isOfficialChannel(channel)
-      ? createOfficialDisplayChannel(channel)
-      : channel
-  } else if (contextType === 0 && officialChannel) {
-    activeChannel.value = createOfficialDisplayChannel(officialChannel)
-  } else {
-    activeChannel.value = null
   }
 }
 
@@ -785,12 +831,20 @@ function openPanelByFloat(): void {
 }
 
 async function openPanel(): Promise<void> {
+  const openSeq = ++openPanelVersion
   noServiceVisible.value = false
   messagesReady.value = false
 
   if (!activeChannel.value) {
+    panelOpening = true
     await fetchChannel()
+    while (latestChannelFetchPromise) {
+      await latestChannelFetchPromise
+    }
   }
+
+  if (openSeq !== openPanelVersion) return
+  panelOpening = false
 
   if (
     !activeChannel.value ||
@@ -803,6 +857,7 @@ async function openPanel(): Promise<void> {
 
   visible.value = true
   await fetchMessages({ setRead: true })
+  if (openSeq !== openPanelVersion || !visible.value) return
   await scrollToBottom()
   messagesReady.value = true
 }
@@ -1628,7 +1683,11 @@ onBeforeUnmount(() => {
 })
 
 watch(
-  [targetClubId, () => gameStore.sessionToken, () => gameStore.loginUserId],
+  [
+    () => Number(userInfoStore.currentClub?.club_id || 0),
+    () => gameStore.sessionToken,
+    () => gameStore.loginUserId,
+  ],
   ([clubId, token, userId], [previousClubId, previousToken, previousUserId]) => {
     if (token !== previousToken || (previousUserId && userId !== previousUserId)) {
       messagesRequestVersion += 1

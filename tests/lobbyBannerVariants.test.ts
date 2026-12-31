@@ -102,7 +102,7 @@ function banner(clubId: number, extra: Record<string, unknown> = {}) {
   }
 }
 
-test('guest artwork follows the public h5_menu and cache keys separate the variants', async (t) => {
+test('guest artwork shares main image_url across A/B/C while separating variant caches', async (t) => {
   state.clubId = 101
   state.h5Menu = 3
   state.cachedMenu = 2
@@ -115,7 +115,7 @@ test('guest artwork follows the public h5_menu and cache keys separate the varia
   state.cms = [banner(101)]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['ab.png'])
   for (const h5Menu of [1, 2]) {
     state.h5Menu = h5Menu
     const ab = mountBanners(t)
@@ -125,31 +125,31 @@ test('guest artwork follows the public h5_menu and cache keys separate the varia
   state.h5Menu = 3
   const repeatedC = mountBanners(t)
   await repeatedC.fetchLobbyBannerImages()
-  assert.deepEqual(repeatedC.banners.value.map((item) => item.imageUrl), ['c.png'])
+  assert.deepEqual(repeatedC.banners.value.map((item) => item.imageUrl), ['ab.png'])
   assert.equal(state.calls.length, 2)
 })
 
-test('each C banner can fall back to its regular artwork without losing other slides', async (t) => {
+test('C banners prefer shared image_url and only fall back to legacy image_url_c when main is empty', async (t) => {
   state.clubId = 102
   state.cms = [
-    banner(102, { image_url_c: '   ' }),
-    banner(102, { image_url_c: 'club-c.png' }),
+    banner(102, { image_url: 'ab.png', image_url_c: 'club-c.png' }),
+    banner(102, { image_url: '   ', image_url_c: 'legacy-c.png' }),
     banner(0, { image_url_c: 'platform-c.png' }),
     banner(999, { image_url_c: 'other-club.png' }),
   ]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['ab.png', 'club-c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['ab.png', 'legacy-c.png'])
 })
 
-test('authenticated A/B and C requests share the H5 scene and select their own image fields', async (t) => {
+test('authenticated A/B and C requests share the H5 scene and shared image_url', async (t) => {
   state.clubId = 103
   state.realUser = true
   state.calls = []
-  state.scene = [banner(999), banner(103, { image_url_c: 'club-scene-c.png' })]
+  state.scene = [banner(999), banner(103, { image_url: 'club-scene-ab.png', image_url_c: 'club-scene-c.png' })]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['club-scene-c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['club-scene-ab.png'])
   assert.equal(state.calls.length, 1)
   assert.equal(state.calls[0][0], 'scene')
   assert.equal(state.calls[0][1].club_id, 103)
@@ -158,7 +158,7 @@ test('authenticated A/B and C requests share the H5 scene and select their own i
   t.after(() => { state.h5Menu = 3 })
   const ab = mountBanners(t)
   await ab.fetchLobbyBannerImages()
-  assert.deepEqual(ab.banners.value.map((item) => item.imageUrl), ['ab.png'])
+  assert.deepEqual(ab.banners.value.map((item) => item.imageUrl), ['club-scene-ab.png'])
   assert.equal(state.calls[1][1].display_scene, 1)
 })
 
@@ -168,11 +168,11 @@ test('an empty scene banner falls through to the public configuration for the sa
   state.scene = [banner(104, { image_url: '', image_url_c: '' })]
   state.cms = [
     banner(0, { image_url_c: 'platform-c.png' }),
-    banner(104, { image_url_c: 'fallback-c.png', lang: 'zh_TW' }),
+    banner(104, { image_url: 'fallback-ab.png', image_url_c: 'fallback-c.png', lang: 'zh_TW' }),
   ]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['fallback-c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['fallback-ab.png'])
 })
 
 test('missing artwork returns no remote URL for the view fallback and respects visibility', async (t) => {
@@ -208,7 +208,7 @@ test('Telegram keeps the same scene for both image variants', async (t) => {
   ]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['telegram-c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['telegram-ab.png'])
   state.h5Menu = 2
   t.after(() => { state.h5Menu = 3 })
   const ab = mountBanners(t)
@@ -296,15 +296,15 @@ test('a mounted C guest page requests banner/list when the player signs in', asy
   state.clubId = 109
   state.realUser = false
   state.calls = []
-  state.cms = [banner(109, { image_url_c: 'guest-c.png' })]
-  state.scene = [banner(109, { image_url_c: 'member-c.png' })]
+  state.cms = [banner(109, { image_url: 'guest-ab.png', image_url_c: 'guest-c.png' })]
+  state.scene = [banner(109, { image_url: 'member-ab.png', image_url_c: 'member-c.png' })]
   const c = mountBanners(t)
   await c.fetchLobbyBannerImages()
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['guest-c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['guest-ab.png'])
 
   state.realUser = true
   await new Promise<void>((resolve) => setImmediate(resolve))
-  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['member-c.png'])
+  assert.deepEqual(c.banners.value.map((item) => item.imageUrl), ['member-ab.png'])
   assert.deepEqual(state.calls.map(([source]) => source), ['cms', 'scene'])
   assert.equal(state.calls[1]?.[1].club_id, 109)
 
@@ -317,8 +317,8 @@ test('a late public response cannot replace the authenticated banner', async (t)
   state.clubId = 110
   state.realUser = false
   state.calls = []
-  state.cms = [banner(110, { image_url_c: 'old-guest.png' })]
-  state.scene = [banner(110, { image_url_c: 'current-member.png' })]
+  state.cms = [banner(110, { image_url: 'old-guest.png', image_url_c: 'old-guest-c.png' })]
+  state.scene = [banner(110, { image_url: 'current-member.png', image_url_c: 'current-member-c.png' })]
   let releaseCms!: () => void
   state.cmsGate = new Promise<void>((resolve) => { releaseCms = resolve })
   t.after(() => { state.cmsGate = null })
@@ -392,4 +392,41 @@ test('the official package can show the platform traditional Chinese configurati
   state.realUser = true
   await new Promise<void>((resolve) => setImmediate(resolve))
   assert.deepEqual(state.calls.map(([source]) => source), ['cms'])
+})
+
+test('API version D shares loaded banners immediately across tabs and syncs admin replacements or deletions', async (t) => {
+  state.channel = false
+  state.realUser = true
+  state.partnerUser = true
+  state.partnerClubId = 212
+  state.language = 'zh_CN'
+  state.calls = []
+  state.scene = [
+    banner(212, { id: 401, image_url_api: 'api-v1.gif' }),
+    banner(212, { id: 402, image_url_api: 'api-v2.webp' }),
+  ]
+  t.after(() => {
+    state.channel = true
+    state.partnerUser = false
+    state.partnerClubId = 0
+  })
+
+  const home = mountBanners(t)
+  await home.fetchLobbyBannerImages()
+  assert.deepEqual(home.banners.value.map((item) => item.imageUrl), ['api-v1.gif', 'api-v2.webp'])
+
+  // 切换到牌桌/比赛页时立即复用已加载的海报列表，避免空白闪烁
+  const tables = mountBanners(t)
+  assert.deepEqual(tables.banners.value.map((item) => item.imageUrl), ['api-v1.gif', 'api-v2.webp'])
+
+  // 后台更换或删除海报后，切页刷新可同步更新所有已挂载页面
+  state.scene = [banner(212, { id: 403, image_url_api: 'api-updated.gif' })]
+  await tables.fetchLobbyBannerImages()
+  assert.deepEqual(tables.banners.value.map((item) => item.imageUrl), ['api-updated.gif'])
+  assert.deepEqual(home.banners.value.map((item) => item.imageUrl), ['api-updated.gif'])
+
+  state.scene = []
+  await tables.fetchLobbyBannerImages()
+  assert.deepEqual(tables.banners.value, [])
+  assert.deepEqual(home.banners.value, [])
 })

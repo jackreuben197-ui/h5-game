@@ -1,25 +1,90 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import LobbyBannerPoster from '@/components/LobbyBannerPoster.vue'
 import { useLobbyBannerAction } from '@/composables/useLobbyBannerAction'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
+import {
+  getCachedBannerMedia,
+  isPotentiallyAnimatedBannerUrl,
+  loadBannerMedia,
+  type BannerMediaEntry,
+} from '@/utils/lobbyBannerMediaCache'
 
-const props = defineProps<{
-  banner?: LobbyBanner
-  src: string
-  alt: string
-  fallback?: string
-  refresh: RefreshLobbyBanner
-}>()
+const props = withDefaults(
+  defineProps<{
+    banner?: LobbyBanner
+    src: string
+    alt: string
+    fallback?: string
+    refresh: RefreshLobbyBanner
+    active?: boolean
+  }>(),
+  { banner: undefined, fallback: undefined, active: true },
+)
 
 const { busy, posterOpen, posterSrc, currentBanner, actionLabel, closeBanner, setBanner, openBanner } =
   useLobbyBannerAction(() => props.refresh)
 setBanner(props.banner)
 watch(() => props.banner, setBanner)
 
+const mediaEntry = shallowRef<BannerMediaEntry | null>(getCachedBannerMedia(props.src))
+const imageLoadFailed = shallowRef(false)
+let mediaRequestId = 0
+
+watch(
+  () => [props.src, props.active] as const,
+  ([src, active]) => {
+    const requestId = ++mediaRequestId
+    imageLoadFailed.value = false
+    const trimmed = src.trim()
+    if (!trimmed) {
+      mediaEntry.value = null
+      return
+    }
+    const cached = getCachedBannerMedia(trimmed)
+    if (cached) {
+      mediaEntry.value = cached
+      return
+    }
+    // 非当前可见的动图不提前下载或解码，待轮播切换到该张时再加载播放。
+    if (!active && isPotentiallyAnimatedBannerUrl(trimmed)) {
+      mediaEntry.value = null
+      return
+    }
+    mediaEntry.value = null
+    void loadBannerMedia(trimmed).then((entry) => {
+      if (requestId !== mediaRequestId) return
+      mediaEntry.value = entry
+    })
+  },
+  { immediate: true },
+)
+
+const resolvedImageSrc = computed(() => {
+  if (imageLoadFailed.value) return props.fallback || ''
+  const trimmed = props.src.trim()
+  if (!trimmed) return props.fallback || ''
+
+  const entry = mediaEntry.value
+  const potentiallyAnimated = entry ? entry.animated : isPotentiallyAnimatedBannerUrl(trimmed)
+
+  if (!props.active && potentiallyAnimated) {
+    // 非可见动图仅展示首帧静态图（若已截帧），绝不挂载动图源在后台播放。
+    return entry?.staticFrameUrl || ''
+  }
+
+  if (entry) return entry.playSrc
+  // 静态图无需等待 fetch 缓存完成即可直接渲染，动图等待缓存单次拉取完成避免双请求。
+  if (!potentiallyAnimated) return trimmed
+  return ''
+})
+
 function handleImageError(event: Event) {
   const image = event.target as HTMLImageElement
-  if (props.fallback && image.getAttribute('src') !== props.fallback) image.src = props.fallback
+  if (props.fallback && image.getAttribute('src') !== props.fallback) {
+    imageLoadFailed.value = true
+    image.src = props.fallback
+  }
 }
 </script>
 
@@ -34,12 +99,14 @@ function handleImageError(event: Event) {
       @click="openBanner()"
     >
       <img
+        v-if="resolvedImageSrc"
         class="lobby-banner-image__art"
-        :src="src"
+        :src="resolvedImageSrc"
         :alt="alt"
         draggable="false"
         @error="handleImageError"
       />
+      <div v-else class="lobby-banner-image__art" aria-hidden="true"></div>
       <van-icon
         v-if="currentBanner?.association"
         class="lobby-banner-image__arrow"

@@ -136,10 +136,11 @@ const showThemeSwitch = computed(() => !showQuickRow.value && !props.versionD)
   border: 0;
 }
 .c-banner-wrap--d {
+  --banner-ratio: 372 / 236;
+  --banner-img-ratio: 372 / 69;
   margin-bottom: 0.205rem;
 
   .casino-promo-banner-container.c-banner :deep(.banner-viewport) {
-    aspect-ratio: 372 / 236;
     border-radius: 0.256rem;
   }
 }

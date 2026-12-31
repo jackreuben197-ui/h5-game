@@ -50,6 +50,7 @@ import ChannelCWaterfall from './ChannelCWaterfall.vue'
 import ChannelCCasinoShortcuts from './ChannelCCasinoShortcuts.vue'
 import LiveWinsTicker, { type LiveWinItem } from '@/components/LiveWinsTicker.vue'
 import { useLiveWins, useLiveWinsPolling } from '@/composables/useLiveWins'
+import CasinoPromoBanner from '@/components/CasinoPromoBanner.vue'
 
 const CasinoView = defineAsyncComponent(() => import('@/views/home/CasinoView.vue'))
 const ChannelCOverlays = defineAsyncComponent(() => import('./ChannelCOverlays.vue'))
@@ -181,6 +182,50 @@ function handleAction(action: ChannelCAction) {
 const isVersionDHomeMatches = computed(
   () => isChannelD.value && !showVersionDMatchTab.value && !isApiV3.value && section.value === 'home',
 )
+const showVersionDSectionBanner = computed(
+  () => isChannelD.value && !isApiV3.value && section.value !== 'home' && banners.value.length > 0,
+)
+let sectionSwipeStart: { x: number; y: number; time: number } | null = null
+
+function handleSectionTouchStart(event: TouchEvent) {
+  if (
+    !isApiV3.value ||
+    !showOfficialTabs.value ||
+    showCasino.value ||
+    event.touches.length !== 1
+  ) {
+    sectionSwipeStart = null
+    return
+  }
+  const target = event.target as Element | null
+  if (target?.closest('[data-banner-swipe], input, textarea, [data-swipe-lock]')) {
+    sectionSwipeStart = null
+    return
+  }
+  const touch = event.touches[0]
+  sectionSwipeStart = { x: touch.clientX, y: touch.clientY, time: Date.now() }
+}
+
+function handleSectionTouchEnd(event: TouchEvent) {
+  const start = sectionSwipeStart
+  sectionSwipeStart = null
+  if (!start || !isApiV3.value || !showOfficialTabs.value || event.changedTouches.length !== 1) return
+  const touch = event.changedTouches[0]
+  const dx = touch.clientX - start.x
+  const dy = touch.clientY - start.y
+  const elapsed = Date.now() - start.time
+  if (Math.abs(dx) < 56 || Math.abs(dx) <= Math.abs(dy) * 1.5 || elapsed > 600) return
+  const tabs = officialTabs.value
+  const currentIndex = tabs.findIndex((item) => item.name === section.value)
+  if (currentIndex < 0) return
+  const nextIndex = dx < 0 ? currentIndex + 1 : currentIndex - 1
+  const nextTab = tabs[nextIndex]
+  if (nextTab) changeSection(nextTab.name)
+}
+
+function resetSectionTouch() {
+  sectionSwipeStart = null
+}
 useRoomListPageActive(
   () => (isChannelD.value || !lobbyContent.value) &&
     section.value !== 'mtt' && !isVersionDHomeMatches.value,
@@ -204,14 +249,20 @@ const persistFilters = computed(
 const {
   pokerFilter,
   blindFilter,
-  tournamentFilter,
+  mttGameplayFilter,
   mttFilter,
+  pokerGameplays,
+  showPokerGameplayRow,
   blinds,
-  tournamentTypes,
+  showBlindRow,
+  mttGameplays,
+  showMttGameplayRow,
+  mttCategories,
+  showMttCategoryRow,
   filteredRooms,
   filteredMatches,
   resetFilters,
-} = useChannelCFilters(visibleRooms, visibleMatches, tournamentSeries, persistFilters)
+} = useChannelCFilters(visibleRooms, visibleMatches, persistFilters)
 const casinoCategory = ref('hot')
 const showCasinoShortcuts = computed(() => {
   if (!lobbyMode.value && (section.value !== 'home' || props.official)) return false
@@ -368,10 +419,13 @@ function deactivate() {
 
 onMounted(() => {
   activate()
-  if ((section.value === 'home' || isApiV3.value) && !props.official) void fetchLobbyBannerImages()
+  if ((section.value === 'home' || isApiV3.value || isChannelD.value) && !props.official) {
+    void fetchLobbyBannerImages()
+  }
 })
 onActivated(() => {
   activate()
+  if (isChannelD.value && !props.official) void fetchLobbyBannerImages()
   if (isApiV3.value) void refreshAccountBalances(true)
 })
 watch(tabActive, visible => visible ? activate() : deactivate(), { flush: 'post' })
@@ -449,6 +503,9 @@ watch(
       'channel-c-page--poker': section === 'poker',
       'channel-c-page--home': section === 'home',
     }"
+    @touchstart.passive="handleSectionTouchStart"
+    @touchend.passive="handleSectionTouchEnd"
+    @touchcancel.passive="resetSectionTouch"
   >
     <ChannelCHeader
       v-if="official || isApiV3 || section === 'home'"
@@ -460,6 +517,14 @@ watch(
       :club-name="club?.club_name || ''"
       @action="handleAction"
       @ready="$emit('ready')"
+    />
+    <CasinoPromoBanner
+      v-if="showVersionDSectionBanner"
+      class="c-section-banner"
+      :banners="banners"
+      fallback-image=""
+      :loaded="isBannerLoaded"
+      :refresh="refreshLobbyBanner"
     />
     <div
       v-if="(official || isApiV3) && showOfficialTabs && feedReady"
@@ -487,6 +552,7 @@ watch(
     />
     <ChannelCCasinoShortcuts
       v-if="showCasinoShortcuts"
+      data-swipe-lock
       :lobby="lobbyMode && !showOfficialTabs && visibleMatches.length > 0"
       :enabled-categories="enabledCasinoCategories"
       :active="lobbyMode && section === 'mtt' ? 'mtt' : casinoCategory"
@@ -502,13 +568,18 @@ watch(
       v-if="section !== 'home' || isVersionDHomeMatches"
       v-model:poker="pokerFilter"
       v-model:blind="blindFilter"
+      v-model:mtt-gameplay="mttGameplayFilter"
       v-model:mtt="mttFilter"
-      v-model:tournament="tournamentFilter"
       :class="{ 'c-filter-row--stuck': filtersStuck }"
       :section="isVersionDHomeMatches ? 'mtt' : section === 'poker' ? 'poker' : 'mtt'"
+      :poker-gameplays="pokerGameplays"
+      :show-poker-gameplay-row="showPokerGameplayRow"
       :blinds="blinds"
-      :tournament-types="tournamentTypes"
-      :version-d="isChannelD"
+      :show-blind-row="showBlindRow"
+      :mtt-gameplays="mttGameplays"
+      :show-mtt-gameplay-row="showMttGameplayRow"
+      :mtt-categories="mttCategories"
+      :show-mtt-category-row="showMttCategoryRow"
     />
     <Transition
       name="c-content"
@@ -617,6 +688,26 @@ watch(
   --c-page-gutter: 0.282rem;
   --c-waterfall-column-gap: 0.205rem;
   --c-mtt-prize-dark: #fff;
+}
+.casino-promo-banner-container.c-section-banner {
+  --banner-ratio: 372 / 236;
+  --banner-img-ratio: 372 / 69;
+  margin: 0.051rem -0.025rem 0.205rem;
+
+  :deep(.banner-viewport) {
+    border: 0;
+    border-radius: 0.256rem;
+  }
+}
+@media (max-width: 599px) {
+  .casino-promo-banner-container.c-section-banner {
+    margin-inline: calc(0.231rem - var(--c-page-gutter, 0.256rem));
+  }
+}
+@media (min-width: 600px) {
+  .casino-promo-banner-container.c-section-banner :deep(.banner-viewport) {
+    max-height: clamp(100px, 9vw, 130px);
+  }
 }
 .channel-c-page--poker .c-filter-row {
   margin-bottom: 0.115rem;

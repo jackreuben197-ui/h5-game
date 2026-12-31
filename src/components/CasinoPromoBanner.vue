@@ -1,9 +1,19 @@
+<script lang="ts">
+const sharedBannerIndexes = new Map<string, number>()
+</script>
+
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
-import { useCachedImages } from '@/utils/imageCache'
+import { ref, computed, onActivated, onDeactivated, onMounted, onBeforeUnmount, shallowReactive, watch } from 'vue'
+import { useMainTabActive } from '@/composables/useMainTabActive'
 import LobbyBannerPoster from '@/components/LobbyBannerPoster.vue'
 import { useLobbyBannerAction } from '@/composables/useLobbyBannerAction'
 import type { LobbyBanner, RefreshLobbyBanner } from '@/utils/lobbyBannerAssociation'
+import {
+  getCachedBannerMedia,
+  isPotentiallyAnimatedBannerUrl,
+  loadBannerMedia,
+  type BannerMediaEntry,
+} from '@/utils/lobbyBannerMediaCache'
 
 const props = withDefaults(
   defineProps<{
@@ -31,7 +41,6 @@ const sourceBanners = computed(() => {
   })
 })
 const imageUrls = computed(() => sourceBanners.value.map((banner) => banner.imageUrl.trim()))
-const cachedImageUrls = useCachedImages(() => imageUrls.value)
 
 const banners = computed(() => {
   if (sourceBanners.value.length) {
@@ -78,7 +87,25 @@ const slides = computed(() => {
   return out
 })
 
-const position = ref(loop.value ? count.value : 0)
+const signature = computed(() =>
+  sourceBanners.value.map((banner) => `${banner.id}:${banner.imageUrl.trim()}`).join('|'),
+)
+function syncedPosition(): number {
+  if (!loop.value) return 0
+  const saved = sharedBannerIndexes.get(signature.value) ?? 0
+  return count.value + (saved < count.value ? saved : 0)
+}
+
+const isTabActive = useMainTabActive()
+const isViewActive = ref(true)
+const isDocumentVisible = ref(document.visibilityState !== 'hidden')
+const isInViewport = ref(true)
+const isPlaying = computed(
+  () => isTabActive.value && isViewActive.value && isDocumentVisible.value && isInViewport.value,
+)
+let viewportObserver: IntersectionObserver | undefined
+
+const position = ref(syncedPosition())
 const transitionMs = ref(0)
 const dragOffset = ref(0)
 const isDragging = ref(false)
@@ -118,7 +145,7 @@ function clearTimers() {
 
 function scheduleNext() {
   if (autoplayTimer) clearTimeout(autoplayTimer)
-  if (!loop.value || !isImageReady.value) return
+  if (!loop.value || !isImageReady.value || !isPlaying.value) return
   autoplayTimer = setTimeout(() => goTo(position.value + 1), props.autoplayDuration)
 }
 
@@ -140,6 +167,7 @@ function goTo(target: number, durationMs = props.transitionDuration) {
   transitionMs.value = durationMs
   dragOffset.value = 0
   position.value = clamped
+  sharedBannerIndexes.set(signature.value, clamped % count.value)
   progressKey.value++
 
   if (settleTimer) clearTimeout(settleTimer)
@@ -272,9 +300,35 @@ function onPointerCancel(e: PointerEvent) {
   }
 }
 
-function imageSource(url: string) {
-  const index = imageUrls.value.indexOf(url)
-  return index < 0 ? url : cachedImageUrls.value[index] || url
+const mediaEntries = shallowReactive<Record<string, BannerMediaEntry>>({})
+const activeUrl = computed(() => slides.value[position.value]?.img ?? '')
+
+watch(
+  [imageUrls, activeUrl, isPlaying],
+  ([urls, active, playing]) => {
+    for (const url of urls) {
+      const cached = getCachedBannerMedia(url)
+      if (cached) {
+        mediaEntries[url] = cached
+        continue
+      }
+      if (isPotentiallyAnimatedBannerUrl(url) && !(playing && url === active)) continue
+      void loadBannerMedia(url).then((entry) => {
+        mediaEntries[url] = entry
+      })
+    }
+  },
+  { immediate: true },
+)
+
+function imageSource(url: string, index: number): string | undefined {
+  const entry = mediaEntries[url]
+  const animated = entry ? entry.animated : isPotentiallyAnimatedBannerUrl(url)
+  if (animated && !(isPlaying.value && index === position.value)) {
+    return entry?.staticFrameUrl || undefined
+  }
+  if (entry) return entry.playSrc
+  return animated ? undefined : url || undefined
 }
 
 function onImageLoad(index: number) {
@@ -296,22 +350,57 @@ watch(banners, () => {
   transitionMs.value = 0
   dragOffset.value = 0
   isAnimating.value = false
-  position.value = loop.value ? count.value : 0
+  position.value = syncedPosition()
   progressKey.value++
   scheduleNext()
 })
 
+watch(isPlaying, (playing) => {
+  if (!playing) {
+    if (autoplayTimer) clearTimeout(autoplayTimer)
+    autoplayTimer = null
+    return
+  }
+  if (isDragging.value || isAnimating.value) return
+  position.value = syncedPosition()
+  progressKey.value++
+  scheduleNext()
+})
+
+function onVisibilityChange() {
+  isDocumentVisible.value = document.visibilityState !== 'hidden'
+}
+
+onActivated(() => {
+  isViewActive.value = true
+})
+onDeactivated(() => {
+  isViewActive.value = false
+})
+
 onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  if (typeof IntersectionObserver !== 'undefined' && viewportRef.value) {
+    viewportObserver = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) isInViewport.value = entry.isIntersecting
+      },
+      { threshold: 0.01 },
+    )
+    viewportObserver.observe(viewportRef.value)
+  }
   scheduleNext()
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  viewportObserver?.disconnect()
   clearTimers()
 })
 </script>
 
 <template>
-  <div class="casino-promo-banner-container">
+  <div class="casino-promo-banner-container" data-banner-swipe="1">
     <div
       ref="viewportRef"
       class="banner-viewport"
@@ -331,7 +420,7 @@ onBeforeUnmount(() => {
           :class="{ 'is-active': index === position }"
         >
           <img
-            :src="imageSource(slide.img)"
+            :src="imageSource(slide.img, index)"
             alt=""
             class="banner-backdrop"
             aria-hidden="true"
@@ -339,7 +428,7 @@ onBeforeUnmount(() => {
             @error="useFallbackImage"
           />
           <img
-            :src="imageSource(slide.img)"
+            :src="imageSource(slide.img, index)"
             alt=""
             class="banner-img"
             draggable="false"
@@ -360,7 +449,7 @@ onBeforeUnmount(() => {
         <div
           :key="progressKey"
           class="banner-progress-bar"
-          :class="{ 'is-paused': isDragging }"
+          :class="{ 'is-paused': isDragging || !isPlaying }"
           :style="{
             animationDuration: `${props.autoplayDuration}ms`,
           }"
@@ -381,7 +470,7 @@ onBeforeUnmount(() => {
 .banner-viewport {
   position: relative;
   width: 100%;
-  aspect-ratio: 372 / 69;
+  aspect-ratio: var(--banner-ratio, 372 / 144);
   border-radius: 0.2564rem;
   border: 0.5px solid #00ffbc;
   box-sizing: border-box;
@@ -475,7 +564,7 @@ onBeforeUnmount(() => {
     position: relative;
     width: auto;
     max-width: 100%;
-    aspect-ratio: 372 / 69;
+    aspect-ratio: var(--banner-img-ratio, 372 / 144);
     margin: 0 auto;
   }
 }

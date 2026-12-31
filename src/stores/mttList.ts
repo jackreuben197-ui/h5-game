@@ -172,6 +172,8 @@ function toMttListRecordFromWsRecord(record: WsUserMttRecord): MttListRecord {
     name: record.name || '',
     game_type: toSafeInt(record.game_type),
     poker_type: toSafeInt(record.poker_type),
+    ...(record.hunter_on !== undefined ? { hunter_on: toSafeInt(record.hunter_on) } : {}),
+    ...(record.hunter_bonus !== undefined ? { hunter_bonus: toSafeInt(record.hunter_bonus) } : {}),
     series_id: toSafeInt(record.series_id),
     pinned_time: toSafeInt(record.pinned_time),
     status: toSafeInt(record.status),

@@ -1,8 +1,35 @@
 <script setup lang="ts">
+import { computed, shallowRef, watch } from 'vue'
 import { t } from '@/i18n'
+import {
+  getCachedBannerMedia,
+  isPotentiallyAnimatedBannerUrl,
+  loadBannerMedia,
+  type BannerMediaEntry,
+} from '@/utils/lobbyBannerMediaCache'
 
-defineProps<{ src: string; open: boolean }>()
+const props = defineProps<{ src: string; open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
+const mediaEntry = shallowRef<BannerMediaEntry | null>(null)
+let mediaRequestId = 0
+
+watch(
+  () => props.src.trim(),
+  (url) => {
+    const requestId = ++mediaRequestId
+    mediaEntry.value = url ? getCachedBannerMedia(url) : null
+    if (!url || mediaEntry.value) return
+    void loadBannerMedia(url).then((entry) => {
+      if (requestId === mediaRequestId) mediaEntry.value = entry
+    })
+  },
+  { immediate: true },
+)
+
+const imageSrc = computed(() => {
+  const url = props.src.trim()
+  return mediaEntry.value?.playSrc || (isPotentiallyAnimatedBannerUrl(url) ? '' : url)
+})
 </script>
 
 <template>
@@ -17,7 +44,12 @@ const emit = defineEmits<{ close: [] }>()
     @update:show="(show: boolean) => { if (!show) emit('close') }"
     @click.self="emit('close')"
   >
-    <img class="lobby-banner-poster__image" :src="src" :alt="t('UISNG_CreateSNGPoster')" />
+    <img
+      v-if="imageSrc"
+      class="lobby-banner-poster__image"
+      :src="imageSrc"
+      :alt="t('UISNG_CreateSNGPoster')"
+    />
     <button
       type="button"
       class="lobby-banner-poster__close"

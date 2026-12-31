@@ -1,94 +1,338 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import type { MttFilter, PokerFilter } from '@/features/channelC/model'
+import type { MttFilter, MttGameplayFilter, PokerFilter } from '@/features/channelC/model'
 import {
+  computeCollapsedBlindsLayout,
   formatRoomBlind,
-  toggleFilterValue,
-  type ChannelCFilterOption,
+  type CollapsedBlindsLayout,
 } from '@/features/channelC/filters'
-import ChannelCMultiSelect from './ChannelCMultiSelect.vue'
 
 const props = defineProps<{
   section: 'poker' | 'mtt'
+  pokerGameplays: PokerFilter[]
+  showPokerGameplayRow: boolean
   blinds: number[]
-  tournamentTypes: ChannelCFilterOption<number>[]
-  versionD?: boolean
+  showBlindRow: boolean
+  mttGameplays: MttGameplayFilter[]
+  showMttGameplayRow: boolean
+  mttCategories: MttFilter[]
+  showMttCategoryRow: boolean
 }>()
-const poker = defineModel<PokerFilter[]>('poker', { required: true })
-const blind = defineModel<number[]>('blind', { required: true })
-const tournament = defineModel<number[]>('tournament', { required: true })
-const mtt = defineModel<MttFilter[]>('mtt', { required: true })
-const pokerOptions = computed<ChannelCFilterOption<PokerFilter>[]>(() => [
-  { value: 'nlh', label: t('adaptation10022') },
-  { value: 'plo', label: t('adaptation10009') },
-  { value: 'short', label: t('PokerType_2') },
-])
-const tournamentOptions = computed(() =>
-  props.tournamentTypes.map((option) => ({ ...option, label: t(option.label) })),
-)
-const mttOptions = [
-  { value: 'free', label: 'MTT_List_Freegame' },
-  { value: 'paid', label: 'UIChannelC_PaidMatches' },
-  { value: 'hunter', label: 'MTT_List_Huntergame' },
-  { value: 'snowball', label: 'UIChannelC_SnowballMatches' },
-] as const
 
-function reveal(event: Event) {
-  if (!props.versionD) return
-  const button = event.currentTarget as HTMLElement | null
-  const box = button?.parentElement
-  if (!button || !box) return
-  const area = box.getBoundingClientRect()
-  const rect = button.getBoundingClientRect()
-  const inset = rect.height * 0.2
-  if (rect.left < area.left) {
-    box.scrollBy({ left: rect.left - area.left - inset, behavior: 'smooth' })
-  } else if (rect.right > area.right) {
-    box.scrollBy({ left: rect.right - area.right + inset, behavior: 'smooth' })
+const poker = defineModel<PokerFilter | null>('poker', { required: true })
+const blind = defineModel<number | null>('blind', { required: true })
+const mttGameplay = defineModel<MttGameplayFilter | null>('mttGameplay', { required: true })
+const mtt = defineModel<MttFilter | null>('mtt', { required: true })
+
+const GAMEPLAY_LABEL_KEYS: Record<PokerFilter, string> = {
+  nlh: 'adaptation10022',
+  plo: 'adaptation10009',
+  short: 'PokerType_2',
+  aof: 'BetType_2',
+}
+
+const MTT_CATEGORY_LABEL_KEYS: Record<MttFilter, string> = {
+  free: 'MTT_List_Freegame',
+  paid: 'UIChannelC_PaidMatches',
+  hunter: 'MTT_List_Huntergame',
+  snowball: 'UIChannelC_SnowballMatches',
+}
+
+const allLabel = computed(() => t('UIMatch_GtO8YEdb'))
+const moreLabel = computed(() => t('UITexasMenu_More'))
+const collapseLabel = computed(() => t('UIMinePutAway'))
+
+const pokerGameplayOptions = computed(() =>
+  props.pokerGameplays.map((value) => ({ value, label: t(GAMEPLAY_LABEL_KEYS[value]) })),
+)
+const mttGameplayOptions = computed(() =>
+  props.mttGameplays.map((value) => ({ value, label: t(GAMEPLAY_LABEL_KEYS[value]) })),
+)
+const mttCategoryOptions = computed(() =>
+  props.mttCategories.map((value) => ({ value, label: t(MTT_CATEGORY_LABEL_KEYS[value]) })),
+)
+
+const hasVisibleRows = computed(() =>
+  props.section === 'poker'
+    ? props.showPokerGameplayRow || props.showBlindRow
+    : props.showMttGameplayRow || props.showMttCategoryRow,
+)
+
+const blindsExpanded = ref(false)
+const blindsRowRef = ref<HTMLElement | null>(null)
+const measureAllRef = ref<HTMLElement | null>(null)
+const measureMoreRef = ref<HTMLElement | null>(null)
+const measureBlindEls = new Map<number, HTMLElement>()
+const collapsedLayout = ref<CollapsedBlindsLayout>({
+  overflow: false,
+  visibleBlinds: [...props.blinds],
+})
+
+let resizeObserver: ResizeObserver | null = null
+
+function setMeasureBlindRef(value: number, el: unknown): void {
+  if (el instanceof HTMLElement) {
+    measureBlindEls.set(value, el)
+  } else {
+    measureBlindEls.delete(value)
   }
 }
+
+function measureBlinds(): void {
+  if (props.section !== 'poker' || !props.showBlindRow || !props.blinds.length) {
+    collapsedLayout.value = { overflow: false, visibleBlinds: [] }
+    blindsExpanded.value = false
+    return
+  }
+
+  const rowEl = blindsRowRef.value
+  const allEl = measureAllRef.value
+  const moreEl = measureMoreRef.value
+  if (!rowEl || !allEl || !moreEl) {
+    collapsedLayout.value = { overflow: false, visibleBlinds: [...props.blinds] }
+    return
+  }
+
+  const containerWidth = rowEl.clientWidth
+  const gap = parseFloat(getComputedStyle(rowEl).columnGap || '0') || 0
+  const allWidth = allEl.getBoundingClientRect().width
+  const moreWidth = moreEl.getBoundingClientRect().width
+  const items = props.blinds.map((value) => ({
+    value,
+    width: measureBlindEls.get(value)?.getBoundingClientRect().width ?? 0,
+  }))
+
+  const layout = computeCollapsedBlindsLayout(
+    containerWidth,
+    allWidth,
+    moreWidth,
+    gap,
+    items,
+    blind.value,
+  )
+  collapsedLayout.value = layout
+  if (!layout.overflow) {
+    blindsExpanded.value = false
+  }
+}
+
+const displayedBlinds = computed(() =>
+  blindsExpanded.value ? props.blinds : collapsedLayout.value.visibleBlinds,
+)
+
+function selectBlind(value: number | null): void {
+  blind.value = value
+  blindsExpanded.value = false
+}
+
+function reveal(event: Event): void {
+  const button = event.currentTarget as HTMLElement | null
+  const line = button?.parentElement
+  if (!button || !line || line.scrollWidth <= line.clientWidth) return
+  const area = line.getBoundingClientRect()
+  const rect = button.getBoundingClientRect()
+  const inset = rect.height * 0.5
+  if (rect.left < area.left) {
+    line.scrollBy({ left: rect.left - area.left - inset, behavior: 'smooth' })
+  } else if (rect.right > area.right) {
+    line.scrollBy({ left: rect.right - area.right + inset, behavior: 'smooth' })
+  }
+}
+
+function bindResizeObserver(): void {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  if (typeof ResizeObserver === 'undefined' || !blindsRowRef.value) return
+  resizeObserver = new ResizeObserver(() => {
+    measureBlinds()
+  })
+  resizeObserver.observe(blindsRowRef.value)
+}
+
+onMounted(() => {
+  void nextTick(() => {
+    bindResizeObserver()
+    measureBlinds()
+  })
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+})
+
+watch(blindsRowRef, () => {
+  bindResizeObserver()
+  void nextTick(measureBlinds)
+})
+
+watch(
+  [() => props.section, () => props.showBlindRow, () => props.blinds, blind],
+  () => {
+    void nextTick(measureBlinds)
+  },
+  { flush: 'post' },
+)
+
+watch([poker, () => props.section], () => {
+  blindsExpanded.value = false
+})
 </script>
 
 <template>
-  <div class="c-filter-row" :class="`c-filter-row--${section}`">
+  <div v-if="hasVisibleRows" data-swipe-lock class="c-filter-row" :class="`c-filter-row--${section}`">
     <template v-if="section === 'poker'">
-      <ChannelCMultiSelect
-        v-model="poker"
-        :all-label="t('UIChannelC_AllTables')"
-        :options="pokerOptions"
-      />
-      <div class="c-filter-options" role="group" :aria-label="t('adaptation20006')">
+      <div
+        v-if="showPokerGameplayRow"
+        class="c-filter-line c-filter-line--primary c-filter-line--stretch c-filter-line--scroll"
+        role="group"
+        :aria-label="t('UIChannelC_AllTables')"
+      >
         <button
-          v-for="value in blinds"
-          :key="value"
           type="button"
           class="c-filter"
-          :class="{ selected: blind.includes(value) }"
-          :aria-pressed="blind.includes(value)"
-          @click="(blind = toggleFilterValue(blind, value)), reveal($event)"
+          :class="{ selected: poker === null }"
+          :aria-pressed="poker === null"
+          @click="(poker = null), reveal($event)"
         >
-          {{ formatRoomBlind(value) }}
+          <span class="c-filter-label">{{ allLabel }}</span>
         </button>
-      </div>
-    </template>
-    <template v-else>
-      <ChannelCMultiSelect
-        v-model="tournament"
-        :all-label="t('UIChannelC_AllMatchesShort')"
-        :options="tournamentOptions"
-      />
-      <div class="c-filter-options" role="group" :aria-label="t('UIChannelC_AllMatches')">
         <button
-          v-for="option in mttOptions"
+          v-for="option in pokerGameplayOptions"
           :key="option.value"
           type="button"
           class="c-filter"
-          :class="{ selected: mtt.includes(option.value) }"
-          :aria-pressed="mtt.includes(option.value)"
-          @click="(mtt = toggleFilterValue(mtt, option.value)), reveal($event)"
+          :class="{ selected: poker === option.value }"
+          :aria-pressed="poker === option.value"
+          @click="(poker = option.value), reveal($event)"
         >
-          {{ t(option.label) }}
+          <span class="c-filter-label">{{ option.label }}</span>
+        </button>
+      </div>
+
+      <div
+        v-if="showBlindRow"
+        ref="blindsRowRef"
+        class="c-filter-line c-filter-line--secondary"
+        :class="blindsExpanded ? 'c-filter-line--expanded' : 'c-filter-line--collapsed c-filter-line--stretch'"
+        role="group"
+        :aria-label="t('adaptation20006')"
+      >
+        <button
+          type="button"
+          class="c-filter"
+          :class="{ selected: blind === null }"
+          :aria-pressed="blind === null"
+          @click="selectBlind(null)"
+        >
+          <span class="c-filter-label">{{ allLabel }}</span>
+        </button>
+        <button
+          v-for="value in displayedBlinds"
+          :key="value"
+          type="button"
+          class="c-filter"
+          :class="{ selected: blind === value }"
+          :aria-pressed="blind === value"
+          @click="selectBlind(value)"
+        >
+          <span class="c-filter-label">{{ formatRoomBlind(value) }}</span>
+        </button>
+        <button
+          v-if="!blindsExpanded && collapsedLayout.overflow"
+          type="button"
+          class="c-filter c-filter--toggle"
+          :aria-expanded="false"
+          @click="blindsExpanded = true"
+        >
+          <span class="c-filter-label">{{ moreLabel }}</span>
+          <van-icon name="arrow-down" />
+        </button>
+        <button
+          v-else-if="blindsExpanded && collapsedLayout.overflow"
+          type="button"
+          class="c-filter c-filter--toggle"
+          :aria-expanded="true"
+          @click="blindsExpanded = false"
+        >
+          <span class="c-filter-label">{{ collapseLabel }}</span>
+          <van-icon name="arrow-up" />
+        </button>
+
+        <!-- 离屏测量行：保持与真实胶囊相同字号与内边距，精确判断一行能否放下。 -->
+        <div class="c-measure-row" aria-hidden="true">
+          <span ref="measureAllRef" class="c-filter">{{ allLabel }}</span>
+          <span
+            v-for="value in blinds"
+            :key="`m-${value}`"
+            :ref="(el) => setMeasureBlindRef(value, el)"
+            class="c-filter"
+          >
+            {{ formatRoomBlind(value) }}
+          </span>
+          <span ref="measureMoreRef" class="c-filter c-filter--toggle">
+            <span>{{ moreLabel }}</span>
+            <van-icon name="arrow-down" />
+          </span>
+        </div>
+      </div>
+    </template>
+
+    <template v-else>
+      <div
+        v-if="showMttGameplayRow"
+        class="c-filter-line c-filter-line--primary c-filter-line--stretch c-filter-line--scroll"
+        role="group"
+        :aria-label="t('UIChannelC_AllMatches')"
+      >
+        <button
+          type="button"
+          class="c-filter"
+          :class="{ selected: mttGameplay === null }"
+          :aria-pressed="mttGameplay === null"
+          @click="(mttGameplay = null), reveal($event)"
+        >
+          <span class="c-filter-label">{{ allLabel }}</span>
+        </button>
+        <button
+          v-for="option in mttGameplayOptions"
+          :key="option.value"
+          type="button"
+          class="c-filter"
+          :class="{ selected: mttGameplay === option.value }"
+          :aria-pressed="mttGameplay === option.value"
+          @click="(mttGameplay = option.value), reveal($event)"
+        >
+          <span class="c-filter-label">{{ option.label }}</span>
+        </button>
+      </div>
+
+      <div
+        v-if="showMttCategoryRow"
+        class="c-filter-line c-filter-line--secondary c-filter-line--stretch c-filter-line--scroll"
+        role="group"
+        :aria-label="t('UIChannelC_AllMatches')"
+      >
+        <button
+          type="button"
+          class="c-filter"
+          :class="{ selected: mtt === null }"
+          :aria-pressed="mtt === null"
+          @click="(mtt = null), reveal($event)"
+        >
+          <span class="c-filter-label">{{ allLabel }}</span>
+        </button>
+        <button
+          v-for="option in mttCategoryOptions"
+          :key="option.value"
+          type="button"
+          class="c-filter"
+          :class="{ selected: mtt === option.value }"
+          :aria-pressed="mtt === option.value"
+          @click="(mtt = option.value), reveal($event)"
+        >
+          <span class="c-filter-label">{{ option.label }}</span>
         </button>
       </div>
     </template>
@@ -103,32 +347,62 @@ function reveal(event: Event) {
   top: 0;
   z-index: 3;
   display: flex;
-  align-items: center;
-  gap: 0.128rem;
+  flex-direction: column;
+  gap: 0.16rem;
   min-width: 0;
   margin: 0 calc(var(--c-page-gutter, 0.256rem) * -1);
   padding: 0.25rem 0.333rem;
   -webkit-backdrop-filter: blur(0.3rem);
   backdrop-filter: blur(0.3rem);
-}
-.c-filter-options {
-  display: flex;
-  flex: 1;
-  gap: 0.128rem;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
 
-  &::-webkit-scrollbar {
-    display: none;
+  @include version-d {
+    gap: 0.1643rem;
+    padding: 0.3286rem 0.1878rem;
+  }
+
+  @include version-d-light {
+    top: 0.1643rem;
+    box-sizing: border-box;
+    margin: 0.1643rem calc(0.0704rem - var(--c-page-gutter, 0.256rem));
+    padding: 0.1643rem 0.1174rem;
+    border-radius: 0.5047rem;
+    background: rgba(44, 46, 54, 0.86);
+    box-shadow:
+      0 0.1408rem 0.3286rem rgba(0, 0, 0, 0.28),
+      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    -webkit-backdrop-filter: blur(0.3521rem) saturate(180%);
+    backdrop-filter: blur(0.3521rem) saturate(180%);
   }
 }
+
+.c-filter-line {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.128rem;
+  width: 100%;
+  min-width: 0;
+
+  @include version-d {
+    gap: 0.1526rem;
+  }
+}
+
+.c-filter-line--expanded {
+  flex-wrap: wrap;
+}
+
 .c-filter {
-  flex: 1 0 calc((100% - 0.512rem) / 5);
-  min-width: max-content;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  padding: 0.227rem 0.22rem;
+  min-width: max-content;
+  height: 0.744rem;
+  padding: 0 0.22rem;
   border: 0;
   border-radius: 0.44rem;
   background: #fff;
@@ -141,188 +415,121 @@ function reveal(event: Event) {
   cursor: pointer;
 
   @include version-d {
-    position: relative;
-    flex: none;
-    min-width: 1.333rem;
-    height: 0.821rem;
-    padding: 0 0.308rem;
-    border-radius: 0.256rem;
+    height: 0.6808rem;
+    padding: 0 0.2347rem;
+    border-radius: 0.3521rem;
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow:
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
+    backdrop-filter: blur(0.3286rem) saturate(150%);
     color: #fff;
     font-family: var(--c-d-font);
-    font-size: 0.346rem;
+    font-size: 0.3169rem;
     font-weight: 500;
-    line-height: 0.462rem;
-  }
-
-  @include version-d-dark {
-    background: linear-gradient(180deg, #202125 0%, #1b1c21 100%);
-    box-shadow: inset 0 0 0 0.6px rgba(181, 181, 185, 0.4);
   }
 
   @include version-d-light {
-    background: linear-gradient(180deg, #2d2d2d 0%, #292a2a 50%, #242425 100%);
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.95);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
-.c-filter-row--poker .c-filter {
-  padding-inline: 0.108rem;
+
+.c-filter-label {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-filter-line--stretch > .c-filter {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0.1rem;
+}
+
+.c-filter-line--scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
 
   @include version-d {
-    padding-inline: 0.308rem;
+    margin-block: -0.154rem;
+    padding-block: 0.154rem;
+    border-radius: 0.3521rem;
+  }
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > .c-filter {
+    flex-shrink: 0;
+    min-width: max-content;
+    padding-inline: 0.2rem;
   }
 }
+
 .c-filter.selected {
   background: #02cfbb;
   color: #fff;
 
   @include version-d {
-    background: linear-gradient(180deg, #91ff0e 0%, #89fa0d 50%, #83f607 100%);
-    box-shadow: none;
-    color: #101108;
+    background: #7dff14;
+    box-shadow: 0 0.0469rem 0.2347rem rgba(125, 255, 20, 0.45);
+    color: #0b1402;
     font-family: var(--c-d-font-strong);
-    font-weight: var(--c-d-strong);
+    font-weight: 700;
   }
+}
 
-  @include version-d-dark {
-    background: linear-gradient(180deg, #8bfd22 0%, #83f81c 50%, #7df318 100%);
+.c-filter--toggle {
+  gap: 0.05rem;
+
+  .van-icon {
+    flex: none;
+    font-size: 0.28rem;
   }
 }
-.c-filter-row {
-  @include version-d {
-    gap: 0.154rem;
-    padding: 0.154rem 0.154rem 0.205rem;
-  }
+
+.c-measure-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
-.c-filter-options {
-  @include version-d {
-    gap: 0.154rem;
-    margin-block: -0.154rem;
-    padding-block: 0.154rem;
-  }
-}
-.c-filter::after {
-  @include version-d {
-    content: '';
-    position: absolute;
-    inset: -0.154rem 0;
-  }
-}
+
 @media (min-width: 600px) {
   .c-filter-row {
     padding-inline: var(--c-page-gutter, 0.333rem);
 
-    @include version-d {
-      padding-inline: var(--c-page-gutter, 0.333rem);
-    }
-  }
-  .c-filter,
-  .c-filter-row--poker .c-filter {
-    flex: 0 0 auto;
-    padding-inline: 0.3rem;
-  }
-}
-.c-filter-row {
-  @include version-d {
-    gap: 0.1878rem;
-    padding: 0.3286rem 0.1878rem;
-  }
-
-  @include version-d-light {
-    top: 0.1643rem;
-    height: 1.0094rem;
-    box-sizing: border-box;
-    margin: 0.1643rem calc(0.0704rem - var(--c-page-gutter, 0.256rem));
-    padding: 0 0.1174rem;
-    border-radius: 0.5047rem;
-    background: rgba(44, 46, 54, 0.86);
-    box-shadow:
-      0 0.1408rem 0.3286rem rgba(0, 0, 0, 0.28),
-      inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.3);
-    -webkit-backdrop-filter: blur(0.3521rem) saturate(180%);
-    backdrop-filter: blur(0.3521rem) saturate(180%);
-  }
-
-  .c-filter-options {
-    @include version-d {
-      gap: 0.1526rem;
-      border-radius: 0.3521rem;
-    }
-  }
-
-  .c-filter,
-  :deep(.c-multiselect) {
-    @include version-d {
-      height: 0.6808rem;
-      border-radius: 0.3521rem;
-      font-size: 0.3169rem;
-    }
-  }
-
-  .c-filter {
-    @include version-d {
-      min-width: 1.2441rem;
-      padding-inline: 0.2347rem;
-      background: rgba(255, 255, 255, 0.09);
-      box-shadow:
-        inset 0 0 0 0.5px rgba(255, 255, 255, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
-      -webkit-backdrop-filter: blur(0.3286rem) saturate(150%);
-      backdrop-filter: blur(0.3286rem) saturate(150%);
-    }
-
-    @include version-d-light {
-      background: rgba(255, 255, 255, 0.16);
-      box-shadow: inset 0 0 0 0.0176rem rgba(255, 255, 255, 0.95);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-  }
-
-  .c-filter.selected,
-  :deep(.c-multiselect),
-  :deep(.c-multiselect.selected) {
-    @include version-d {
-      background: #7dff14;
-      box-shadow: 0 0.0469rem 0.2347rem rgba(125, 255, 20, 0.45);
-      color: #0b1402;
-      font-family: var(--c-d-font-strong);
-      font-weight: 700;
-    }
-  }
-
-  :deep(.c-multiselect) {
-    @include version-d {
-      min-width: 2.1244rem;
-      max-width: 3.6rem;
-      padding-inline: 0.3169rem 0.27rem;
-      font-size: 0.3052rem;
-    }
-
-    .c-multiselect-chevron--black {
-      @include version-d {
-        display: block;
-        width: 0.2347rem;
-        height: 0.1408rem;
-        content: url('@/assets/channelD/lobby-chevron.svg');
-      }
-    }
-
-    .c-multiselect-chevron--white {
-      @include version-d {
-        display: none;
-      }
-    }
-  }
-}
-@media (min-width: 600px) {
-  .c-filter-row {
     @include version-d-dark {
       padding-inline: var(--c-page-gutter, 0.333rem);
     }
 
     @include version-d-light {
       margin-inline: -0.1174rem;
+      padding-inline: 0.1174rem;
     }
+  }
+
+  .c-filter-line--stretch > .c-filter {
+    flex: 0 0 auto;
+    padding-inline: 0.3rem;
+  }
+
+  .c-measure-row .c-filter {
+    padding-inline: 0.3rem;
   }
 }
 </style>

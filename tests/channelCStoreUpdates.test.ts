@@ -399,6 +399,60 @@ test('MTT WebSocket update clears only C artwork and recommendation, and persist
   assert.equal(saved, true)
 })
 
+test('MTT WebSocket ADD preserves hunter_on and hunter_bonus including 0 and 100', () => {
+  const store = useMttListStore()
+  store.persistMttListCache = () => {}
+  store.records = []
+  state.mtt = {
+    changeType: 1,
+    sendTimestamp: 100,
+    mtt: {
+      is_top: 0,
+      gold_type: 1,
+      match_id: 501,
+      start_time: 1700000000,
+      status: 0,
+      upblind_interval: 300,
+      apply_fee_pool: 100,
+      prize_base_pool: 1000,
+      name: 'Snowball Hunter',
+      game_type: 0,
+      poker_type: 0,
+      hunter_on: 1,
+      hunter_bonus: 0,
+      participants: 0,
+      apply_start_time: 0,
+      max_delay_apply_bl: 0,
+      rebuy_times: 0,
+      addon_begin_bl: 0,
+      addon_end_bl: 0,
+      prize_type: 0,
+      anti_cheat_type: 0,
+      mtt_banner_url: '',
+      game_icon: '',
+      origin_type: 2,
+      series_id: 1,
+      pinned_time: 0,
+      limit_participants: 0,
+      create_time: 0,
+      relate_club_ids: [],
+      relate_tribe_club_list: [],
+    },
+  }
+  store.applyUserMttChangeNotify(new ArrayBuffer(0))
+  assert.equal(store.records[0]?.hunter_on, 1)
+  assert.equal(store.records[0]?.hunter_bonus, 0)
+
+  state.mtt = {
+    ...state.mtt,
+    sendTimestamp: 101,
+    mtt: { ...state.mtt.mtt, match_id: 502, hunter_on: 1, hunter_bonus: 100 },
+  }
+  store.applyUserMttChangeNotify(new ArrayBuffer(0))
+  assert.equal(store.records[1]?.hunter_on, 1)
+  assert.equal(store.records[1]?.hunter_bonus, 100)
+})
+
 test('a registration refresh reads the list API without waiting for 151 or a detail page', async () => {
   const store = useMttListStore()
   store.records = [{ match_id: 1, mtt_buy: 1, participants: 0, name: 'match' }, { match_id: 2, participants: 9 }]

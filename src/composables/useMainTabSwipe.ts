@@ -45,7 +45,7 @@ export function useMainTabSwipe(
 
   function blocked(element: Element) {
     const edit = 'input,textarea,select,[contenteditable=true]'
-    if (element.closest(edit + ',[role=slider],.van-swipe,.swiper,.van-tabs__nav,.invite-inputs,[data-no-tab-swipe]') ||
+    if (element.closest(edit + ',[role=slider],.van-swipe,.swiper,.van-tabs__nav,.invite-inputs,[data-no-tab-swipe],[data-banner-swipe],[data-swipe-lock]') ||
         document.activeElement?.matches(edit)) return true
     for (const dialog of document.querySelectorAll('[aria-modal=true],[role=dialog],.van-overlay,.van-popup,.kp,.van-number-keyboard,[class*="keyboard-mask"],[class*="dialog-mask"]')) {
       if (!dialog.matches('.van-toast') && !dialog.closest('[inert]') && dialog.getClientRects().length && getComputedStyle(dialog).visibility !== 'hidden') return true

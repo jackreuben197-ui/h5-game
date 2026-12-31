@@ -1,21 +1,22 @@
 import { localStore } from '@/utils/localStore'
-import type { MttFilter, PokerFilter } from './model'
+import type { MttFilter, MttGameplayFilter, PokerFilter } from './model'
 
 const FILTER_STORAGE_KEY = 'CHANNEL_C_LIST_FILTERS'
 const SCROLL_STORAGE_PREFIX = 'CHANNEL_C_LIST_SCROLL_'
 
-const POKER_FILTER_VALUES: readonly PokerFilter[] = ['nlh', 'plo', 'short']
+const POKER_FILTER_VALUES: readonly PokerFilter[] = ['nlh', 'plo', 'short', 'aof']
+const MTT_GAMEPLAY_VALUES: readonly MttGameplayFilter[] = ['nlh', 'plo', 'short']
 const MTT_FILTER_VALUES: readonly MttFilter[] = ['free', 'paid', 'hunter', 'snowball']
 
 export interface ChannelCListFilters {
-  poker: PokerFilter[]
-  blind: number[]
-  tournament: number[]
-  mtt: MttFilter[]
+  poker: PokerFilter | null
+  blind: number | null
+  mttGameplay: MttGameplayFilter | null
+  mtt: MttFilter | null
 }
 
 function emptyFilters(): ChannelCListFilters {
-  return { poker: [], blind: [], tournament: [], mtt: [] }
+  return { poker: null, blind: null, mttGameplay: null, mtt: null }
 }
 
 function hasBrowserStorage(): boolean {
@@ -28,48 +29,43 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {}
 }
 
-function readArray(source: Record<string, unknown>, key: string): unknown[] {
-  return Array.isArray(source[key]) ? (source[key] as unknown[]) : []
+function unwrapSingle(value: unknown): unknown {
+  return Array.isArray(value) ? value[0] : value
 }
 
-function normalizeIds(values: unknown[]): number[] {
-  return [
-    ...new Set(
-      values
-        .map((value) => Number(value))
-        .filter((value) => Number.isFinite(value) && value > 0),
-    ),
-  ]
+function normalizePositiveNumber(value: unknown): number | null {
+  const candidate = unwrapSingle(value)
+  if (candidate === null || candidate === undefined || candidate === '') return null
+  const num = Number(candidate)
+  return Number.isFinite(num) && num > 0 ? num : null
 }
 
-function normalizeStringValues<T extends string>(
-  values: unknown[],
+function normalizeStringValue<T extends string>(
+  value: unknown,
   allowed: readonly T[],
-): T[] {
-  const allowedValues = new Set<string>(allowed)
-  return [
-    ...new Set(
-      values.filter((value): value is T => typeof value === 'string' && allowedValues.has(value)),
-    ),
-  ]
+): T | null {
+  const candidate = unwrapSingle(value)
+  return typeof candidate === 'string' && allowed.includes(candidate as T)
+    ? (candidate as T)
+    : null
 }
 
 function normalizeFilters(value: unknown): ChannelCListFilters {
   const source = asRecord(value)
   return {
-    poker: normalizeStringValues(readArray(source, 'poker'), POKER_FILTER_VALUES),
-    blind: normalizeIds(readArray(source, 'blind')),
-    tournament: normalizeIds(readArray(source, 'tournament')),
-    mtt: normalizeStringValues(readArray(source, 'mtt'), MTT_FILTER_VALUES),
+    poker: normalizeStringValue(source.poker, POKER_FILTER_VALUES),
+    blind: normalizePositiveNumber(source.blind),
+    mttGameplay: normalizeStringValue(source.mttGameplay, MTT_GAMEPLAY_VALUES),
+    mtt: normalizeStringValue(source.mtt, MTT_FILTER_VALUES),
   }
 }
 
 function cloneFilters(filters: ChannelCListFilters): ChannelCListFilters {
   return {
-    poker: [...filters.poker],
-    blind: [...filters.blind],
-    tournament: [...filters.tournament],
-    mtt: [...filters.mtt],
+    poker: filters.poker,
+    blind: filters.blind,
+    mttGameplay: filters.mttGameplay,
+    mtt: filters.mtt,
   }
 }
 

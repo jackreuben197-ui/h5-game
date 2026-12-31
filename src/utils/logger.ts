@@ -89,8 +89,8 @@ export function listLoggers(): { tag: string; level: string }[] {
   return [..._registry.values()].map((l) => ({ tag: l.tag, level: l.getLevel() }))
 }
 
-// 在浏览器控制台可用 window.__log 动态控制日志
-if (typeof window !== 'undefined') {
+// 仅开发服务器允许从浏览器控制台调整日志级别。
+if (__H5_DEV_CONSOLE__ && typeof window !== 'undefined') {
   (window as unknown as Record<string, unknown>).__log = {
     setGlobalLevel: setGlobalLogLevel,
     setLevel: setLoggerLevel,

@@ -217,7 +217,7 @@ function resolveBridgeTarget(raw: string | undefined): BridgeTarget {
   return raw === 'h5-cc-game' ? 'h5-cc-game' : 'pokerqueen'
 }
 
-export default defineConfig(({ mode, command }) => {
+export default defineConfig(({ mode, command, isPreview }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const bridgeTarget = resolveBridgeTarget(env.VITE_BRIDGE_TARGET)
   const proxyTarget = env.VITE_PROXY_TARGET || 'https://preview.trackyourchoice.com'
@@ -237,6 +237,8 @@ export default defineConfig(({ mode, command }) => {
     // 纯 H5 模式单独缓存，避免与 Cocos 联调的依赖预构建互相覆盖。
     cacheDir: mode === 'h5' ? 'node_modules/.vite-h5' : undefined,
     define: {
+      // 仅开发服务器启用。所有 build 均静态移除调试面板，包括自定义 mode。
+      __H5_DEV_CONSOLE__: command === 'serve' && !isPreview,
       // 诊断日志和版本展示只需要版本号与构建时间。
       __APP_INFO__: JSON.stringify(appInfo),
     },

@@ -87,11 +87,7 @@ cacheAgentInviteCodeIfPresent()
 // 启动时从 URL 恢复可能的存储数据，子域名跳转主域名时使用。
 restoreStorageFromUrl()
 
-const debugConsoleEnabled =
-  import.meta.env.DEV ||
-  ['true', '1', 'yes', 'on'].includes(import.meta.env.VITE_DEBUG_CONSOLE || '')
-
-if (debugConsoleEnabled) {
+if (__H5_DEV_CONSOLE__) {
   void import('./utils/debugConsole')
     .then(({ initDebugConsole }) => initDebugConsole())
     .catch((error) => console.warn('[h5] debug console load failed:', error))

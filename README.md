@@ -65,7 +65,6 @@ corepack pnpm dev --host 127.0.0.1 --port 5174 --strictPort
 | `VITE_H5_ONLY` | `pnpm dev:h5` 使用的开发开关：不以 WS 为登录前提，禁止自动重连和 Cocos 下发；生产构建不生效 |
 | `VITE_WS_URL_TEMPLATE` | 无 WS 代理且连接参数未提供完整 URL 时，用模板和服务端端口拼接；`{0}` 替换为 `:端口` |
 | `VITE_BRIDGE_TARGET` | `pokerqueen`（默认）或 `h5-cc-game`，决定 Bridge 协议来源 |
-| `VITE_DEBUG_CONSOLE` | 开发默认加载调试面板；生产需显式设为 `true` |
 | `VITE_DROP_CONSOLE` | 构建时移除 `console.*`，默认关闭 |
 | `VITE_BUILD_SOURCEMAP` | 构建 source map，默认关闭 |
 | `VITE_BUNDLE_ANALYZE` | 输出分析数据；`analyze` 模式也会启用 |

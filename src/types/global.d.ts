@@ -1,6 +1,7 @@
 export {}
 
 declare global {
+  const __H5_DEV_CONSOLE__: boolean
   const __APP_INFO__: { pkg: { version: string }; lastBuildTime: string }
   type BridgeReceiveFn = (
     type: string,

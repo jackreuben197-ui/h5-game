@@ -759,7 +759,7 @@ async function fetchCreditList(append = false, silent = false): Promise<void> {
       playerName: String(item.user_name ?? '--'),
       playerId: String(item.user_random_id ?? '--'),
       amount: `${formatUC(item.bring_in ?? 0)}`,
-      status: 'pending' as const,
+      status: mapStatus(item.status),
       approverName: item.op_user_name ? String(item.op_user_name) : undefined,
       approverId: item.op_user_random_id ? String(item.op_user_random_id) : undefined,
       avatar: item.avatar ? String(item.avatar) : avatarDefault,
@@ -846,7 +846,7 @@ async function auditCredit(item: CreditMessageItem, pass: boolean): Promise<void
     const response = await postRoomcenterFriendRoomApplyAuditApi({
       room_id: item.roomId,
       apply_id: item.id,
-      audit_op: pass ? 2 : 3,
+      action: pass ? 2 : 3,
     })
     if (response.code === 0) {
       await fetchCreditList()

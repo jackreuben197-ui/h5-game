@@ -10,6 +10,7 @@ import insuranceIconUrl from '@/assets/icons/icon_insurance.svg'
 import HeaderBack from '@/components/HeaderBack/HeaderBack.vue'
 import { localStore } from '@/utils/localStore'
 import { formatUC } from '@/utils/roomVisibility'
+import { summarizeRoomResults } from '@/utils/roomRecordResults'
 import { formatDateTime } from '@/utils/time'
 import { userCache } from '@/utils/userCache'
 import { USER_STORE_CAREER } from '@/utils/indexedDB'
@@ -122,7 +123,7 @@ interface PlayerResult {
   hands: string
   vpip: string
   profit: string
-  profitPositive: boolean
+  profitClass: 'pos' | 'neg' | ''
 }
 
 const loading = ref(false)
@@ -171,12 +172,6 @@ function getFontSizeStyle(value: string | number) {
   return {}
 }
 
-// 实际战绩以带出减带入计算。接口的 finally_game_results 当前返回的是带出金额，
-// 不能直接作为玩家的盈亏战绩展示。
-function getActualGameResult(user: Record<string, unknown>): number {
-  return toSafeNumber(user.bring_out) - toSafeNumber(user.bring_in)
-}
-
 function extractRoomId(): number {
   const raw = route.query.room_id ?? route.query.id ?? route.query.roomId
   const value = Number(raw)
@@ -192,58 +187,31 @@ function extractRoomId(): number {
   return 0
 }
 
-// 参考客户端 UIRecordDetailStatistics.cs UpdateRankInfo：
-// MVP=实际战绩最高(bringOut - bringIn 最大), 土豪=带入最高(bringIn 最大), 大鱼=实际战绩最低。
 // DOM 顺序排为 [土豪左, MVP中, 大鱼右] 以对齐领奖台底图。
-function buildPodiumSeats(users: Record<string, unknown>[]): PodiumSeat[] {
-  if (!users.length) return []
-  let mvp = users[0]
-  let tuhao = users[0]
-  let fish = users[0]
-  let mvpNet = getActualGameResult(mvp)
-  let fishNet = mvpNet
-  for (const user of users) {
-    const net = getActualGameResult(user)
-    if (toSafeNumber(user.bring_in) > toSafeNumber(tuhao.bring_in)) {
-      tuhao = user
-    }
-    if (net > mvpNet) {
-      mvp = user
-      mvpNet = net
-    }
-    if (net < fishNet) {
-      fish = user
-      fishNet = net
-    }
-  }
-
-  function makeSeat(
-    user: Record<string, unknown>,
-    rank: 1 | 2 | 3,
-    kind: RankKind,
-    tagText: string,
-    value: number,
-  ): PodiumSeat {
-    return {
+function buildPodiumSeats(leaders: ReturnType<typeof summarizeRoomResults>['leaders']): PodiumSeat[] {
+  const seats: PodiumSeat[] = []
+  function addSeat(rank: 1 | 2 | 3, kind: RankKind, tagText: string) {
+    const leader = leaders[kind]
+    if (!leader) return
+    const { user, value } = leader
+    seats.push({
       rank,
       kind,
       tagText,
       name: String(user.nick_name ?? '--'),
       value: formatAmount(value, kind !== 'tuhao'),
       avatar: resolveAvatar(typeof user.avatar === 'string' ? user.avatar : ''),
-    }
+    })
   }
 
-  return [
-    makeSeat(tuhao, 2, 'tuhao', t('UITexasGameEnding_richman'), toSafeNumber(tuhao.bring_in)),
-    makeSeat(mvp, 1, 'mvp', 'MVP', mvpNet),
-    makeSeat(fish, 3, 'fish', t('UITexasGameEnding_bigFish'), fishNet),
-  ]
+  addSeat(2, 'tuhao', t('UITexasGameEnding_richman'))
+  addSeat(1, 'mvp', 'MVP')
+  addSeat(3, 'fish', t('UITexasGameEnding_bigFish'))
+  return seats
 }
 
 // ── 缓存（IndexedDB career）──────────────────────────────────────────────────
-// 详情数据按 room_id 缓存，命中则不再请求（同一房间的结算数据固定不变）。
-// key 形如 `detail-v2-${roomId}`，版本号用于淘汰使用旧战绩口径的缓存，
+// 详情数据按 room_id 缓存，版本号用于隔离旧战绩口径的缓存，
 // 并与战绩首页 `${clubId}-${game}-${time}` 的 key 形式分隔。
 interface RecordDetailCache {
   detailTitle: string
@@ -258,7 +226,7 @@ interface RecordDetailCache {
 
 // 房间结算数据按 room_id 全局唯一，不需要再加 source 前缀。
 function detailCacheKey(roomId: number): string {
-  return `detail-v2-${roomId}`
+  return `detail-v3-${roomId}`
 }
 
 function detailCache() {
@@ -340,21 +308,20 @@ async function fetchRecordDetail(): Promise<void> {
       { label: t('UIClub_Text94'), value: formatAmount(toSafeNumber(roomData?.all_bring_in)) },
     ]
 
-    podiumSeats.value = buildPodiumSeats(userList)
+    const { rows, leaders } = summarizeRoomResults(userList)
+    podiumSeats.value = buildPodiumSeats(leaders)
 
-    playerResults.value = userList.map((user, index) => {
-      const bringIn = toSafeNumber(user.bring_in)
-      const result = getActualGameResult(user)
+    playerResults.value = rows.map(({ user, buyIn, net }, index) => {
       return {
         id: String(user.user_random_id ?? index + 1),
         name: String(user.nick_name ?? 'Player Name'),
         uid: String(user.user_random_id ?? '--'),
         avatar: resolveAvatar(typeof user.avatar === 'string' ? user.avatar : ''),
-        buyIn: formatAmount(bringIn),
+        buyIn: buyIn === null ? '--' : formatAmount(buyIn),
         hands: String(toSafeNumber(user.user_room_hand_num)),
         vpip: `${toSafeNumber(user.in_pool_cnt)}%`,
-        profit: formatAmount(result, true),
-        profitPositive: result >= 0,
+        profit: net === null ? '--' : formatAmount(net, true),
+        profitClass: net === null || net === 0 ? '' : net > 0 ? 'pos' : 'neg',
       }
     })
 
@@ -459,7 +426,7 @@ onMounted(() => {
               </div>
             </div>
             <div class="right">
-              <div class="profit" :class="{ pos: item.profitPositive }">{{ item.profit }}</div>
+              <div class="profit" :class="item.profitClass">{{ item.profit }}</div>
             </div>
           </div>
           <div class="sub-row">
@@ -786,8 +753,12 @@ onMounted(() => {
 
   .profit {
     font-size: 0.45rem;
-    color: #49eb8b;
+    color: rgba(255, 255, 255, 0.7);
     font-weight: 700;
+
+    &.neg {
+      color: #49eb8b;
+    }
 
     &.pos {
       color: #ff5252;

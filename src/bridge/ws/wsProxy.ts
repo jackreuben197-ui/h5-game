@@ -1143,8 +1143,23 @@ export function waitH5WsPacket(
   })
 }
 
+// Synchronous, optional feedback to the current DX send. Read only the fixed
+// outbound header. No payload, credentials, IDs or extra persisted success row.
+function observeTableWrite(data: unknown, result: 1 | 2 | 3) {
+  try {
+    const header = ArrayBuffer.isView(data) && data.byteLength >= 59
+      ? new DataView(data.buffer, data.byteOffset, 10)
+      : data instanceof ArrayBuffer && data.byteLength >= 59 ? new DataView(data, 0, 10) : undefined
+    if (!header || header.getUint32(6) !== 0x42514d4e) return
+    const code = header.getUint16(4)
+    if (code === 1006 || code === 1007 || code === 1025)
+      window.dispatchEvent(new CustomEvent('h5:table-write', { detail: { code, result } }))
+  } catch { /* Observing the bridge must never interrupt it. */ }
+}
+
 function sendWs(payload: WsSendPayload): void {
   if (bridgeWsWritesPaused) {
+    if (payload.dataType === 'binary') observeTableWrite(payload.data, 3)
     log.info('bridge wsSend paused during account switch')
     return
   }
@@ -1164,7 +1179,8 @@ function sendWs(payload: WsSendPayload): void {
       return
     }
     // 直发 Cocos 原始二进制，不做中间解析/重建。
-    sendWsRaw(data, 'bridge-wsSend-binary')
+    const sent = sendWsRaw(data, 'bridge-wsSend-binary')
+    observeTableWrite(data, sent ? 1 : 2)
     return
   }
 

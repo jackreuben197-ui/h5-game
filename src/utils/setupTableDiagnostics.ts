@@ -21,6 +21,10 @@ const limits: Record<DxEvent, number[]> = {
   'dx.entry': [3], 'dx.leave': [8, 255], 'dx.link': [2],
   // Menu leave step and prompt kind. Only dx.leave changes the recorded departure reason.
   'dx.leaveStep': [5, 6],
+  // Local attempt number, kind, stages, hit class, UI bits, outcome, elapsed, RTT, suppressed.
+  'dx.input': [2147483647, 11, 32767, 5, 255, 31, 600000, 600000, 65535],
+  'dx.inputTrail': [2147483647, 600001, 600001, 600001, 600001, 600001, 600001, 600001],
+  'dx.recovery': [4, 3],
   'dx.deal': [3], 'dx.winner': [3], 'dx.clear': [3], 'dx.release': [1],
   'dx.resources': [4, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000, 2147483647, 100000],
   'dx.scene': [4, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535],
@@ -43,6 +47,9 @@ function isDiagnostic(data: unknown): data is { event: DxEvent, values: number[]
   if (!Array.isArray(values) || values.length !== bounds.length ||
     !bounds.every((max, i) => Number.isSafeInteger(values[i]) && values[i] >= 0 && values[i] <= max)) return false
   if (event === 'dx.perf') return values[0] > 0
+  if (event === 'dx.input') return values[0] > 0 && values[1] > 0
+  if (event === 'dx.inputTrail') return values[0] > 0
+  if (event === 'dx.recovery') return values[0] > 0 && (values[0] === 2 ? values[1] > 0 : values[1] <= [0, 1, 3, 0, 2][values[0]])
   if (event === 'dx.special') return values[0] > 0 && values[1] > 0 && values[2] > 0
   if (event === 'dx.entry' || event === 'dx.leave' || event === 'dx.leaveStep' || event === 'dx.link') return values[0] > 0
   if (event === 'dx.countdown') return values[0] > values[1]

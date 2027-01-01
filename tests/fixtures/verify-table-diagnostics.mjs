@@ -86,6 +86,22 @@ try {
   await send('wsConnect', { url: 'ws://127.0.0.1/mock-room', force: true }, 0)
   for (let i = 0; !wire && i < 50; i++) await page.waitForTimeout(50)
   assert.ok(wire)
+  const writes = await page.evaluate(() => {
+    const results = []
+    const observer = e => results.push(e.detail)
+    window.addEventListener('h5:table-write', observer)
+    for (const code of [1006, 1007, 1025, 999]) {
+      const data = new Uint8Array(62).subarray(3)
+      const header = new DataView(data.buffer, data.byteOffset)
+      header.setUint32(0, 55)
+      header.setUint16(4, code)
+      header.setUint32(6, 0x42514d4e)
+      window.H5Bridge.onMessageRecv('wsSend', { dataType: 'binary', data }, 0, undefined, Date.now(), 'cc')
+    }
+    window.removeEventListener('h5:table-write', observer)
+    return results
+  })
+  assert.deepEqual(writes, [1006, 1007, 1025].map(code => ({ code, result: 1 })))
   function serverPacket(code) {
     const packet = Buffer.alloc(75)
     packet.writeUInt16BE(code)
@@ -100,6 +116,13 @@ try {
     window.emitDX('dx.deal', 1)
     window.emitDX('dx.mode', 5)
     window.emitDX('dx.panels', 128)
+    window.emitDX('dx.input', 1, 7, 31, 1, 192, 16, 100, 0, 0)
+    window.emitDX('dx.inputTrail', 1, 10, 20, 0, 0, 0, 0, 0)
+    window.emitDX('dx.recovery', 1, 0)
+    window.emitDX('dx.input', 0, 7, 31, 1, 192, 16, 100, 0, 0)
+    window.emitDX('dx.input', 2, 7, 31, 1, 192, 16, 100, 0, 'test-secret')
+    window.emitDX('dx.inputTrail', 2, 600002, 0, 0, 0, 0, 0, 0)
+    window.emitDX('dx.recovery', 1, 2)
     window.emitDX('dx.special', 1, 1, 1, 0)
     window.emitDX('dx.special', 1, 1, 2, 32)
     window.emitDX('dx.special', 1, 1, 3, 32)
@@ -246,6 +269,9 @@ try {
   assert.deepEqual(log.filter(r => r.event === 'dx.countdown').map(r => r.values), [[12, 9, 3000, 7, 1, 0, 1]])
   assert.equal(log.filter(r => r.event === 'dx.resources').length, 1)
   assert.deepEqual(log.filter(r => r.event === 'dx.leaveStep').map(r => r.values), [[1, 6], [3, 6]])
+  assert.deepEqual(log.filter(r => r.event === 'dx.input').map(r => r.values), [[1, 7, 31, 1, 192, 16, 100, 0, 0]])
+  assert.deepEqual(log.filter(r => r.event === 'dx.inputTrail').map(r => r.values), [[1, 10, 20, 0, 0, 0, 0, 0]])
+  assert.deepEqual(log.filter(r => r.event === 'dx.recovery').map(r => r.values), [[1, 0]])
   assert.deepEqual(log.filter(r => r.event === 'screen.fault').map(r => r.values[0]), [4])
   assert.deepEqual(log.find(r => r.event === 'screen.recovered').values, [4])
   assert.deepEqual(log.find(r => r.event === 'table.last').values, [400, 18, 0, 31, 6, 4, 20, 10, 500, 0])

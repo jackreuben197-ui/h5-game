@@ -280,7 +280,7 @@ async function onRecordClick(order: ClubPlayerOrderRecordOrderInfo): Promise<voi
   const payType = matchPayType(pending)
   const kind = pendingPaymentKind(pending, payType)
   if (kind === 'cs') {
-    openCsOrderChat()
+    openCsOrderChat(Number(pending.club_id) || clubId.value)
     return
   }
   pendingPayment.value = {

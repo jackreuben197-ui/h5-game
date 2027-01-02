@@ -27,7 +27,7 @@ import {
   type MatchSupportOrderMessagePayload,
   type OpenGlobalCustomerServiceChatPayload,
 } from './channel'
-import { selectMatchOrderChannel } from './matchOrderChannel'
+import { isMatchOrderPayloadInScope, selectMatchOrderChannel } from './matchOrderChannel'
 import {
   ensureOfficialServiceProfileCache,
   getOfficialServiceProfileCache,
@@ -448,6 +448,7 @@ function resolveChannelLatestTime(channel: ChatSupportChannelListServiceData): n
 
 function bumpChannelUnreadByWs(payload: {
   clubId: number
+  tribeId: number
   supportUserId: number
   timeToken: number
   userId: number
@@ -478,6 +479,7 @@ function bumpChannelUnreadByWs(payload: {
 function isPayloadForChannel(
   payload: {
     clubId: number
+    tribeId: number
     supportUserId: number
     imServiceType: number
     userId: number
@@ -488,6 +490,8 @@ function isPayloadForChannel(
   if (payload.imServiceType > 0 && channelType > 0 && payload.imServiceType !== channelType) {
     return false
   }
+
+  if (!isMatchOrderPayloadInScope(payload, channel)) return false
 
   const channelClubId = Number(channel.club_id || 0)
   if (payload.clubId > 0 && channelClubId > 0 && payload.clubId !== channelClubId) {
@@ -514,6 +518,7 @@ function isPayloadForChannel(
 function isPayloadForChannelStrict(
   payload: {
     clubId: number
+    tribeId: number
     supportUserId: number
     imServiceType: number
     userId: number
@@ -1572,6 +1577,7 @@ function shouldHandleWsMessage(payload: {
 
 function isPayloadForActiveChannel(payload: {
   clubId: number
+  tribeId: number
   supportUserId: number
   userId: number
   imServiceType: number

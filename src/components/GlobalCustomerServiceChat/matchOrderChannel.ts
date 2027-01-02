@@ -81,3 +81,13 @@ export function selectMatchOrderChannel<T extends MatchOrderChannelLike>(
 
   return candidates[0] || null
 }
+
+export function isMatchOrderPayloadInScope(
+  payload: { clubId: number; tribeId: number; imServiceType: number },
+  channel: MatchOrderChannelLike,
+): boolean {
+  const serviceType = payload.imServiceType || Number(channel.im_service_type || 0)
+  if (serviceType !== MATCH_ORDER_IM_SERVICE_TYPE) return true
+  if (payload.clubId > 0 && payload.clubId !== toPositiveInt(channel.club_id)) return false
+  return payload.tribeId <= 0 || payload.tribeId === toPositiveInt(channel.tribe_id)
+}

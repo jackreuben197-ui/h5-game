@@ -574,7 +574,7 @@ async function confirmWithdraw(): Promise<void> {
     } else if (res.code === 20066 || res.code === 90016) {
       showToast(t('Wallet_OrderUnderReview'))
       await walletStore.refreshPendingCsOrder(props.clubId)
-      openCsOrderChat()
+      openCsOrderChat(club.club_id)
     } else {
       const isSuccessMsg = res.message?.toLowerCase() === 'success'
       const msg = isSuccessMsg

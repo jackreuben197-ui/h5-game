@@ -96,7 +96,7 @@ async function onConfirmRecharge(): Promise<void> {
     } else if (res.code === 20066 || res.code === 90016) {
       showToast(tx('Wallet_OrderUnderReview', '订单审核中，请稍后再试～'))
       await walletStore.refreshPendingCsOrder(clubId.value)
-      openCsOrderChat()
+      openCsOrderChat(clubId.value)
     } else {
       showToast(res.message || tx('Wallet_DepositFailed', '充值申请失败'))
     }

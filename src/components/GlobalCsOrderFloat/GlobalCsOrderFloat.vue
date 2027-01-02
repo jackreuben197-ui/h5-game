@@ -79,7 +79,7 @@ let stopOpenListener: (() => void) | null = null
 
 // 外部（创建订单后）触发：刷新待处理订单后打开同一个浮动聊天，展示全部订单。
 async function openFromExternal(clubId?: number) {
-  if (isLoggedIn.value) await walletStore.refreshPendingCsOrder()
+  if (isLoggedIn.value) await walletStore.refreshPendingCsOrder(clubId)
   await openChat(clubId)
 }
 

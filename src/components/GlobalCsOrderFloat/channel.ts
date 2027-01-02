@@ -83,15 +83,8 @@ export async function resolveMatchOrderChatTarget(
   )
     .then((response) => (response.code === 0 ? (response.data?.list ?? []) : []))
     .catch(() => [])
-  const findRow = (rowClubId: number, rowTribeId: number) =>
-    rows.find(
-      (item) =>
-        Number(item.club_id || 0) === rowClubId && Number(item.tribe_id || 0) === rowTribeId,
-    )
-  const hasLegacyAllianceRow = !hasOwnSupport && !!findRow(0, tribeId)
-  const target = hasOwnSupport
-    ? { clubId, tribeId: 0 }
-    : { clubId: hasLegacyAllianceRow ? 0 : clubId, tribeId }
-  const row = findRow(target.clubId, target.tribeId)
-  return { ...target, club: orderClub, supportUserId: Number(row?.support_user_id || 0) }
+  const row = rows.find(
+    (item) => Number(item.club_id || 0) === clubId && Number(item.tribe_id || 0) === tribeId,
+  )
+  return { clubId, tribeId, club: orderClub, supportUserId: Number(row?.support_user_id || 0) }
 }
